@@ -41,10 +41,10 @@ test('skater reasons explain momentum and finishing in plain words', () => {
   assert.match(rs[2].text, /21:50 a night, 2nd/);
 });
 
-test('defensemen are not judged on scoring, and the penalty line never mentions draws', () => {
+test('defensemen offense is listed last, and the penalty line never mentions draws', () => {
   const base = { momPg: 1, posMom: 3.5, momPct: 0.5, mnPg: -2, mnPct: 0.05, mnMore: 0.95, momCost: -0.1, finCost: -2, goals: 0, avgGoals: 2.1, shPct: 0, xShPct: 0.06, belowPct: 0.1, posBelow: 0.18 };
   const d = skaterReasons({ ...base, pos: 'D' });
-  assert.ok(!d.some((r) => r.k === 'fin'));
+  assert.deepEqual(d.map((r) => r.k), ['mn', 'fin']);
   assert.ok(d.every((r) => !/draw|faceoff/i.test(r.text)));
   assert.match(d.find((r) => r.k === 'mn').text, /penalties taken/);
 });
