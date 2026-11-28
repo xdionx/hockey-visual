@@ -94,7 +94,8 @@ function skaterRows(total, team, rate, minGp, pos, sbase, abase = null) {
     const pg = perGame(row, rate, sbase);
     const P = pos[isD(row.p) ? 'D' : 'F'];
     const momGoals = (pg.momPerGame - P.mom) * IMPACT.momGoals;
-    const finGoals = row.xg != null ? scoreOf(pg) / row.gp - P.fin : 0;
+    // Scoring and finishing are a forward's job: a defenseman is judged on defending, puck play and discipline.
+    const finGoals = row.xg != null && !isD(row.p) ? scoreOf(pg) / row.gp - P.fin : 0;
     out.push({
       id: Number(id), name: row.n, pos: row.p, gp: row.gp, toiPg: pg.toiPerGame,
       momPg: pg.momPerGame, posMom: P.mom, momPct: pctBelow(P.moms, pg.momPerGame),
@@ -127,9 +128,9 @@ export function skaterReasons(p, k = 1) {
     out.push({ k: 'mom', cost: p.momCost, text: `Momentum ${sign(p.momPg)} a game against ${sign(p.posMom)} for a typical ${isD(p.pos) ? 'defenseman' : 'forward'}${p.momPct != null && p.momPct <= 0.25 ? ` (bottom ${Math.max(1, Math.round(p.momPct * 100))}% of ${posName})` : ''}: about ${goals(-p.momCost)} of goal difference lost so far.` });
   }
   if (p.mnPct != null && p.mnPct <= 0.15) {
-    out.push({ k: 'mn', cost: p.momCost, text: `Gives momentum away: ${sign(p.mnPg)} a game from penalties, giveaways and lost draws, more than ${Math.min(99, Math.round(p.mnMore * 100))}% of ${posName}.` });
+    out.push({ k: 'mn', cost: p.momCost, text: `Gives momentum away: ${sign(p.mnPg)} a game from penalties taken, more than ${Math.min(99, Math.round(p.mnMore * 100))}% of ${posName}.` });
   }
-  if (p.finCost <= -1 * k && p.goals != null && p.avgGoals != null) {
+  if (!isD(p.pos) && p.finCost <= -1 * k && p.goals != null && p.avgGoals != null) {
     const kind = isD(p.pos) ? 'defenseman' : 'forward';
     const hot = p.gaa >= 0;
     const finish = `${p.goals} goal${p.goals === 1 ? '' : 's'} on shots an average shooter would turn into ${p.avgGoals.toFixed(1)} (shooting ${pctTxt(p.shPct)} where ${pctTxt(p.xShPct)} is normal${hot ? ', so the goals are fine' : ''})`;
@@ -337,7 +338,7 @@ export function deficiencies(total, { last = null, recent = null, defFiles = nul
     const strengths = AREAS.map(([k2]) => areas[k2]).filter((a) => a.strength).sort((a, b) => b.value - a.value);
     const goalies = goalieRows(src, t.abbrev, rate, wGames, win ? wbase : abase);
     const gOpt = win ? { minStarts: 2, cost: GOALIE_COST * k, minGames: 3 } : {};
-    const defReason = (p) => { const x = dv?.get(p.id); return x && x.def <= DEF_BAD ? [{ k: 'def', cost: 0, text: `Defending: ${sign(x.def)} goals per 82 games against other ${isD(p.pos) ? 'defensemen' : 'forwards'}${x.puck >= 0.5 ? ` (his puck control is ${sign(x.puck)}, so it is not for lack of the puck)` : ''}. Blends this and the last two seasons.` }] : []; };
+    const defReason = (p) => { if (!isD(p.pos)) return []; const x = dv?.get(p.id); return x && x.def <= DEF_BAD ? [{ k: 'def', cost: 0, text: `Defending: ${sign(x.def)} goals per 82 games against other ${isD(p.pos) ? 'defensemen' : 'forwards'}${x.puck >= 0.5 ? ` (his puck control is ${sign(x.puck)}, so it is not for lack of the puck)` : ''}. Blends this and the last two seasons.` }] : []; };
     const dragging = [...players.map((p) => ({ ...p, reasons: [...skaterReasons(p, k), ...defReason(p)] })).filter((p) => (p.cost <= -1.5 * k || hardFlag(p)) && p.reasons.length), ...goalieDragging(goalies, gOpt)]
       .sort((a, b) => a.cost - b.cost);
     const onIce = [...onIceRows(players.map((p) => ({ ...p })), win ? { minSec: 90 * 60, mateSec: 15 * 60 } : {})

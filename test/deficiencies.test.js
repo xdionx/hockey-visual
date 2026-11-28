@@ -34,11 +34,19 @@ test('no game rows means no report', () => {
 });
 
 test('skater reasons explain momentum and finishing in plain words', () => {
-  const rs = skaterReasons({ pos: 'D', momPg: 1, posMom: 3.5, momPct: 0.03, mnPg: -0.5, mnPct: 0.5, mnMore: 0.5, momCost: -1.2, finCost: -2, goals: 0, avgGoals: 2.1, shPct: 0, xShPct: 0.06, belowPct: 0.1, posBelow: 0.18, toiRank: 2, toiPg: 1310 });
+  const rs = skaterReasons({ pos: 'C', momPg: 1, posMom: 3.5, momPct: 0.03, mnPg: -0.5, mnPct: 0.5, mnMore: 0.5, momCost: -1.2, finCost: -2, goals: 0, avgGoals: 2.1, shPct: 0, xShPct: 0.06, belowPct: 0.1, posBelow: 0.18, toiRank: 2, toiPg: 1310 });
   assert.deepEqual(rs.map((r) => r.k), ['mom', 'fin', 'toi']);
-  assert.match(rs[0].text, /bottom 3% of defensemen/);
+  assert.match(rs[0].text, /bottom 3% of forwards/);
   assert.match(rs[1].text, /0 goals on shots an average shooter would turn into 2\.1/);
   assert.match(rs[2].text, /21:50 a night, 2nd/);
+});
+
+test('defensemen are not judged on scoring, and the penalty line never mentions draws', () => {
+  const base = { momPg: 1, posMom: 3.5, momPct: 0.5, mnPg: -2, mnPct: 0.05, mnMore: 0.95, momCost: -0.1, finCost: -2, goals: 0, avgGoals: 2.1, shPct: 0, xShPct: 0.06, belowPct: 0.1, posBelow: 0.18 };
+  const d = skaterReasons({ ...base, pos: 'D' });
+  assert.ok(!d.some((r) => r.k === 'fin'));
+  assert.ok(d.every((r) => !/draw|faceoff/i.test(r.text)));
+  assert.match(d.find((r) => r.k === 'mn').text, /penalties taken/);
 });
 
 test('ordinals', () => {
