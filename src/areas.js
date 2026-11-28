@@ -77,7 +77,7 @@ export function skaterFlags(row, base) {
   const w = base.win;
   const kind = isD(row.p) ? 'defenseman' : 'forward';
   const out = [];
-  if (a.vol && a.vol.z <= VOL_Z) {
+  if (!isD(row.p) && a.vol && a.vol.z <= VOL_Z) {
     out.push({ k: 'vol', label: 'Shot volume', z: a.vol.z, text: `Only ${pct(a.vol.share)} of ${a.vol.sat} shot attempts reach the net (typical ${kind}: ${pct(a.vol.base)}): about ${Math.round(a.vol.lost)} fewer shots on goal than a typical ${kind} gets from the same attempts, too many blocked or missed.` });
   }
   if (a.pen && a.pen.taken >= (w ? 3 : 8) && a.pen.net >= PEN_NET[w]) {
@@ -101,7 +101,7 @@ function ratingFlag(row, base, g, kind) {
   const avg = row.rt / row.rn;
   const z = (avg - b.mean) / b.sd;
   if (z > RATING_Z) return null;
-  return { k: 'rate', label: 'Game rating', z, soft: true, text: `Game ratings run low: averages ${avg.toFixed(1)} over ${row.rn} games (typical ${kind}: ${b.mean.toFixed(1)}). The rating blends scoring, shots, defense, discipline, faceoffs, on-ice results and momentum.` };
+  return { k: 'rate', label: 'Game rating', z, soft: true, text: `Game ratings run low: averages ${avg.toFixed(1)} over ${row.rn} games (typical ${kind}: ${b.mean.toFixed(1)}). The rating blends ${isD(row.p) ? 'scoring, shots, defense, discipline, on-ice results and momentum' : 'scoring, shots, defense, discipline, faceoffs, on-ice results and momentum'}.` };
 }
 
 /** A goalie's goals allowed outside / inside the home plate against an average goalie on the same shots. */
