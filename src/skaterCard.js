@@ -129,6 +129,15 @@ export function skaterCard(total, id, opts = {}) {
       teamRank, teamOf: mates.length, team: me.team, best: others.length ? others.reduce((a, b) => ((hi ? b.v[key] > a.v[key] : b.v[key] < a.v[key]) ? b : a)) : null,
       worst: others.length ? others.reduce((a, b) => ((hi ? b.v[key] < a.v[key] : b.v[key] > a.v[key]) ? b : a)) : null };
   }
+  // Offense measured against the player's own position group (a defenseman's momentum or shots vs other defensemen).
+  const grp = {};
+  for (const key of ['scoring', 'play', 'sat', 'xg']) {
+    if (me.v[key] == null) continue;
+    const vals = all.filter((r) => r.group === me.group && r.v[key] != null).map((r) => r.v[key]);
+    if (vals.length < 5) continue;
+    const rank = rankIn(vals, me.v[key], true);
+    grp[key] = { rank, of: vals.length, pct: pctOf(rank) };
+  }
   const SPIDER = ['scoring', 'fin', 'play', 'sat', 'xg', 'pen'];
   const spider = SPIDER.filter((k) => m[k]).map((k) => ({ key: k, label: m[k].label, pct: Math.round(m[k].pct * 100), value: m[k].value, rank: m[k].rank, tip: m[k].tip }));
   const defBars = ['def', 'puck', 'pk', 'pen'].filter((k) => m[k]).map((k) => ({ key: k, label: { def: 'Defending', puck: 'Puck control', pk: 'Penalty kill', pen: 'Penalties not taken' }[k], pct: Math.round(m[k].pct * 100), value: m[k].value, rank: m[k].rank }));
@@ -148,7 +157,7 @@ export function skaterCard(total, id, opts = {}) {
   else if (def >= 0.9) headline = 'Defensive anchor';
   else if (off < 0.2 && def < 0.2) headline = 'Struggling at both ends';
   else headline = 'Balanced / depth';
-  return { prod: productionRanks(total, id), id: me.id, name: me.name, team: me.team, pos: me.pos, group: me.group, gp: me.gp, row: me.row, pg: me.pg, areas: me.areas, m, spider, defBars, strengths, weak,
+  return { prod: productionRanks(total, id), id: me.id, name: me.name, team: me.team, pos: me.pos, group: me.group, gp: me.gp, row: me.row, pg: me.pg, areas: me.areas, m, grp, spider, defBars, strengths, weak,
     isWin: !!opts.win, adjusted: tbl.adjusted, split: tbl.split, dseasons: tbl.split ? tbl.dv.get(me.id)?.seasons ?? null : null, adj: me.adj, summary: { headline, off, def, offTier: off == null ? null : tierName(off), defTier: def == null ? null : tierName(def) }, rate: tbl.rate, sbase: tbl.sbase,
     pool: all.filter((r) => r.group === me.group && r.v.def != null).map((r) => ({ id: r.id, name: r.name, x: ((r.row.g ?? 0) + (r.row.a1 ?? 0) + (r.row.a2 ?? 0)) / r.gp, y: r.v.def })) };
 }

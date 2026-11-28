@@ -246,7 +246,7 @@ async function load() {
     const startsP = (startsFor ??= {})[type] ??= loadStarts(p, v);
     const body = () => {
       const lg = v.file ? leagueGoalies(v.file, v.playoffs ? 2 : undefined) : null;
-      return lg && v.ours ? goalieSections({ id: p.id, lg, ours: v.ours, now: v.now, pick: v.pick, starts: body.starts, n: range, playoffs: v.playoffs }) : '';
+      return lg && v.ours ? goalieSections({ id: p.id, name: p.fullName, lg, ours: v.ours, now: v.now, pick: v.pick, starts: body.starts, n: range, playoffs: v.playoffs }) : '';
     };
     const paint = () => {
       const html = body();
@@ -282,6 +282,11 @@ async function load() {
       const win = recentAll(await loadRecentFile(v.season), rng);
       const c = win ? skaterCard(win, p.id, { win: true, def: defFile, defPrev }) : null;
       if (c) card = c; else winNote = '<p class="pq-note">Not enough recent games for a last 10 view yet; showing the season.</p>';
+    }
+    if (!rng && !v.playoffs) {
+      const win10 = recentAll(await loadRecentFile(v.season), 10);
+      const c10 = win10 ? skaterCard(win10, p.id, { win: true, def: defFile, defPrev }) : null;
+      if (c10) card = { ...card, l10: c10 };
     }
     const seasons = v.playoffs ? [] : p.nhl.map((r) => r.season).filter((x) => x >= FIRST_FULL_SEASON);
     const cur = sk.season ?? v.season;

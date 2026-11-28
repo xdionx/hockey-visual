@@ -6,6 +6,8 @@ import { HOME_PLATE, RINK, halfRinkLines } from '../game/rink.js';
 import { fmt } from './store.js';
 import { rankAmong, median, summarize, zoneVs, radarPoints } from '../src/goalieCard.js';
 import { W } from '../src/predict.js';
+import { goalieSummary } from '../src/playerSummary.js';
+import { summaryHtml } from './summary.js';
 
 const UP = '#4ade80';
 const DOWN = '#f87171';
@@ -194,23 +196,21 @@ export function goalieSections(ctx) {
   const outVs = b.outSa != null ? zoneVs(b.outSa, b.outGa, lg.outRate) : null;
   const gl = ours.gsaxRank;
   const bad = b.gsax <= -3 ? 'bad' : b.gsax >= 3 ? 'good' : 'ctx';
-  const headline = b.gsax <= -3 ? (n ? 'Costing his team goals lately' : 'Costing his team goals') : b.gsax >= 3 ? (n ? 'Saving goals for his team lately' : 'Saving goals for his team') : 'About an average goalie';
-  const where = inVs != null && outVs != null ? (inVs < outVs - 1 ? 'The damage is mostly on shots inside the home plate, from the slot.' : outVs < inVs - 1 ? 'The damage is mostly on shots from outside the home plate.' : '') : '';
   const qsLg = lg.lgQsPct;
-  const chips = [
-    `<span class="gc-chip ${bad}">Goaltending ${sg(b.gsax)}</span>`,
-    inVs != null ? `<span class="gc-chip ${inVs <= -3 ? 'bad' : 'ctx'}">Inside the plate ${sg(inVs)}</span><span class="gc-chip ${outVs <= -3 ? 'bad' : 'ctx'}">Outside the plate ${sg(outVs)}</span>` : '',
-    b.soft != null ? `<span class="gc-chip ${b.soft >= nStarts * 0.5 ? 'bad' : 'ctx'}">${b.soft} perimeter goal${b.soft === 1 ? '' : 's'}</span>` : '',
-    b.qs != null ? `<span class="gc-chip ${qsLg != null && b.qs / nStarts < qsLg - 0.08 ? 'bad' : qsLg != null && b.qs / nStarts > qsLg + 0.08 ? 'good' : 'ctx'}">QS ${b.qs}/${b.n}</span>` : '',
-  ].join('');
   const pts = radarPoints(lg, ctx.id);
   const bars = pts.length >= 3 ? `<div class="gc-bars" aria-label="NHL percentile by area">${pts.map((q) => `<div title="${esc(`${q.label}\n${q.tip}\nValue¦${RADAR_FMT[q.key](q.value)}\nNHL rank¦${ofN(q.rank).replace(' NHL', '')} of ${q.rank.of}`)}"><span>${esc(q.label)}</span><i><b style="width:${Math.max(2, q.pct)}%;background:${q.pct >= 50 ? UP : DOWN}"></b></i><em>${q.pct}</em></div>`).join('')}</div>` : '';
-  const verdict = `<div class="gc-verdict ${bad}"><b>${headline}.</b> ${sg(b.gsax)} goals against an average goalie on the same shots${b.n ? ` over ${b.n} starts` : ''} (${playoffs ? 'this playoff run' : b.label}${season && gl ? `, ${ofN(gl)}` : ''}). ${b.sv != null && b.expSv != null ? `Save % ${sv3(b.sv)} against an expected ${sv3(b.expSv)}.` : ''}<div class="gc-chips">${chips}</div>${where ? `<p>${where}</p>` : ''}${bars}</div>`;
+  const l10 = season && starts?.length > 10 ? summarize(starts.slice(-10)) : null;
+  const sm = goalieSummary({
+    name: ctx.name ?? me?.name ?? 'He', team: me?.team, n: b.n, gsax: b.gsax, rank: season ? gl : null, sv: b.sv, expSv: b.expSv,
+    inSv: b.inSa ? 1 - b.inGa / b.inSa : null, outSv: b.outSa ? 1 - b.outGa / b.outSa : null, inAvg: lg.inRate != null ? 1 - lg.inRate : null, outAvg: lg.outRate != null ? 1 - lg.outRate : null,
+    qs: b.qs, soft: b.soft, pts: b.last ? [] : pts, fmt: RADAR_FMT, last: b.last, l10: l10 ? { n: l10.n, gsax: l10.gsax } : null,
+  });
+  const verdict = summaryHtml(sm);
 
   const spider = radarChart(pts, n);
   const rk0 = season && me && me.rating != null ? rankAmong(lg.rows.map((g) => g.rating), me.rating, true) : null;
   const hl = `<div class="hl-strip"><div class="hl-c" tabindex="0" title="Average game score (0-10) from our scorecards. 6.0 is an average night."><span class="hl-k">Game score</span><span class="hl-v">${rk0 ? me.rating.toFixed(1) : '-'}</span><span class="hl-s">${rk0 ? `${rb(rk0)}<em>${me.rated} games</em>` : 'builds as games are rated'}</span></div><div class="hl-c" tabindex="0" title="Goals saved above expected"><span class="hl-k">GSAx</span><span class="hl-v">${sg(b.gsax)}</span><span class="hl-s">${season && gl ? rb(gl) : b.label}</span></div></div>`;
-  const out = [hl, spider ? `<div class="gc-top">${verdict}${spider}</div>` : verdict];
+  const out = [hl, verdict, spider || bars ? `<div class="gc-top sm-split"><div>${spider}</div><div>${bars}</div></div>` : ''];
   // Average game rating (our scorecard score; 6.0 = an average night), ranked among goalies with 5+ starts.
   const ratingTile = () => {
     if (!season || !me || me.rating == null) return '';

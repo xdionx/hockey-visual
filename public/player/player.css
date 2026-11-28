@@ -272,3 +272,18 @@ body.pc-page { --page: #0a0e17; --ink: #e8edf5; --mute: #8b95a7; --line: #1f2937
 .sk-hist thead th { color: var(--muted, #94a3b8); font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; }
 .sk-hist tbody th { text-align: left; font-weight: 600; }
 .sk-hist td { font-variant-numeric: tabular-nums; }
+
+/* Player summary (design B): paragraph left, Strengths / Watch right. */
+.sm-card { display: grid; grid-template-columns: 1.5fr 1fr; gap: 0; padding: 0; margin-bottom: 16px; }
+.sm-main { padding: 14px 18px; }
+.sm-main p { margin: 8px 0 0; color: #cbd5e1; line-height: 1.5; }
+.sm-main p.sm-lead { margin-top: 6px; font-size: 16px; font-weight: 600; color: #e8edf6; }
+.sm-tag { font: 700 12px "Barlow Condensed", sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #8b95a7; }
+.sm-trend { margin-top: 10px; padding: 2px 10px; border-left: 3px solid #38bdf8; color: #cfe3f7; font-size: 14px; }
+.sm-lists { padding: 14px 18px; border-left: 1px solid #1f2937; background: #0e1727; display: grid; gap: 12px; align-content: start; }
+.sm-lists h4 { margin: 0 0 4px; font: 700 12px "Barlow Condensed", sans-serif; letter-spacing: .1em; text-transform: uppercase; }
+.sm-up h4 { color: #4ade80; } .sm-dn h4 { color: #f87171; }
+.sm-lists ul { margin: 0; padding-left: 16px; font-size: 14px; color: #cbd5e1; }
+.sm-up li::marker { color: #4ade80; } .sm-dn li::marker { color: #f87171; }
+.gc-top.sm-split { grid-template-columns: 1fr 1fr; }
+@media (max-width: 860px) { .sm-card { grid-template-columns: 1fr; } .sm-lists { border-left: 0; border-top: 1px solid #1f2937; } .gc-top.sm-split { grid-template-columns: 1fr; } }

@@ -9,6 +9,8 @@ import { getData } from '../data.js';
 import { gameObj } from '../src/seasonStats.js';
 import { tierOf } from '../src/impact.js';
 import { METRIC, ofN, teamOrd, hoverText } from '../src/skaterCard.js';
+import { skaterSummary } from '../src/playerSummary.js';
+import { summaryHtml } from './summary.js';
 
 const UP = '#4ade80';
 const DOWN = '#f87171';
@@ -70,15 +72,8 @@ const bars = (pts) => (pts.length ? `<div class="gc-bars" aria-label="NHL percen
 const chip = (x, good) => `<span class="sk-chip ${good ? 'up' : x.ugly ? 'ugly' : 'down'}" title="${esc(hoverText(x, fv(x)))}">${esc(x.label)} <b>${fv(x)(x.value)}</b> ${rkb(ofN(x.rank))}</span>`;
 
 function summary(card) {
-  const { summary: s, m } = card;
-  const tierLine = (name, pct, tier, det) => `<div class="sk-row"><b>${name}</b> <span class="sk-tier ${pct == null ? '' : pct >= 0.7 ? 'up' : pct < 0.4 ? 'down' : ''}">${tier ?? 'not enough ice time yet'}</span>${det ? ` <span class="sk-det">${det}</span>` : ''}</div>`;
-  const offDet = ['scoring', 'play'].filter((k) => m[k]).map((k) => `${m[k].label.toLowerCase()} ${ofN(m[k].rank)}`).join(', ');
-  const defDet = m.def ? (card.split ? `defending ${sg(m.def.value)} goals/82 ${ofN(m.def.rank)}${m.puck ? `, puck control ${ofN(m.puck.rank)}` : ''}` : `${sg(m.def.value)} goals prevented at 5v5, ${ofN(m.def.rank)} among ${card.group === 'D' ? 'defensemen' : 'forwards'}`) : '';
-  const flags = card.row ? '' : '';
-  return `<div class="gc-verdict ${s.headline.startsWith('Struggling') ? 'bad' : ''}"><b>${esc(s.headline)}.</b>
-    ${tierLine('Offense', s.off, s.offTier, offDet)}${tierLine(card.split ? 'Defending' : 'Defense', s.def, s.defTier, defDet)}
-    ${card.strengths.length ? `<div class="sk-sub">Strengths</div><div class="gc-chips">${card.strengths.map((x) => chip(x, true)).join('')}</div>` : ''}
-    ${card.weak.length ? `<div class="sk-sub">Weak spots</div><div class="gc-chips">${card.weak.map((x) => chip(x, false)).join('')}</div>` : ''}${flags}</div>`;
+  const sm = skaterSummary(card, card.l10 ?? null);
+  return summaryHtml(sm, { id: 'sk-sum', tip: (i) => (card.m[i.key] ? hoverText(card.m[i.key], fv(card.m[i.key])) : '') });
 }
 
 // ── per-game charts ──
@@ -292,7 +287,7 @@ export function skaterSections({ card, now: nowIn, games, clips, tab, all, playo
     hlCell('Game score', gs ? gs.value.toFixed(1) : '-', gs ? `${rkb(ofN(gs.rank))}<em>${card.row.rn} games</em>` : 'builds as games are rated', 'Average game score (0-10) from our scorecards. 6.0 is an average night, 9+ is a huge game.'),
     hlCell('Momentum / GP', mo ? sg(mo.value) : '-', mo ? rkb(ofN(mo.rank)) : '', 'Momentum per game: our play-by-play model of the shifts in pressure the player creates or gives up.'),
   ]));
-  out.push(`<div class="gc-top" id="sk-sum">${summary(card)}<div>${spiderHtml}${defHtml}</div></div>`, stripSection(card));
+  out.push(summary(card), `<div class="gc-top sm-split"><div>${spiderHtml}</div><div>${defHtml}</div></div>`, stripSection(card));
   const seasonWord = playoffs ? 'playoff run' : 'season';
   const rated = (gl ?? []).filter((g) => g.rating != null);
   const best = rated.length ? rated.reduce((a, b) => (b.rating > a.rating ? b : a)) : null;
