@@ -127,7 +127,7 @@ export function skaterReasons(p, k = 1) {
     out.push({ k: 'mom', cost: p.momCost, text: `Momentum ${sign(p.momPg)} a game against ${sign(p.posMom)} for a typical ${isD(p.pos) ? 'defenseman' : 'forward'}${p.momPct != null && p.momPct <= 0.25 ? ` (bottom ${Math.max(1, Math.round(p.momPct * 100))}% of ${posName})` : ''}: about ${goals(-p.momCost)} of goal difference lost so far.` });
   }
   if (p.mnPct != null && p.mnPct <= 0.15) {
-    out.push({ k: 'mn', cost: p.momCost, text: `Gives momentum away: ${sign(p.mnPg)} a game from penalties, giveaways and lost draws, more than ${Math.min(99, Math.round(p.mnMore * 100))}% of ${posName}.` });
+    out.push({ k: 'mn', cost: p.momCost, text: `Gives momentum away: ${sign(p.mnPg)} a game from penalties, more than ${Math.min(99, Math.round(p.mnMore * 100))}% of ${posName}.` });
   }
   if (p.finCost <= -1 * k && p.goals != null && p.avgGoals != null) {
     const kind = isD(p.pos) ? 'defenseman' : 'forward';

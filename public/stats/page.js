@@ -206,7 +206,7 @@ function teamsCard(m, total) {
 const PLAYER_COLS = [
   ['momPerGame', 'MOM/GP', 'Momentum impact per game'],
   ['momPosPerGame', 'MOM+/GP', 'Momentum created per game'],
-  ['momNegPerGame', 'MOM−/GP', 'Momentum given up per game (penalties, giveaways, lost draws)'],
+  ['momNegPerGame', 'MOM−/GP', 'Momentum given up per game (penalties taken)'],
   ['satPerGame', 'SAT/GP', 'Own shot attempts per game'],
   ['sogPerGame', 'SOG/GP', 'Shots on goal per game'],
   ['momPer60', 'MOM/60', 'Momentum per 60 minutes on ice (seasons with time on ice only)'],
