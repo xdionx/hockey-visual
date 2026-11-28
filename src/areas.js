@@ -77,8 +77,8 @@ export function skaterFlags(row, base) {
   const w = base.win;
   const kind = isD(row.p) ? 'defenseman' : 'forward';
   const out = [];
-  if (!isD(row.p) && a.vol && a.vol.z <= VOL_Z) {
-    out.push({ k: 'vol', label: 'Shot volume', z: a.vol.z, text: `Only ${pct(a.vol.share)} of ${a.vol.sat} shot attempts reach the net (typical ${kind}: ${pct(a.vol.base)}): about ${Math.round(a.vol.lost)} fewer shots on goal than a typical ${kind} gets from the same attempts, too many blocked or missed.` });
+  if (a.vol && a.vol.z <= VOL_Z) {
+    out.push({ k: 'vol', label: 'Shot volume', minor: isD(row.p), z: a.vol.z, text: `Only ${pct(a.vol.share)} of ${a.vol.sat} shot attempts reach the net (typical ${kind}: ${pct(a.vol.base)}): about ${Math.round(a.vol.lost)} fewer shots on goal than a typical ${kind} gets from the same attempts, too many blocked or missed.` });
   }
   if (a.pen && a.pen.taken >= (w ? 3 : 8) && a.pen.net >= PEN_NET[w]) {
     out.push({ k: 'disc', label: 'Penalties', z: -a.pen.net, text: `Takes penalties: ${a.pen.taken} taken and ${a.pen.drawn} drawn in ${row.gp} games (${a.pen.net} more taken than drawn, ${a.pen.pim} PIM). Each net minor gives the other team about 0.2 goals on the power play.` });
