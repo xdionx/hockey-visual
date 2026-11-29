@@ -120,8 +120,8 @@ export function mountReplay(host, data, opts) {
 
   function draw() {
     ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = '#dbe6ee'; ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = '#e8f0f6'; ctx.fillRect(PAD, PAD, IW, IH);
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#fff'; ctx.fillRect(PAD, PAD, IW, IH);
     if (img.complete && img.naturalWidth) ctx.drawImage(img, PAD, PAD, IW, IH);
     const fi = Math.min(frames.length - 1, Math.floor(pos));
     if (trailBox.checked) { if (scorer) trail(scorer, pos, 70, '#ffd23f', 9); trail('1', pos, 14, '#111', 5); }
