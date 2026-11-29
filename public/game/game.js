@@ -205,7 +205,9 @@ function loadPick(g) {
       getStatic('odds.json').catch(() => null),
     ]);
     const played = new Set((yesterday?.games ?? []).filter((x) => x.status.state !== 'postponed').flatMap((x) => [x.away.abbrev, x.home.abbrev]));
-    const pick = predictGame({ total: seasonTotal, prev, away: g.away.abbrev, home: g.home.abbrev, n: Number(String(g.id).slice(-4)), b2b: { away: played.has(g.away.abbrev), home: played.has(g.home.abbrev) } });
+    // Confirmed starters count only before the game ends, so a finished game's pick stays what we could have known at puck drop.
+    const confirmed = (k) => (g.status.state === 'final' ? null : (g.players?.[k]?.goalies ?? []).find((x) => x.starter)?.id);
+    const pick = predictGame({ total: seasonTotal, prev, away: g.away.abbrev, home: g.home.abbrev, n: Number(String(g.id).slice(-4)), b2b: { away: played.has(g.away.abbrev), home: played.has(g.home.abbrev) }, starters: { away: confirmed('away') ?? undefined, home: confirmed('home') ?? undefined } });
     const books = Object.entries(odds?.games?.[g.id]?.books ?? {}).map(([k, b]) => ({ name: BOOK_NAMES[k], short: k.toUpperCase(), p: noVigAway(b.a, b.h) })).filter((x) => x.name && x.p != null);
     const line = pick ? lineView(odds?.games?.[g.id]?.books, { a: pick.away, gap: pick.gap }) : null;
     return { pick, books, line, prev };
@@ -228,15 +230,18 @@ function withPregame(g, info) {
     // Our pick's probable starter, unless he's scratched: then the dressed goalie with the most starts.
     let probable = info?.pick?.parts.goalie[k]?.id;
     let replaced = null;
+    // The NHL's own starter flag (set around warmups) beats any guess.
+    const confirmedId = (g.players?.[k]?.goalies ?? []).find((x) => x.starter)?.id;
+    if (confirmedId) probable = confirmedId;
     const dressed = (g.players?.[k]?.goalies ?? []).map((x) => goalieLine(seasonTotal, x.id, rate) ?? { id: x.id, name: x.fullName ?? x.name, gs: 0, gsax: null });
-    if (probable && g[k].scratchIds?.includes(probable) && dressed.length) {
+    if (!confirmedId && probable && g[k].scratchIds?.includes(probable) && dressed.length) {
       replaced = goalieLine(seasonTotal, probable, rate);
       probable = dressed.sort((a, b) => (b.gs ?? 0) - (a.gs ?? 0))[0].id;
     }
     const starter = probable ? goalieLine(seasonTotal, probable, rate) : null;
     return {
       m: table.get(ab) ?? null,
-      starter: starter && { ...starter, replaced },
+      starter: starter && { ...starter, replaced, confirmed: Boolean(confirmedId) },
       goalies: teamGoalies(seasonTotal, ab, rate),
       skaters: teamSkaters(seasonTotal, ab, rate),
     };

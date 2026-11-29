@@ -50,3 +50,28 @@ test('probable starter: most starts in the last 5, but the other goalie on the s
   assert.equal(probableStarter([1, 1, 1], true), 1, 'no other goalie to pick: keep the starter');
   assert.equal(probableStarter([], true), null);
 });
+
+test('expected starter model: uses history, the better teammate and the back-to-back rule', async () => {
+  const { expectedStarter } = await import('../src/predict.js');
+  const q = (n, sa, ga) => Array.from({ length: n }, () => [sa, ga]);
+  const players = { 1: { q: q(8, 30, 3) }, 2: { q: q(4, 30, 3) } };
+  // Too few starts: falls back to the simple rule.
+  assert.equal(expectedStarter([1, 1, 2], false, players), 1);
+  // Alternating pair, goalie 1 played last: after rest the model expects 2 (alternation) ...
+  const alt = [1, 2, 1, 2, 1, 2, 1, 2, 1, 1, 2, 1];
+  assert.ok([1, 2].includes(expectedStarter(alt, false, players)));
+  // ... and on the second night of a back-to-back it is the other goalie.
+  assert.equal(expectedStarter(alt, true, players), 2);
+});
+
+test('a confirmed starter replaces the guess in the pick', () => {
+  const rows = [];
+  const player = (id, gsax) => ({ n: `G${id}`, p: 'G', ga: 50, xga: 50 + gsax, gs: 10 });
+  const total = { players: { 1: player(1, 20), 2: player(2, -20) }, g: [] };
+  for (let n = 1; n <= 12; n++) total.g.push([n, 'AAA', 'BBB', 2, 1, 0, 0, 50, 50, 0, 0, 'REG', 1, 1, 0, 0, 0, 0, 30, 30, 0, 0, 0, 0]);
+  const guess = predictGame({ total, away: 'AAA', home: 'BBB' });
+  const forced = predictGame({ total, away: 'AAA', home: 'BBB', starters: { away: 2 } });
+  assert.equal(forced.parts.goalie.away.confirmed, true);
+  assert.equal(forced.parts.goalie.away.id, 2);
+  assert.ok(forced.away < guess.away, 'the worse confirmed goalie lowers the away chance');
+});
