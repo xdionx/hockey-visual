@@ -286,7 +286,7 @@ export function initVideo(root) {
     const gen = ++replayGen;
     loadReplay(d.replayId).then((data) => {
       if (gen !== replayGen || !lb.open) return;
-      stopReplay = mountReplay(frame, data, { ice: d.replayIce || null, scorerId: d.replayScorer, colors: { [d.replayAway]: d.replayAwayColor, [d.replayHome]: d.replayHomeColor }, names: d.replayNames ? JSON.parse(d.replayNames) : null, goalText: d.replayGoal || null });
+      stopReplay = mountReplay(frame, data, { ice: d.replayIce || null, scorerId: d.replayScorer, colors: { [d.replayAway]: d.replayAwayColor, [d.replayHome]: d.replayHomeColor }, names: d.replayNames ? JSON.parse(d.replayNames) : null, roster: d.replayRoster ? JSON.parse(d.replayRoster) : null, goalText: d.replayGoal || null });
     }).catch(() => {
       if (gen !== replayGen) return;
       frame.innerHTML = `<p class="rp-msg">The replay isn't available here.${d.replayFallback ? ` <a href="${esc(d.replayFallback)}" target="_blank" rel="noopener">Watch it on NHL.com</a>` : ''}</p>`;

@@ -30,3 +30,20 @@ test('smoothing evens out jitter but keeps the ends and gaps where they are', as
   assert.ok(Math.abs(s[1].a[0] - 8.5) < 1e-9 || s[1].a[0] < 10);
   assert.deepEqual(s[3].b, [1, 1]);
 });
+
+test('pass legs follow the puck from the first assist to the scorer', async () => {
+  const { passLegs, leftTeam, onIceKeys } = await import('../public/game/replay.js');
+  // players: 2 = A2 at x 100, 3 = A1 at x 500, 4 = scorer at x 900; the puck goes 2 -> 3 -> 4 then into the net
+  const frames = [];
+  for (let i = 0; i < 40; i++) {
+    const px = i < 8 ? 100 : i < 14 ? 100 + (i - 7) * 400 / 6 : i < 20 ? 500 : i < 26 ? 500 + (i - 19) * 400 / 6 : i < 32 ? 900 : 2400;
+    frames.push({ 1: [px, 500], 2: [100, 500], 3: [500, 500], 4: [900, 500] });
+  }
+  const legs = passLegs(frames, ['2', '3', '4']);
+  assert.deepEqual(legs.map((l) => [l.from, l.to]), [['2', '3'], ['3', '4']]);
+  assert.ok(legs[0].f0 < legs[0].f1 && legs[0].f1 <= legs[1].f0 + 1);
+  assert.deepEqual(passLegs(frames, ['9', '4']), []);
+  const players = { 2: ['CHI', 12, 1], 3: ['CHI', 8, 2], 5: ['MIN', 9, 3] };
+  assert.deepEqual(onIceKeys([{ 1: [0, 0], 2: [0, 0], 3: [0, 0], 5: [0, 0] }], players), ['2', '3', '5']);
+  assert.equal(leftTeam([{ 2: [300, 0], 3: [400, 0], 5: [1800, 0] }], players), 'CHI');
+});

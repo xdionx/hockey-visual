@@ -3,6 +3,8 @@
 // the lightbox says so and offers NHL.com's own visualizer instead.
 import { LIVE_API } from '../config.js';
 
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
 export const TRACK_W = 2400, TRACK_H = 1020; // tracking units (12 per foot), top left origin
 export const FPS = 10;                          // the NHL samples about ten times a second
 
@@ -45,6 +47,56 @@ export function smoothFrames(frames, w = 0.25) {
   });
 }
 
+/** Frames where the puck is within `near` units (about 7.5 ft) of a player's track, for working out who passed to whom. */
+const NEAR = 90;
+function puckNear(frames, key, i) {
+  const a = frames[i]?.[key], b = frames[i]?.['1'];
+  return !!(a && b) && Math.hypot(a[0] - b[0], a[1] - b[1]) <= NEAR;
+}
+
+/**
+ * Pass legs for the assists on a goal. chain = track keys in order from the first passer to the scorer (e.g. [A2, A1, scorer]).
+ * Tracking has no pass events, so each leg is found from the puck: walk back from the shot, skip the time the puck stays with a
+ * player, then find the last frame it was with the previous one. Returns [{ from, to, f0, f1 }] (frame numbers, from/to are track keys);
+ * a leg is dropped when the puck never gets near the passer.
+ */
+export function passLegs(frames, chain) {
+  const legs = [];
+  let i = frames.length - 1;
+  for (let c = chain.length - 1; c > 0; c--) {
+    const to = chain[c], from = chain[c - 1];
+    while (i > 0 && !puckNear(frames, to, i)) i--;   // when the puck reached the receiver, at the latest
+    while (i > 0 && puckNear(frames, to, i)) i--;    // back out of the receiver's possession
+    while (i > 0 && !puckNear(frames, from, i)) i--; // last time the passer had it
+    if (!puckNear(frames, from, i)) break;
+    let k = i;
+    while (k < frames.length - 1 && puckNear(frames, from, k)) k++; // the passer lets go
+    let r = k;
+    while (r < frames.length - 1 && !puckNear(frames, to, r)) r++;  // the receiver picks it up
+    if (!puckNear(frames, to, r) || r <= i) break;
+    legs.unshift({ from, to, f0: k - 1, f1: r });
+  }
+  return legs;
+}
+
+/** Track keys of the players on the ice in the last frame (the puck, key "1", is not one). */
+export function onIceKeys(frames, players) {
+  const last = frames[frames.length - 1] ?? {};
+  return Object.keys(last).filter((k) => k !== '1' && players[k]);
+}
+
+/** Which team's players are on the left half of the picture: the one with the lower average x in the first frame. */
+export function leftTeam(frames, players) {
+  const sum = {};
+  for (const [k, v] of Object.entries(frames[0] ?? {})) {
+    const t = players[k]?.[0];
+    if (!t) continue;
+    (sum[t] ??= []).push(v[0]);
+  }
+  const avg = Object.entries(sum).map(([t, xs]) => [t, xs.reduce((a, b) => a + b, 0) / xs.length]).sort((a, b) => a[1] - b[1]);
+  return avg[0]?.[0] ?? null;
+}
+
 const apiUrl = (path) => `${LIVE_API.replace(/\/$/, '')}/${path}`;
 const cache = new Map();
 export function loadReplay(id) {
@@ -55,7 +107,7 @@ export function loadReplay(id) {
   return cache.get(id);
 }
 
-/** Draws the replay into `host` and returns a stop() function. opts: { ice, scorerId, colors: {ABBREV: color}, names: [[playerId, label]], goalText } */
+/** Draws the replay into `host` and returns a stop() function. opts: { ice, scorerId, colors: {ABBREV: color}, names: [[playerId, label]], roster: [[playerId, name, position]], goalText } */
 export function mountReplay(host, data, opts) {
   const { players } = data;
   const raw = data.frames;
@@ -64,19 +116,41 @@ export function mountReplay(host, data, opts) {
   // The rink picture sits inside a margin so lines, labels and players near the boards aren't squished against the canvas edge.
   const PAD = 56, W = 1400, IW = W - 2 * PAD, IH = Math.round(IW * 598 / 1400), H = IH + 2 * PAD, sx = IW / TRACK_W, sy = IH / TRACK_H;
   const px = (x) => PAD + x * sx, py = (y) => PAD + y * sy;
-  host.innerHTML = `<canvas class="rp-canvas" width="${W}" height="${H}"></canvas>
+  const labels = opts.names ?? []; // [[playerId, label]] scorer first, then assists (first assist = primary)
+  const scorer = keyOfPlayer(players, opts.scorerId);
+  const roster = new Map((opts.roster ?? []).map((r) => [Number(r[0]), r]));
+  const colorOf = (team) => opts.colors?.[team] ?? '#555';
+  // On-ice lists: both teams as they stood when the goal went in, the team on the left of the rink at the left.
+  const assistKeys = labels.slice(1).map((l) => keyOfPlayer(players, l[0]));
+  const role = new Map([[scorer, 'G'], ...assistKeys.map((k, i) => [k, 'A' + (i + 1)])]);
+  const teams = [...new Set(Object.values(players).map((v) => v[0]))];
+  const left = leftTeam(raw, players) ?? teams[0];
+  const panelHtml = (team) => {
+    if (!team || !roster.size) return '';
+    const rows = onIceKeys(raw, players).filter((k) => players[k][0] === team).map((k) => {
+      const [, num, id] = players[k], r = roster.get(id), pos = r?.[2] ?? '';
+      return { k, num, name: r?.[1] ?? `#${num}`, pos, g: pos === 'G' };
+    }).sort((a, b) => ('CLRD'.indexOf(a.pos[0]) === -1 ? 9 : 'CLRD'.indexOf(a.pos[0])) - ('CLRD'.indexOf(b.pos[0]) === -1 ? 9 : 'CLRD'.indexOf(b.pos[0])) || a.num - b.num).sort((a, b) => a.g - b.g);
+    const cls = (k) => role.get(k) === 'G' ? ' rp-scorer' : role.has(k) ? ' rp-assist' : '';
+    const tag = (k, pos) => role.get(k) === 'G' ? `${pos} · goal` : role.has(k) ? `${pos} · assist ${role.get(k)[1]}` : pos;
+    return `<div class="rp-panel"><div class="rp-ph" style="background:${esc(colorOf(team))}">${esc(team)} on ice</div>${rows.map((r) =>
+      `<div class="rp-row${cls(r.k)}"><span class="rp-num${r.g ? ' g' : ''}" style="background:${esc(colorOf(team))}">${esc(r.num)}</span><span class="rp-nm"><b>${esc(r.name)}</b><i>${esc(tag(r.k, r.pos))}</i></span></div>`).join('')}</div>`;
+  };
+  const other = teams.find((t) => t !== left);
+  const lists = roster.size ? [panelHtml(left), panelHtml(other)] : ['', ''];
+  host.innerHTML = `<div class="rp-stage">${lists[0]}<canvas class="rp-canvas" width="${W}" height="${H}"></canvas>${lists[1]}</div>
     <div class="rp-bar"><button type="button" class="rp-play" aria-label="Pause">&#10074;&#10074;</button>
     <input class="rp-scrub" type="range" min="0" max="${frames.length - 1}" step="0.01" value="0" aria-label="Replay position">
     <select class="rp-speed" aria-label="Speed"><option value=".25">0.25x</option><option value=".5">0.5x</option><option value="1" selected>1x</option><option value="2">2x</option></select>
-    <label><input type="checkbox" class="rp-trail" checked> Trail</label><label><input type="checkbox" class="rp-smooth" checked> Smooth</label></div>`;
+    <label><input type="checkbox" class="rp-trail" checked> Trail</label><label><input type="checkbox" class="rp-smooth" checked> Smooth</label>${assistKeys.some(Boolean) ? '<label><input type="checkbox" class="rp-pass" checked> Passes</label>' : ''}</div>`;
   const q = (s) => host.querySelector(s);
   const canvas = q('.rp-canvas'), ctx = canvas.getContext('2d');
-  const scrub = q('.rp-scrub'), play = q('.rp-play'), speed = q('.rp-speed'), trailBox = q('.rp-trail'), smoothBox = q('.rp-smooth');
+  const scrub = q('.rp-scrub'), play = q('.rp-play'), speed = q('.rp-speed'), trailBox = q('.rp-trail'), smoothBox = q('.rp-smooth'), passBox = q('.rp-pass');
+  const legs = passLegs(raw, [...assistKeys.slice().reverse(), scorer].filter(Boolean));
+  const legTag = new Map(legs.map((l) => [l.from, role.get(l.from)]));
   smoothBox.addEventListener('change', () => { frames = smoothBox.checked ? smoothed : raw; });
   const img = new Image();
   if (opts.ice) img.src = `centerice/${opts.ice}.jpg`;
-  const labels = opts.names ?? []; // [[playerId, label]] scorer first, then assists
-  const scorer = keyOfPlayer(players, opts.scorerId);
   let pos = 0, playing = true, prev = performance.now(), raf = 0, dead = false;
 
   // Smoothed positions at 1/DENSE frame steps, built once per track and per smoothing choice, so drawing is lookups, not spline math.
@@ -125,6 +199,20 @@ export function mountReplay(host, data, opts) {
     if (img.complete && img.naturalWidth) ctx.drawImage(img, PAD, PAD, IW, IH);
     const fi = Math.min(frames.length - 1, Math.floor(pos));
     if (trailBox.checked) { if (scorer) trail(scorer, pos, 70, '#ffd23f', 9); trail('1', pos, 14, '#111', 5); }
+    const tags = new Map();
+    if (passBox?.checked) for (const l of legs) {
+      if (pos < l.f0) continue;
+      const fade = pos > l.f1 ? Math.max(0, 1 - (pos - l.f1) / (FPS * 1.5)) : 1;
+      if (fade <= 0) continue;
+      const k = Math.min(1, (pos - l.f0) / Math.max(1, l.f1 - l.f0)), a = at(l.from, l.f0), b = at(l.to, l.f1);
+      if (!a || !b) continue;
+      const X0 = px(a.x), Y0 = py(a.y), X1 = px(b.x), Y1 = py(b.y), ang = Math.atan2(Y1 - Y0, X1 - X0);
+      ctx.save(); ctx.globalAlpha = 0.9 * fade; ctx.setLineDash([14, 10]); ctx.lineDashOffset = -pos * 6; ctx.strokeStyle = '#e8a600'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(X0, Y0); ctx.lineTo(X0 + (X1 - X0) * k, Y0 + (Y1 - Y0) * k); ctx.stroke(); ctx.setLineDash([]);
+      if (k >= 1) { ctx.fillStyle = '#e8a600'; ctx.beginPath(); ctx.moveTo(X1, Y1); ctx.lineTo(X1 - 18 * Math.cos(ang - .45), Y1 - 18 * Math.sin(ang - .45)); ctx.lineTo(X1 - 18 * Math.cos(ang + .45), Y1 - 18 * Math.sin(ang + .45)); ctx.closePath(); ctx.fill(); }
+      ctx.restore();
+      tags.set(l.from, { tag: legTag.get(l.from), fade });
+    }
     for (const key of Object.keys(frames[fi])) {
       const info = players[key];
       if (!info) continue;
@@ -144,6 +232,8 @@ export function mountReplay(host, data, opts) {
         ctx.strokeText(nm, X, Y + dy); ctx.fillText(nm, X, Y + dy);
       }
       ctx.globalAlpha = 1;
+      const tg = tags.get(key);
+      if (tg) { ctx.globalAlpha = tg.fade; ctx.fillStyle = '#e8a600'; ctx.beginPath(); ctx.roundRect(X + 14, Y - 38, 34, 20, 8); ctx.fill(); ctx.fillStyle = '#111'; ctx.font = 'bold 13px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(tg.tag, X + 31, Y - 27); ctx.globalAlpha = 1; }
     }
     const puck = at('1', pos);
     if (puck) { ctx.fillStyle = '#111'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(px(puck.x), py(puck.y), 10, 0, 7); ctx.fill(); ctx.stroke(); }
