@@ -1,6 +1,6 @@
 // Shared helpers for the box score designs.
 import { rinkSurface, HOME_PLATE } from './rink.js';
-import { mountReplay, loadReplay } from './replay.js';
+import { mountReplay, loadReplay, replayTitleHtml } from './replay.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -280,20 +280,21 @@ export function initVideo(root) {
     const d = btn.dataset;
     frame.classList.remove('embed'); frame.classList.add('replay');
     frame.innerHTML = '<p class="rp-msg">Loading replay…</p>';
-    document.querySelector('#lightbox-title').textContent = d.replayTitle ?? 'Goal replay';
+    const head = d.replayHead ? JSON.parse(d.replayHead) : null, ttl = document.querySelector('#lightbox-title');
+    if (head) { ttl.innerHTML = replayTitleHtml(head); ttl.classList.add('rp-title'); } else { ttl.textContent = d.replayTitle ?? 'Goal replay'; ttl.classList.remove('rp-title'); }
     document.querySelector('#lightbox-nhl').href = d.replayFallback || 'https://www.nhl.com';
     lb.showModal();
     const gen = ++replayGen;
     loadReplay(d.replayId).then((data) => {
       if (gen !== replayGen || !lb.open) return;
-      stopReplay = mountReplay(frame, data, { ice: d.replayIce || null, scorerId: d.replayScorer, colors: { [d.replayAway]: d.replayAwayColor, [d.replayHome]: d.replayHomeColor }, names: d.replayNames ? JSON.parse(d.replayNames) : null, roster: d.replayRoster ? JSON.parse(d.replayRoster) : null, goalText: d.replayGoal || null });
+      stopReplay = mountReplay(frame, data, { ice: d.replayIce || null, scorerId: d.replayScorer, colors: { [d.replayAway]: d.replayAwayColor, [d.replayHome]: d.replayHomeColor }, names: d.replayNames ? JSON.parse(d.replayNames) : null, roster: d.replayRoster ? JSON.parse(d.replayRoster) : null, head: d.replayHead ? JSON.parse(d.replayHead) : null });
     }).catch(() => {
       if (gen !== replayGen) return;
       frame.innerHTML = `<p class="rp-msg">The replay isn't available here.${d.replayFallback ? ` <a href="${esc(d.replayFallback)}" target="_blank" rel="noopener">Watch it on NHL.com</a>` : ''}</p>`;
     });
   }
   function openLightbox(link) {
-    frame.classList.remove('replay');
+    frame.classList.remove('replay'); document.querySelector('#lightbox-title').classList.remove('rp-title');
     const embed = link.dataset.embedUrl;
     const src = embed || `${BRIGHTCOVE_PLAYER}?videoId=${encodeURIComponent(link.dataset.videoId)}&autoplay=true`;
     frame.innerHTML = `<iframe src="${esc(src)}" title="${esc(link.dataset.videoTitle)}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;

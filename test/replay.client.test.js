@@ -47,3 +47,16 @@ test('pass legs follow the puck from the first assist to the scorer', async () =
   assert.deepEqual(onIceKeys([{ 1: [0, 0], 2: [0, 0], 3: [0, 0], 5: [0, 0] }], players), ['2', '3', '5']);
   assert.equal(leftTeam([{ 2: [300, 0], 3: [400, 0], 5: [1800, 0] }], players), 'CHI');
 });
+
+test('replay title and clock head for a goal', async () => {
+  const { replayHead, replayTitleHtml } = await import('../public/game/replay.js');
+  const game = { away: { abbrev: 'SEA' }, home: { abbrev: 'EDM' } };
+  const g = { team: 'EDM', period: '1', time: '12:41', score: { away: 2, home: 3 }, scorer: { name: 'L. Draisaitl', fullName: 'Leon Draisaitl', goalsToDate: 25 }, assists: [{ name: 'E. Bouchard', fullName: 'Evan Bouchard', assistsToDate: 32 }, { name: 'C. McDavid', fullName: 'Connor McDavid', assistsToDate: 46 }] };
+  const h = replayHead(game, g);
+  assert.equal(h.remain, 439);
+  assert.equal(h.period, '1st');
+  assert.deepEqual([h.team, h.goals, h.other, h.otherGoals], ['EDM', 3, 'SEA', 2]);
+  assert.match(replayTitleHtml(h), /<b>EDM 3<\/b> - 2 SEA.*Leon Draisaitl \(25\) assisted by Evan Bouchard \(32\), Connor McDavid \(46\)/);
+  assert.match(replayTitleHtml(replayHead(game, { ...g, assists: [] })), /unassisted/);
+  assert.equal(replayHead(game, { ...g, period: 'OT', time: '1:00' }).remain, 240);
+});
