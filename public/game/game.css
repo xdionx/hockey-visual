@@ -493,6 +493,23 @@ main { padding: 0 0 48px; }
 .lb-frame.embed iframe { background: #fff; }
 /* Goal replay in the lightbox */
 .lb-frame.replay { aspect-ratio: auto; background: #0f1419; padding: 8px; }
+.rp-stage { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: stretch; }
+.rp-stage .rp-canvas { grid-column: 2; align-self: center; }
+.rp-panel { width: 156px; background: #1a222d; border-radius: 10px; overflow: hidden; align-self: center; padding-bottom: 4px; }
+.rp-ph { padding: 7px 10px; font-weight: 700; font-size: 13px; color: #fff; text-transform: uppercase; letter-spacing: .03em; }
+.rp-row { display: flex; gap: 8px; align-items: center; padding: 4px 8px; }
+.rp-row.rp-scorer { background: rgba(255, 210, 63, .22); }
+.rp-row.rp-assist { background: rgba(232, 166, 0, .12); }
+.rp-num { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 13px; box-shadow: 0 0 0 2px #fff; }
+.rp-num.g { border-radius: 5px; }
+.rp-nm { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.rp-nm b { font-size: 13px; color: #f1f5f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rp-nm i { font-style: normal; font-size: 11px; color: #94a3b8; }
+@media (max-width: 760px) {
+  .rp-stage { grid-template-columns: 1fr 1fr; }
+  .rp-stage .rp-canvas { grid-column: 1 / -1; grid-row: 1; }
+  .rp-panel { width: auto; align-self: start; }
+}
 .rp-canvas { display: block; width: 100%; height: auto; border-radius: 10px; }
 .rp-bar { display: flex; gap: 10px; align-items: center; margin-top: 8px; font-size: 13px; }
 .rp-bar input[type=range] { flex: 1; min-width: 0; }
