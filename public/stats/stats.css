@@ -82,3 +82,11 @@
 .ms-gtable .gt-avg td { border-top: 2px solid #334155; font-weight: 700; color: #e8edf5; background: #0d1524; }
 .ms-gtable th { white-space: normal; line-height: 1.1; vertical-align: bottom; max-width: 84px; }
 .ms-gtable th, .ms-gtable td { padding-left: 6px; padding-right: 6px; }
+
+/* Pinned name columns: the team (or rank + player) stays put while the stats scroll sideways, so every number still has its name beside it. */
+.pc-table.ms-pin th:first-child, .pc-table.ms-pin td:first-child { position: sticky; left: 0; z-index: 2; background: #111827; }
+.pc-table.ms-pin tbody tr:hover td:first-child, .pc-table.ms-pin tbody tr:hover td:nth-child(2) { background: #162032; }
+.pc-table.ms-pin2 th:first-child, .pc-table.ms-pin2 td:first-child { min-width: 34px; width: 34px; padding-left: 4px; padding-right: 4px; text-align: center; }
+.pc-table.ms-pin2 th:nth-child(2), .pc-table.ms-pin2 td:nth-child(2) { position: sticky; left: 34px; z-index: 2; background: #111827; box-shadow: 1px 0 0 #1f2937; }
+.pc-table.ms-pin:not(.ms-pin2) th:first-child, .pc-table.ms-pin:not(.ms-pin2) td:first-child { box-shadow: 1px 0 0 #1f2937; }
+.ms-gtable.ms-pin .gt-avg td:first-child, .ms-gtable.ms-pin .gt-avg td:nth-child(2) { background: #0d1524; }
