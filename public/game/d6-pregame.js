@@ -168,7 +168,7 @@ function scoutCard(game, pg, c, side) {
     kv(pv.pk != null ? pct(pv.pk, 1) : null, 'Penalty kill'),
   ].join('');
 
-  // Probable starter: from our pick's goalie (most starts in the last 5 games).
+  // Probable starter: from our pick's goalie (most starts in the last 5 games; the other goalie on the second night of a back-to-back).
   const st = T?.starter;
   const scratched = st && t.scratchIds?.includes(st.id);
   const replaced = st?.replaced;
@@ -176,7 +176,7 @@ function scoutCard(game, pg, c, side) {
   const goalie = st ? `<div class="pg-g"><div><small>Probable starter</small><b>${esc(st.name)}</b>
       <small>${st.gs} starts${st.rank ? ` · ${ord(st.rank)} of ${st.of} goalies` : ''}${backup ? ` · next: ${esc(backup.name)}` : ''}</small>
       ${scratched ? '<small class="pg-warn">Scratched tonight, so expect someone else</small>' : ''}
-      ${replaced ? `<small class="pg-warn">${esc(replaced.name)}, who started most of the last 5, is scratched. Our pick still counts him.</small>` : ''}</div>
+      ${replaced ? `<small class="pg-warn">${esc(replaced.name)}, our expected starter, is scratched. Our pick still counts him.</small>` : ''}</div>
       <div class="pg-big">${st.gsax == null ? '-' : signed(st.gsax)}<small>GSAx</small></div></div>` : '';
 
   const out = lu?.out ?? [];

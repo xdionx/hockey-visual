@@ -41,3 +41,12 @@ test('probable starter is whoever started most of the last 5', () => {
   assert.equal(probableStarter([3, 4]), 4);
   assert.equal(probableStarter([]), null);
 });
+
+test('probable starter: most starts in the last 5, but the other goalie on the second night of a back-to-back', async () => {
+  const { probableStarter } = await import('../src/predict.js');
+  const starts = [2, 1, 1, 2, 1, 1, 1];
+  assert.equal(probableStarter(starts), 1);
+  assert.equal(probableStarter(starts, true), 2, 'the starter just played, so the backup is next');
+  assert.equal(probableStarter([1, 1, 1], true), 1, 'no other goalie to pick: keep the starter');
+  assert.equal(probableStarter([], true), null);
+});
