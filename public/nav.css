@@ -25,3 +25,7 @@
 /* Pages with their own sticky header sit under the menu. */
 .hv-has-nav header.bar, .hv-has-nav header.sd-bar { top: 54px; }
 @media (max-width: 760px) { .hv-nav .links { display: none; } .hv-nav .burger { display: block; } }
+/* Lightboxes (public/modal.js): always centred on the visible screen, never taller than it, and they
+   scroll inside rather than spill above or below. dvh follows the phone's toolbars; vh is the fallback. */
+dialog:modal { position: fixed; inset: 0; margin: auto; max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); overflow: auto; overscroll-behavior: contain; }
+html.hv-modal-open, html.hv-modal-open body { overflow: hidden; }

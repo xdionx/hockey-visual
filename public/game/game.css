@@ -27,6 +27,7 @@ main { padding: 0 0 48px; }
 
 /* Lightbox (same as scores page) */
 .lightbox { padding: 0; border: 0; border-radius: 12px; background: #000; color: #fff; width: min(calc(100vw - 32px), calc((100vh - 80px) * 16 / 9)); max-width: none; max-height: calc(100vh - 32px); overflow: hidden; }
+@supports (height: 1dvh) { .lightbox { width: min(calc(100vw - 32px), calc((100dvh - 80px) * 16 / 9)); } }
 .lightbox::backdrop { background: rgba(0, 0, 0, .75); }
 .lb-head { display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 14px; }
 .lb-head h2 { flex: 1; margin: 0; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
