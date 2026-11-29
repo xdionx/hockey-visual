@@ -107,8 +107,8 @@ export function replayHead(game, g) {
   const elapsed = toSec(g.time), len = /OT/.test(g.period) ? 300 : 1200;
   return {
     team: g.team, goals: g.score?.[scoringSide], other: game[otherSide].abbrev, otherGoals: g.score?.[otherSide],
-    scorer: withTotal(g.scorer.fullName?.trim() || g.scorer.name, g.scorer.goalsToDate),
-    assists: g.assists.map((a) => withTotal(a.fullName?.trim() || a.name, a.assistsToDate)),
+    scorer: withTotal(g.scorer.name, g.scorer.goalsToDate),
+    assists: g.assists.map((a) => withTotal(a.name, a.assistsToDate)),
     period: ordinal(g.period), remain: elapsed == null ? null : Math.max(0, len - elapsed),
   };
 }

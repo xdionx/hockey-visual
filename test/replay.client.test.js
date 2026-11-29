@@ -56,7 +56,7 @@ test('replay title and clock head for a goal', async () => {
   assert.equal(h.remain, 439);
   assert.equal(h.period, '1st');
   assert.deepEqual([h.team, h.goals, h.other, h.otherGoals], ['EDM', 3, 'SEA', 2]);
-  assert.match(replayTitleHtml(h), /<b>EDM 3<\/b> - 2 SEA.*Leon Draisaitl \(25\) assisted by Evan Bouchard \(32\), Connor McDavid \(46\)/);
+  assert.match(replayTitleHtml(h), /<b>EDM 3<\/b> - 2 SEA.*L\. Draisaitl \(25\) assisted by E\. Bouchard \(32\), C\. McDavid \(46\)/);
   assert.match(replayTitleHtml(replayHead(game, { ...g, assists: [] })), /unassisted/);
   assert.equal(replayHead(game, { ...g, period: 'OT', time: '1:00' }).remain, 240);
 });
