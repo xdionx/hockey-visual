@@ -1,9 +1,9 @@
 // Player comparison (stats.html?view=players): up to three skaters, or three goalies, side by side.
 // Pure helpers over compareRows() + withPercentiles() rows (src/compare.js): exact league ranks, the best of the
-// picked players in each area, Overall, and the written strengths / weaknesses summary.
-import { COLS, CONTEXT, HEADLINE, overallOf } from './compare.js';
+// picked players in each area, the scorecard score, and the written strengths / weaknesses summary.
+import { COLS, CONTEXT } from './compare.js';
 
-export { CONTEXT, HEADLINE };
+export { CONTEXT };
 
 export const MAX_PICKS = 3;
 /** Columns for a group. Giveaways are never shown (not a model-validated stat). */
@@ -27,11 +27,12 @@ export function rankOf(all, row, col) {
   return { rank: better + 1, of: n, tied: all.some((r) => r !== row && groupOf(r) === g && r.v[key] === v) };
 }
 
-/** Overall (0-100), the same weighting as the Compare tab (see overallOf in compare.js). */
-export function overall(row, cols) {
-  const o = overallOf(row.pct, cols);
-  return o == null ? null : Math.round(100 * o);
-}
+/** The scorecard column: the average game rating, the same score the player cards show (season or last 10). */
+export const scorecardCol = (kind) => columnsFor(kind).find((c) => c[0] === 'rating');
+/** A player's scorecard score, or null without enough rated games. */
+export const scorecard = (row) => row.v.rating ?? null;
+/** Context columns shown under the areas: everything that is neither a model area nor the scorecard itself. */
+export const contextColumns = (kind) => columnsFor(kind).filter((c) => CONTEXT.has(c[0]) && c[0] !== 'rating');
 
 /** Index of the picked player who is best in an area, or -1 when fewer than two have a value or the top is tied. */
 export function bestIndex(picked, col) {
@@ -51,12 +52,12 @@ export const rankLabel = (r) => (r ? `${r.tied ? 'T' : ''}${ordinal(r.rank)} NHL
 /**
  * The written summary. For each picked player: strengths (areas in the top quarter of the league, up to 3),
  * weaknesses (areas below NHL AVG, worst first, up to 3) and the areas where they beat the other picks.
- * Plus a bottom line naming the highest Overall and the biggest gap to the runner-up.
+ * Plus a bottom line naming the highest scorecard and the biggest area gap to the runner-up.
  * `fmt(col, value)` formats a value. Skater faceoffs are skipped for non-centers because the value is null.
  */
 export function summarize(all, picked, kind, fmt) {
   const cols = modelColumns(kind);
-  const ovr = picked.map((r) => overall(r, cols));
+  const ovr = picked.map((r) => scorecard(r));
   const item = (r, c) => ({ label: c[1], value: fmt(c, r.v[c[0]]), rank: rankLabel(rankOf(all, r, c)) });
   const players = picked.map((r, i) => {
     const have = cols.filter((c) => r.pct[c[0]] != null);
@@ -74,7 +75,7 @@ export function summarize(all, picked, kind, fmt) {
     const [a, b] = order;
     const gaps = cols.filter((c) => picked[a].pct[c[0]] != null && picked[b].pct[c[0]] != null)
       .map((c) => ({ c, d: picked[a].pct[c[0]] - picked[b].pct[c[0]] })).sort((x, y) => Math.abs(y.d) - Math.abs(x.d));
-    bottom = { top: a, second: b, third: order[2] ?? null, lead: (ovr[a] ?? 0) - (ovr[b] ?? 0), gapLabel: gaps[0]?.c[1] ?? null, gapWinner: gaps[0] ? (gaps[0].d > 0 ? a : b) : null };
+    bottom = { top: a, second: b, third: order[2] ?? null, lead: Math.round(((ovr[a] ?? 0) - (ovr[b] ?? 0)) * 10) / 10, gapLabel: gaps[0]?.c[1] ?? null, gapWinner: gaps[0] ? (gaps[0].d > 0 ? a : b) : null };
   }
   return { players, bottom, overall: ovr };
 }
