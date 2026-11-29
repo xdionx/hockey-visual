@@ -61,7 +61,9 @@ export function mountReplay(host, data, opts) {
   const raw = data.frames;
   const smoothed = smoothFrames(raw);
   let frames = smoothed;
-  const W = 1400, H = 598, sx = W / TRACK_W, sy = H / TRACK_H;
+  // The rink picture sits inside a margin so lines, labels and players near the boards aren't squished against the canvas edge.
+  const PAD = 56, W = 1400, IW = W - 2 * PAD, IH = Math.round(IW * 598 / 1400), H = IH + 2 * PAD, sx = IW / TRACK_W, sy = IH / TRACK_H;
+  const px = (x) => PAD + x * sx, py = (y) => PAD + y * sy;
   host.innerHTML = `<canvas class="rp-canvas" width="${W}" height="${H}"></canvas>
     <div class="rp-bar"><button type="button" class="rp-play" aria-label="Pause">&#10074;&#10074;</button>
     <input class="rp-scrub" type="range" min="0" max="${frames.length - 1}" step="0.01" value="0" aria-label="Replay position">
@@ -110,7 +112,7 @@ export function mountReplay(host, data, opts) {
       ctx.globalAlpha = 0.15 + 0.75 * k; ctx.lineWidth = w * (0.3 + 0.7 * k);
       ctx.beginPath();
       let moved = false;
-      for (let i = i0; i <= i1; i++) { const p = pts[i]; if (!p) { moved = false; continue; } if (moved) ctx.lineTo(p.x * sx, p.y * sy); else { ctx.moveTo(p.x * sx, p.y * sy); moved = true; } }
+      for (let i = i0; i <= i1; i++) { const p = pts[i]; if (!p) { moved = false; continue; } if (moved) ctx.lineTo(px(p.x), py(p.y)); else { ctx.moveTo(px(p.x), py(p.y)); moved = true; } }
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
@@ -118,8 +120,9 @@ export function mountReplay(host, data, opts) {
 
   function draw() {
     ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = '#e8f0f6'; ctx.fillRect(0, 0, W, H);
-    if (img.complete && img.naturalWidth) ctx.drawImage(img, 0, 0, W, H);
+    ctx.fillStyle = '#dbe6ee'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#e8f0f6'; ctx.fillRect(PAD, PAD, IW, IH);
+    if (img.complete && img.naturalWidth) ctx.drawImage(img, PAD, PAD, IW, IH);
     const fi = Math.min(frames.length - 1, Math.floor(pos));
     if (trailBox.checked) { if (scorer) trail(scorer, pos, 70, '#ffd23f', 9); trail('1', pos, 14, '#111', 5); }
     for (const key of Object.keys(frames[fi])) {
@@ -127,7 +130,7 @@ export function mountReplay(host, data, opts) {
       if (!info) continue;
       const p = at(key, pos);
       if (!p) continue;
-      const X = p.x * sx, Y = p.y * sy;
+      const X = px(p.x), Y = py(p.y);
       ctx.globalAlpha = p.a;
       if (key === scorer) { ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(X, Y, 25, 0, 7); ctx.stroke(); }
       ctx.fillStyle = opts.colors?.[info[0]] ?? '#555'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
@@ -143,7 +146,7 @@ export function mountReplay(host, data, opts) {
       ctx.globalAlpha = 1;
     }
     const puck = at('1', pos);
-    if (puck) { ctx.fillStyle = '#111'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(puck.x * sx, puck.y * sy, 10, 0, 7); ctx.fill(); ctx.stroke(); }
+    if (puck) { ctx.fillStyle = '#111'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(px(puck.x), py(puck.y), 10, 0, 7); ctx.fill(); ctx.stroke(); }
     if (pos > frames.length - 1 - FPS * 1.2 && opts.goalText) {
       const k = Math.min(1, (pos - (frames.length - 1 - FPS * 1.2)) / 3);
       ctx.globalAlpha = k; ctx.font = 'bold 64px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 10; ctx.strokeStyle = 'rgba(0,0,0,.65)'; ctx.fillStyle = '#ffd23f';
