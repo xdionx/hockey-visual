@@ -20,3 +20,13 @@ test('finds a player track by NHL id', () => {
   assert.equal(keyOfPlayer({ 12: ['CHI', 59, 8477479] }, '8477479'), '12');
   assert.equal(keyOfPlayer({}, 1), null);
 });
+
+test('smoothing evens out jitter but keeps the ends and gaps where they are', async () => {
+  const { smoothFrames } = await import('../public/game/replay.js');
+  const f = [{ a: [0, 0] }, { a: [10, 10] }, { a: [8, 8] }, { a: [30, 30], b: [1, 1] }];
+  const s = smoothFrames(f, 0.25);
+  assert.deepEqual(s[0].a, [0, 0]);
+  assert.deepEqual(s[3].a, [30, 30]);
+  assert.ok(Math.abs(s[1].a[0] - 8.5) < 1e-9 || s[1].a[0] < 10);
+  assert.deepEqual(s[3].b, [1, 1]);
+});
