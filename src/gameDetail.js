@@ -472,6 +472,12 @@ function strengthTags(goal) {
   return tags;
 }
 
+/** ".../sprites/20262027/2026020312/ev76.json" -> "2026020312/76", the Worker's /replay/<gameId>/<eventId>.json */
+function replayId(gameId, ppt) {
+  const m = /\/ev(\d+)\.json/.exec(ppt ?? '');
+  return m && gameId ? `${gameId}/${m[1]}` : null;
+}
+
 /** ".../sprites/20262027/2026020312/ev76.json" -> "https://www.nhl.com/ppt-replay/goal/2026020312/76" */
 function visualizerUrl(gameId, ppt) {
   const m = /\/ev(\d+)\.json/.exec(ppt ?? '');
@@ -496,6 +502,7 @@ function scoring(landing) {
         highlightId: videoId(g.highlightClip, g.highlightClipSharingUrl),
         // NHL.com's goal visualizer (puck and player tracking replay), when tracking exists.
         visualizer: visualizerUrl(landing.id, g.pptReplayUrl),
+        replay: replayId(landing.id, g.pptReplayUrl),
       });
     }
   }

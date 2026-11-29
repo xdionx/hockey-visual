@@ -1,5 +1,6 @@
 // Shared helpers for the box score designs.
 import { rinkSurface, HOME_PLATE } from './rink.js';
+import { mountReplay, loadReplay } from './replay.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -248,15 +249,23 @@ export function videoButton(id, title, text, cls = 'vid', href = '') {
  * Link to NHL.com's goal visualizer (puck and player tracking replay). NHL.com only lets its own
  * sites frame that page (CSP frame-ancestors 'self' *.nhle.com), so it opens in a new tab.
  */
-export function visualizerButton(url, title, text, cls = 'viz') {
-  if (!url) return '';
+export function visualizerButton(url, title, text, cls = 'viz', replay = null) {
+  if (!url && !replay) return '';
+  // With tracking available the button opens our own replay in the lightbox (NHL.com stays the fallback and the link in its header).
+  if (replay) {
+    const d = Object.entries(replay).map(([k, v]) => ` data-replay-${k}="${esc(v)}"`).join('');
+    return `<a class="${cls}" href="${esc(url || '#')}" target="_blank" rel="noopener"${d} title="${esc(title)}" aria-label="${esc(title)}">${text}</a>`;
+  }
   return `<a class="${cls}" href="${esc(url)}" target="_blank" rel="noopener" title="${esc(title)} (opens NHL.com)" aria-label="${esc(title)} (opens NHL.com)">${text}</a>`;
 }
 
 export function initVideo(root) {
+  let replayGen = 0, stopReplay = null;
   const lb = document.querySelector('#lightbox');
   const frame = document.querySelector('#lightbox-frame');
   root.addEventListener('click', (e) => {
+    const rp = e.target.closest('[data-replay-id]');
+    if (rp && !(e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0)) { e.preventDefault(); openReplayBox(rp); return; }
     const link = e.target.closest('[data-video-id], [data-embed-url]');
     if (!link || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
     e.preventDefault();
@@ -267,7 +276,24 @@ export function initVideo(root) {
     const link = e.target.closest?.('g[data-video-id], g[data-embed-url]');
     if (link && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openLightbox(link); }
   });
+  function openReplayBox(btn) {
+    const d = btn.dataset;
+    frame.classList.remove('embed'); frame.classList.add('replay');
+    frame.innerHTML = '<p class="rp-msg">Loading replay…</p>';
+    document.querySelector('#lightbox-title').textContent = d.replayTitle ?? 'Goal replay';
+    document.querySelector('#lightbox-nhl').href = d.replayFallback || 'https://www.nhl.com';
+    lb.showModal();
+    const gen = ++replayGen;
+    loadReplay(d.replayId).then((data) => {
+      if (gen !== replayGen || !lb.open) return;
+      stopReplay = mountReplay(frame, data, { ice: d.replayIce || null, scorerId: d.replayScorer, colors: { [d.replayAway]: d.replayAwayColor, [d.replayHome]: d.replayHomeColor } });
+    }).catch(() => {
+      if (gen !== replayGen) return;
+      frame.innerHTML = `<p class="rp-msg">The replay isn't available here.${d.replayFallback ? ` <a href="${esc(d.replayFallback)}" target="_blank" rel="noopener">Watch it on NHL.com</a>` : ''}</p>`;
+    });
+  }
   function openLightbox(link) {
+    frame.classList.remove('replay');
     const embed = link.dataset.embedUrl;
     const src = embed || `${BRIGHTCOVE_PLAYER}?videoId=${encodeURIComponent(link.dataset.videoId)}&autoplay=true`;
     frame.innerHTML = `<iframe src="${esc(src)}" title="${esc(link.dataset.videoTitle)}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
@@ -278,7 +304,7 @@ export function initVideo(root) {
   }
   document.querySelector('#lightbox-close').addEventListener('click', () => lb.close());
   lb.addEventListener('click', (e) => e.target === lb && lb.close());
-  lb.addEventListener('close', () => { frame.innerHTML = ''; });
+  lb.addEventListener('close', () => { replayGen++; stopReplay?.(); stopReplay = null; frame.classList.remove('replay'); frame.innerHTML = ''; });
 }
 
 /** Rink outline as SVG markup in rink feet: x -100..100, y -42.5..42.5. Use viewBox "-100 -42.5 200 85". */

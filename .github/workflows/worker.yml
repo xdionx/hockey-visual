@@ -40,3 +40,6 @@ jobs:
             echo "$p -> HTTP $code: $(head -c 200 out.json)"
             [ "$code" = 200 ] || exit 1
           done
+          # Goal replay tracking: informational only (the box score falls back to NHL.com if this is not 200).
+          code=$(curl -s -o out.json -w '%{http_code}' "$base/replay/2026020312/76.json")
+          echo "replay/2026020312/76.json -> HTTP $code: $(head -c 120 out.json)"

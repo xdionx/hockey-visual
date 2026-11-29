@@ -22,3 +22,16 @@ test('a game that just ended (NHL state OVER) is re-checked every minute until i
   const board = { date: '2026-11-22', games: [{ status: { state: 'final' } }, { status: { state: 'final', settling: true } }] };
   assert.equal(scoreboardTtl(board, '2026-11-22'), 60);
 });
+
+test('tracking sprite is slimmed to players plus per-frame x/y, puck without a player entry', async () => {
+  const { slimTracking } = await import('../worker/index.js');
+  const raw = [
+    { timeStamp: 1, onIce: { 52074: { id: 52074, playerId: 8479973, x: 135.9008, y: 510.1791, sweaterNumber: 74, teamAbbrev: 'WPG' }, 1: { id: 1, playerId: '', x: 10, y: 20.04, sweaterNumber: '', teamAbbrev: '' } } },
+    { timeStamp: 2, onIce: { 52074: { id: 52074, playerId: 8479973, x: 140, y: 500, sweaterNumber: 74, teamAbbrev: 'WPG' } } },
+  ];
+  const s = slimTracking(raw);
+  assert.deepEqual(s.players, { 52074: ['WPG', 74, 8479973] });
+  assert.deepEqual(s.frames[0], { 52074: [135.9, 510.2], 1: [10, 20] });
+  assert.deepEqual(s.frames[1], { 52074: [140, 500] });
+  assert.deepEqual(slimTracking(null), { players: {}, frames: [] });
+});
