@@ -156,7 +156,7 @@ function overview(r, selected) {
       ${AREAS.map(([k]) => cell(t.areas[k])).join('')}${t.special ? cell(t.special.pp) + cell(t.special.pk) : '<td></td><td></td>'}<td class="l">${leak ? leak.label : '<span class="td-none">None</span>'}</td><td data-v="${t.players.filter((p) => p.cost <= -1.5).length}">${t.players.filter((p) => p.cost <= -1.5).length}</td></tr>`;
   }).join('');
   return `<section class="pc-card td-all"><h2>Where every team loses ground <small>goals per game against an average team${r.last ? `, last ${r.last} games` : ''}</small></h2>
-    <div class="pc-scroll"><table class="pc-table sortable"><thead><tr><th class="l" data-sort>Team</th><th data-sort>Pts %</th>
+    <div class="pc-scroll"><table class="pc-table sortable ms-pin"><thead><tr><th class="l" data-sort>Team</th><th data-sort>Pts %</th>
       ${AREAS.map(([, l], i) => `<th class="pc-o" data-sort title="Goals per game above (+) or below (−) an average team">${l}</th>`).join('')}<th class="pc-o" data-sort title="Goals per game vs the league power-play rate">Power play</th><th class="pc-o" data-sort title="Goals per game vs the league penalty-kill rate">Penalty kill</th><th class="l">Biggest leak</th><th data-sort title="Skaters 1.5+ goals below a typical player at the position this season">Underperforming</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
     <p class="pq-note">Worst record first. Tap a team to see its card. Red cells are trouble spots: bottom third of the league, or a tenth of a goal a game below average.</p>

@@ -210,7 +210,7 @@ function teamsCard(m, total) {
     </div>
     <div class="ms-scatter">${scatter(m.teams, 'ngShare', po)}</div>
     <p class="pq-note">Each dot is a team. The closer the dots hug the line, the better that number explains who is winning.</p>
-    <div class="pc-scroll"><table class="pc-table sortable"><thead><tr><th class="l" data-sort>Team</th><th data-sort>GP</th>${po
+    <div class="pc-scroll"><table class="pc-table sortable ms-pin"><thead><tr><th class="l" data-sort>Team</th><th data-sort>GP</th>${po
         ? '<th class="l" title="Playoff record: an overtime loss is a loss">W-L</th><th class="l" data-sort title="Overtime record: overtime wins - overtime losses (also counted in W-L)">OT W-L</th><th data-sort data-dir="desc" title="Share of playoff games won">Win %</th>'
         : '<th class="l" title="Wins, losses, and overtime plus shootout losses (OTL and SOL both earn a point, as in NHL standings)">W-L-OTL</th><th data-sort data-dir="desc">Pts %</th>'}<th data-sort title="Goal differential per game">GD/GP</th>
       <th class="pc-o" data-sort title="Share of the momentum both teams built, goals left out">MOM% no goals</th><th class="pc-o" data-sort title="Share of all momentum, goals included">MOM%</th><th data-sort title="Share of shot attempts (Corsi for %)">SAT%</th>${ozR != null ? '<th data-sort title="NHL EDGE puck tracking: share of 5v5 time the team spends in the offensive zone (league average about 41%). Season total from the NHL, not part of momentum.">O-zone %</th>' : ''}<th class="pc-o" data-sort title="Momentum built minus momentum given up, per game">MOM +/− /GP</th><th data-sort title="Finishing: goals scored minus what average NHL shooters would score from the same shots. Not part of momentum.">Goals vs avg</th><th data-sort title="${qsTip(lg)}">QS</th><th data-sort title="${qsTip(lg)}">QS%</th></tr></thead>
@@ -249,7 +249,7 @@ function playersCard(total, pos, showAll, team) {
   const rows = shown.map((r) => `<tr><td data-v="${r.rank}">${r.rank}</td><td class="l">${playerLink(r.id, r.n)}</td><td class="l">${esc(r.t)}</td><td class="l">${esc(r.p)}</td><td>${r.gp}</td>${cols.map(([k]) => val(r, k)).join('')}<td data-v="${r.mom}">${fmt.signed(r.mom, 1)}</td>${tiers ? `<td class="pc-o up" data-v="${r.abovePct ?? ''}">${pct(r.abovePct, 0)}</td><td class="pc-o down" data-v="${r.belowPct ?? ''}">${pct(r.belowPct, 0)}</td>` : ''}</tr>`).join('');
   return card('Players', `${team ? `${board.length} ${esc(team)} of ${league.length}` : board.length} skaters with ${minGp}+ games`, `
     ${filterBar(total, '', pos, team)}
-    <div class="pc-scroll"><table class="pc-table sortable ms-players"><thead><tr><th data-sort>#</th><th class="l" data-sort>Player</th><th class="l" data-sort>Team</th><th class="l">Pos</th><th data-sort>GP</th>
+    <div class="pc-scroll"><table class="pc-table sortable ms-players ms-pin ms-pin2"><thead><tr><th data-sort>#</th><th class="l" data-sort>Player</th><th class="l" data-sort>Team</th><th class="l">Pos</th><th data-sort>GP</th>
       ${cols.map(([k, l, tip], i) => `<th class="${k.startsWith('mom') ? 'pc-o' : ''}" data-sort${i === 0 ? ' data-dir="desc"' : ''} title="${tip}">${l}</th>`).join('')}<th data-sort title="Season total">MOM</th>${tiers ? '<th class="pc-o" data-sort title="Share of games well above average for the position (momentum plus finishing)">Above avg</th><th class="pc-o" data-sort title="Share of games well below average for the position">Below avg</th>' : ''}</tr></thead>
       <tbody>${rows}</tbody></table></div>
     ${board.length > shown.length ? `<button type="button" class="ms-more" data-more>Show all ${board.length}</button>` : ''}
@@ -276,7 +276,7 @@ function finPlayers(total, pos, showAll, team) {
   const rows = shown.map((r) => `<tr><td data-v="${r.rank}">${r.rank}</td><td class="l">${playerLink(r.id, r.n)}</td><td class="l">${esc(r.t)}</td><td class="l">${esc(r.p)}</td><td>${r.gp}</td>
     <td>${r.sog}</td><td data-v="${r.xgg ?? 0}">${r.xgg ?? 0}</td><td data-v="${r.shPct ?? ''}">${pct(r.shPct)}</td><td data-v="${r.xShPct ?? ''}">${pct(r.xShPct)}</td>${gaaCell(r.gaa, 1, true)}</tr>`).join('');
   return `${filterBar(total, 'fin', pos, team)}
-    <div class="pc-scroll"><table class="pc-table sortable ms-players"><thead><tr><th data-sort>#</th><th class="l" data-sort>Player</th><th class="l" data-sort>Team</th><th class="l">Pos</th><th data-sort>GP</th>
+    <div class="pc-scroll"><table class="pc-table sortable ms-players ms-pin ms-pin2"><thead><tr><th data-sort>#</th><th class="l" data-sort>Player</th><th class="l" data-sort>Team</th><th class="l">Pos</th><th data-sort>GP</th>
       <th data-sort title="Shots on goal">Shots</th><th data-sort title="Goals scored with a goalie in net (empty-net goals left out)">Goals</th><th data-sort title="Share of shots on goal that went in">Shooting %</th><th data-sort title="What an average NHL shooter would shoot from the same shots (same distance, angle and shot type) this season">Avg shooter %</th><th class="pc-o" data-sort data-dir="desc" title="Goals scored minus what an average NHL shooter would score from the same shots">Goals vs avg</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
     ${board.length > shown.length ? `<button type="button" class="ms-more" data-finmore>Show all ${board.length}</button>` : ''}
@@ -288,7 +288,7 @@ function finTeams(m) {
   if (!teams.length) return NO_FIN;
   const rows = teams.map((t) => `<tr style="--team:${teamColor(t.abbrev)}"><td class="l ms-team">${esc(t.abbrev)}</td><td>${t.gp}</td><td data-v="${t.ptsPct}">${pct(t.ptsPct)}</td>
     <td>${t.finSog}</td><td>${t.finGoals}</td><td data-v="${t.shPct ?? ''}">${pct(t.shPct)}</td><td data-v="${t.xShPct ?? ''}">${pct(t.xShPct)}</td>${gaaCell(t.gaa, 1, true)}${gaaCell(t.gaaPerGame, 2)}</tr>`).join('');
-  return `<div class="pc-scroll"><table class="pc-table sortable"><thead><tr><th class="l" data-sort>Team</th><th data-sort>GP</th><th data-sort>${m.playoffs ? 'Win %' : 'Pts %'}</th>
+  return `<div class="pc-scroll"><table class="pc-table sortable ms-pin"><thead><tr><th class="l" data-sort>Team</th><th data-sort>GP</th><th data-sort>${m.playoffs ? 'Win %' : 'Pts %'}</th>
       <th data-sort title="Shots on goal with a goalie in net">Shots</th><th data-sort title="Goals scored with a goalie in net (empty-net goals and shootouts left out)">Goals</th><th data-sort title="Share of shots on goal that went in">Shooting %</th><th data-sort title="What average NHL shooters would shoot from the same shots this season">Avg shooter %</th><th class="pc-o" data-sort data-dir="desc" title="Goals scored minus what average NHL shooters would score from the same shots">Goals vs avg</th><th class="pc-o" data-sort title="Goals vs average, per game">Per game</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
     <p class="pq-note">Goals vs average per game against points %: r ${r2(m.fit.fin)}.${m.finSource === 'players' ? ' This season was saved before game rows carried team shots, so team totals add up every skater\'s season under the player\'s latest team (a traded player counts fully for the new team).' : ''}</p>`;
@@ -316,7 +316,7 @@ function scoringCard(total, pos, showAll, team) {
       const rows = shown.map((r) => `<tr><td data-v="${r.rank}">${r.rank}</td><td class="l">${playerLink(r.id, r.n)}</td><td class="l">${esc(r.t)}</td><td class="l">${esc(r.p)}</td><td>${r.gp}</td>
         <td>${r.goals}</td><td>${r.assists}</td>${gaaCell(r.gaa, 1)}${gaaCell(r.playVsAvg, 1)}${gaaCell(r.scoringVsAvg, 1, true)}</tr>`).join('');
       return `${filterBar(total, 'sco', pos, team)}
-    <div class="pc-scroll"><table class="pc-table sortable ms-players"><thead><tr><th data-sort>#</th><th class="l" data-sort>Player</th><th class="l" data-sort>Team</th><th class="l">Pos</th><th data-sort>GP</th>
+    <div class="pc-scroll"><table class="pc-table sortable ms-players ms-pin ms-pin2"><thead><tr><th data-sort>#</th><th class="l" data-sort>Player</th><th class="l" data-sort>Team</th><th class="l">Pos</th><th data-sort>GP</th>
       <th data-sort title="Goals, all kinds">Goals</th><th data-sort title="Primary and secondary assists">Assists</th><th class="pc-o" data-sort title="Goals minus what an average NHL shooter would score from the same shots (see Finishing)">Goals vs avg</th><th class="pc-o" data-sort title="Assists above what an average forward or defenseman gets in the same number of games, each worth 3/4 of a goal">Playmaking</th><th class="pc-o" data-sort data-dir="desc" title="Goals vs avg plus playmaking">Scoring vs avg</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
     ${board.length > shown.length ? `<button type="button" class="ms-more" data-scomore>Show all ${board.length}</button>` : ''}
@@ -485,7 +485,7 @@ function goalieCard(total, st) {
   return card('Goalies', `${all.length} goalies with ${t.min}+ starts${win ? ", each team's last 10 games" : ''}`, `
     <p class="ms-lede">Ranks are among all NHL goalies shown (filtering by team keeps the NHL rank). <b>Game score</b> is the average rating from our scorecard. <b>GSAx</b> is goals saved above expected and <b>SV% vs exp</b> the same in save % points, both against an average goalie on the same shots. <b>Home plate</b> and <b>Perimeter</b> SV% split the shots by where they came from; <b>Perimeter goals</b> are goals from outside the home plate on shots worth under 6%.</p>
     ${filters}
-    <div class="pc-scroll"><table class="pc-table sortable ms-gtable"><thead><tr><th data-sort title="NHL rank by goals saved above expected">#</th><th class="l" data-sort>Goalie</th><th class="l" data-sort>Team</th><th data-sort title="Games started">GS</th>
+    <div class="pc-scroll"><table class="pc-table sortable ms-gtable ms-pin ms-pin2"><thead><tr><th data-sort title="NHL rank by goals saved above expected">#</th><th class="l" data-sort>Goalie</th><th class="l" data-sort>Team</th><th data-sort title="Games started">GS</th>
       <th class="pc-o" data-sort data-dir="desc" title="Average game rating from our scorecards (6.0 is an average night)${win ? '; 3+ rated games' : '; 5+ rated games'}">Game score</th><th data-sort data-dir="desc" title="Save %, shootouts and empty nets left out">SV%</th>
       <th class="pc-o" data-sort data-dir="desc" title="Goals saved above expected">GSAx</th><th class="pc-o" data-sort data-dir="desc" title="Save % above expected, in points: GSAx divided by shots faced">SV% vs exp</th>
       <th class="pc-o" data-sort data-dir="desc" title="Save % on shots from inside the home plate">Home plate SV%</th><th class="pc-o" data-sort data-dir="desc" title="Save % on shots from outside the home plate">Perimeter SV%</th>
