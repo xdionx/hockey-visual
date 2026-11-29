@@ -493,6 +493,13 @@ main { padding: 0 0 48px; }
 .lb-frame.embed iframe { background: #fff; }
 /* Goal replay in the lightbox */
 .lb-frame.replay { aspect-ratio: auto; background: #0f1419; padding: 8px; }
+.lb-head h2.rp-title { white-space: normal; display: flex; flex-direction: column; gap: 1px; line-height: 1.25; }
+.rp-t1 { font-size: 17px; font-weight: 400; }
+.rp-t1 b { font-weight: 800; }
+.rp-t2 { font-size: 13px; font-weight: 400; color: #cbd5e1; }
+.rp-clock-row { display: flex; justify-content: center; margin-bottom: 8px; }
+.rp-clock { font: 700 26px ui-monospace, Menlo, monospace; background: #111827; color: #fff; border-radius: 10px; padding: 4px 18px; min-width: 7ch; text-align: center; }
+.rp-clock.done { color: #ffd23f; }
 .rp-stage { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: stretch; }
 .rp-stage .rp-canvas { grid-column: 2; align-self: center; }
 .rp-panel { width: 156px; background: #1a222d; border-radius: 10px; overflow: hidden; align-self: center; padding-bottom: 4px; }

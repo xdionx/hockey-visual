@@ -97,6 +97,30 @@ export function leftTeam(frames, players) {
   return avg[0]?.[0] ?? null;
 }
 
+const ordinal = (p) => ({ 1: '1st', 2: '2nd', 3: '3rd' })[p] ?? p;
+const toSec = (t) => { const m = /^(\d+):(\d\d)$/.exec(t ?? ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+
+/** What the replay title and clock need for one goal (g is an entry of game.scoring). */
+export function replayHead(game, g) {
+  const scoringSide = game.away.abbrev === g.team ? 'away' : 'home', otherSide = scoringSide === 'away' ? 'home' : 'away';
+  const withTotal = (name, n) => (n != null ? `${name} (${n})` : name);
+  const elapsed = toSec(g.time), len = /OT/.test(g.period) ? 300 : 1200;
+  return {
+    team: g.team, goals: g.score?.[scoringSide], other: game[otherSide].abbrev, otherGoals: g.score?.[otherSide],
+    scorer: withTotal(g.scorer.fullName?.trim() || g.scorer.name, g.scorer.goalsToDate),
+    assists: g.assists.map((a) => withTotal(a.fullName?.trim() || a.name, a.assistsToDate)),
+    period: ordinal(g.period), remain: elapsed == null ? null : Math.max(0, len - elapsed),
+  };
+}
+
+/** Title as two lines of HTML: the scoring team and its goals in bold, then who scored and who assisted. */
+export function replayTitleHtml(h) {
+  const line2 = `${esc(h.scorer)} ${h.assists.length ? `assisted by ${esc(h.assists.join(', '))}` : 'unassisted'}`;
+  return `<span class="rp-t1"><b>${esc(h.team)} ${esc(h.goals)}</b> - ${esc(h.otherGoals)} ${esc(h.other)}</span><span class="rp-t2">${line2}</span>`;
+}
+
+const clockText = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+
 const apiUrl = (path) => `${LIVE_API.replace(/\/$/, '')}/${path}`;
 const cache = new Map();
 export function loadReplay(id) {
@@ -107,7 +131,7 @@ export function loadReplay(id) {
   return cache.get(id);
 }
 
-/** Draws the replay into `host` and returns a stop() function. opts: { ice, scorerId, colors: {ABBREV: color}, names: [[playerId, label]], roster: [[playerId, name, position]], goalText } */
+/** Draws the replay into `host` and returns a stop() function. opts: { ice, scorerId, colors: {ABBREV: color}, names: [[playerId, label]], roster: [[playerId, name, position]], head: replayHead() } */
 export function mountReplay(host, data, opts) {
   const { players } = data;
   const raw = data.frames;
@@ -138,12 +162,15 @@ export function mountReplay(host, data, opts) {
   };
   const other = teams.find((t) => t !== left);
   const lists = roster.size ? [panelHtml(left), panelHtml(other)] : ['', ''];
-  host.innerHTML = `<div class="rp-stage">${lists[0]}<canvas class="rp-canvas" width="${W}" height="${H}"></canvas>${lists[1]}</div>
+  const clockHead = opts.head && opts.head.remain != null ? opts.head : null;
+  host.innerHTML = `${clockHead ? '<div class="rp-clock-row"><span class="rp-clock"></span></div>' : ''}<div class="rp-stage">${lists[0]}<canvas class="rp-canvas" width="${W}" height="${H}"></canvas>${lists[1]}</div>
     <div class="rp-bar"><button type="button" class="rp-play" aria-label="Pause">&#10074;&#10074;</button>
     <input class="rp-scrub" type="range" min="0" max="${frames.length - 1}" step="0.01" value="0" aria-label="Replay position">
     <select class="rp-speed" aria-label="Speed"><option value=".25">0.25x</option><option value=".5">0.5x</option><option value="1" selected>1x</option><option value="2">2x</option></select>
     <label><input type="checkbox" class="rp-trail" checked> Trail</label><label><input type="checkbox" class="rp-smooth" checked> Smooth</label>${assistKeys.some(Boolean) ? '<label><input type="checkbox" class="rp-pass" checked> Passes</label>' : ''}</div>`;
   const q = (s) => host.querySelector(s);
+  const clockEl = q('.rp-clock');
+  const goalFrame = raw.length - 1 - FPS * 1.2; // the banner used to start here: the puck is in the net
   const canvas = q('.rp-canvas'), ctx = canvas.getContext('2d');
   const scrub = q('.rp-scrub'), play = q('.rp-play'), speed = q('.rp-speed'), trailBox = q('.rp-trail'), smoothBox = q('.rp-smooth'), passBox = q('.rp-pass');
   const legs = passLegs(raw, [...assistKeys.slice().reverse(), scorer].filter(Boolean));
@@ -237,10 +264,11 @@ export function mountReplay(host, data, opts) {
     }
     const puck = at('1', pos);
     if (puck) { ctx.fillStyle = '#111'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(px(puck.x), py(puck.y), 10, 0, 7); ctx.fill(); ctx.stroke(); }
-    if (pos > frames.length - 1 - FPS * 1.2 && opts.goalText) {
-      const k = Math.min(1, (pos - (frames.length - 1 - FPS * 1.2)) / 3);
-      ctx.globalAlpha = k; ctx.font = 'bold 64px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 10; ctx.strokeStyle = 'rgba(0,0,0,.65)'; ctx.fillStyle = '#ffd23f';
-      ctx.strokeText(opts.goalText, W / 2, 70); ctx.fillText(opts.goalText, W / 2, 70); ctx.globalAlpha = 1;
+    if (clockEl) {
+      const left = clockHead.remain + Math.max(0, (goalFrame - pos) / FPS); // runs down with the play, stops when the puck crosses the line
+      const t = `${clockHead.period}  ${clockText(left)}`;
+      if (clockEl.textContent !== t) clockEl.textContent = t;
+      clockEl.classList.toggle('done', pos >= goalFrame);
     }
     scrub.value = pos;
   }
