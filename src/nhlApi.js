@@ -81,6 +81,11 @@ export function getStandings() {
   return getJson('standings/now', 60_000);
 }
 
+/** NHL EDGE zone-time summary for one team and season (e.g. 20262027), regular season. */
+export function getEdgeZoneTime(teamId, season) {
+  return getJson(`edge/team-zone-time-details/${teamId}/${season}/2`, 6 * 3600_000);
+}
+
 /** One team's full regular-season schedule, as { id, date, home, away, state } in date order. */
 export async function getClubSchedule(abbrev) {
   const json = await getJson(`club-schedule-season/${abbrev}/now`, 6 * 3600_000);

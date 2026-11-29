@@ -163,10 +163,10 @@ function scatter(teams, key, playoffs = false) {
   };
   const xt = ticks(x0, x1, x1 - x0 > 0.12 ? 0.04 : 0.02).map((v) => `<line class="ms-grid" x1="${X(v)}" x2="${X(v)}" y1="${pad.t}" y2="${H - pad.b}"/><text class="ms-ax" x="${X(v)}" y="${H - pad.b + 14}" text-anchor="middle">${(v * 100).toFixed(0)}%</text>`).join('');
   const yt = ticks(y0, y1, 0.1).map((v) => `<line class="ms-grid" x1="${pad.l}" x2="${W - pad.r}" y1="${Y(v)}" y2="${Y(v)}"/><text class="ms-ax" x="${pad.l - 6}" y="${Y(v) + 3}" text-anchor="end">${(v * 100).toFixed(0)}%</text>`).join('');
-  const color = key === 'satShare' ? C.sat : key === 'momShare' ? C.mom : C.ng;
+  const color = key === 'satShare' ? C.sat : key === 'momShare' ? C.mom : key === 'ozShare' ? C.sat : C.ng;
   const dots = pts.map((t) => `<g class="ms-hit"><circle cx="${X(t[key])}" cy="${Y(t.ptsPct)}" r="12" fill="transparent"/><circle cx="${X(t[key])}" cy="${Y(t.ptsPct)}" r="5" fill="${color}" stroke="#111827" stroke-width="2"/>
     <text class="ms-dot" x="${X(t[key]) + 8}" y="${Y(t.ptsPct) + 3}">${esc(t.abbrev)}</text><title>${esc(t.abbrev)}: ${pct(t[key])} share, ${playoffs ? `${pct(t.ptsPct)} wins (${t.w}-${t.l})` : `${pct(t.ptsPct)} of points (${t.w}-${t.l}-${t.otl})`}</title></g>`).join('');
-  const xLabel = key === 'satShare' ? 'Share of shot attempts' : key === 'momShare' ? 'Share of momentum (all pushes)' : 'Share of momentum (goals left out)';
+  const xLabel = key === 'satShare' ? 'Share of shot attempts' : key === 'momShare' ? 'Share of momentum (all pushes)' : key === 'ozShare' ? 'Share of 5v5 time in the offensive zone (NHL EDGE)' : 'Share of momentum (goals left out)';
   return `<div class="ms-scroll"><svg class="ms-chart" viewBox="0 0 ${W} ${H}" style="max-width:${W}px" role="img" aria-label="${xLabel} against points percentage">${xt}${yt}
     <line class="ms-fit" x1="${X(x0)}" y1="${Y(fy(x0))}" x2="${X(x1)}" y2="${Y(fy(x1))}"/>${dots}
     <text class="ms-ax" x="${pad.l + (W - pad.l - pad.r) / 2}" y="${H - 4}" text-anchor="middle">${xLabel}</text>
@@ -175,32 +175,47 @@ function scatter(teams, key, playoffs = false) {
 
 const qsTip = (lgSv) => `A quality start is a game the starting goalie gives you a real chance to win: his save % is at least the league average this season${lgSv ? ` (${lgSv.toFixed(3).replace(/^0/, '')})` : ''}, or he faced under ${QS_LOW_SHOTS} shots, allowed ${QS_MAX_GA} goals or fewer and saved at least ${String(QS_MIN_SV).replace(/^0/, '')}. A goalie pulled mid-game is judged on the shots he faced; relief appearances don't count.`;
 
+// NHL EDGE 5v5 offensive-zone time (puck possession) per team, merged onto the season's team rows (regular season only).
+const pearson = (xs, ys) => {
+  const n = xs.length; const mx = xs.reduce((a, b) => a + b, 0) / n; const my = ys.reduce((a, b) => a + b, 0) / n;
+  const sxy = xs.reduce((a, x, i) => a + (x - mx) * (ys[i] - my), 0);
+  return sxy / Math.sqrt(xs.reduce((a, x) => a + (x - mx) ** 2, 0) * ys.reduce((a, y) => a + (y - my) ** 2, 0));
+};
+function withEdge(m) {
+  const edge = m.playoffs ? null : state.edge?.seasons?.[state.season];
+  const teams = m.teams.map((t) => (edge?.[t.abbrev] ? { ...t, ozShare: edge[t.abbrev].oz, ozRank: edge[t.abbrev].rank } : t));
+  const have = teams.filter((t) => t.ozShare != null && t.ptsPct != null);
+  return { teams, r: have.length >= 20 ? pearson(have.map((t) => t.ozShare), have.map((t) => t.ptsPct)) : null };
+}
+
 function teamsCard(m, total) {
+  const { teams: mTeams, r: ozR } = withEdge(m);
   const tq = teamQualityStarts(total);
   const lg = qsBoard(total).lgSv;
   if (!m.teams.length) return '';
   const po = !!m.playoffs;
-  const rows = m.teams.slice().sort((a, b) => b.ptsPct - a.ptsPct).map((t) => `<tr style="--team:${teamColor(t.abbrev)}">
+  const rows = mTeams.slice().sort((a, b) => b.ptsPct - a.ptsPct).map((t) => `<tr style="--team:${teamColor(t.abbrev)}">
     <td class="l ms-team">${esc(t.abbrev)}</td><td>${t.gp}</td><td class="l">${po ? `${t.w}-${t.l}` : `${t.w}-${t.l}-${t.otl}`}</td>${po ? `<td class="l" data-v="${t.otw - t.otl}">${t.otw}-${t.otl}</td>` : ''}
     <td data-v="${t.ptsPct}"><b>${pct(t.ptsPct)}</b></td><td data-v="${t.gdPerGame}">${fmt.signed(t.gdPerGame, 2)}</td>
     <td class="pc-o" data-v="${t.ngShare ?? ''}">${pct(t.ngShare)}</td><td class="pc-o" data-v="${t.momShare}">${pct(t.momShare)}</td>
-    <td data-v="${t.satShare}">${pct(t.satShare)}</td><td data-v="${t.momPerGame}" class="pc-o ${t.momPerGame >= 0 ? 'up' : 'down'}">${fmt.signed(t.momPerGame, 1)}</td>
+    <td data-v="${t.satShare}">${pct(t.satShare)}</td>${ozR != null ? (t.ozShare != null ? `<td data-v="${t.ozShare}" title="${t.ozRank ? `${fmt.ord(t.ozRank)} in the NHL` : ''}">${pct(t.ozShare)}</td>` : '<td class="pc-na">-</td>') : ''}<td data-v="${t.momPerGame}" class="pc-o ${t.momPerGame >= 0 ? 'up' : 'down'}">${fmt.signed(t.momPerGame, 1)}</td>
     <td class="${t.gaa > 0 ? 'up' : t.gaa < 0 ? 'down' : ''}" data-v="${t.gaa ?? ''}">${fmt.signed(t.gaa, 1)}</td>
     ${tq[t.abbrev] ? `<td data-v="${tq[t.abbrev].qs}" title="${qsTip(lg)}">${tq[t.abbrev].qs}</td><td data-v="${tq[t.abbrev].qsPct}" title="${qsTip(lg)}">${pct(tq[t.abbrev].qsPct, 0)}</td>` : '<td class="pc-na">-</td><td class="pc-na">-</td>'}</tr>`).join('');
   return card('Teams', po ? 'momentum share against playoff wins' : 'momentum share against the standings', `
     <div class="ms-toggle" role="group" aria-label="Chart">
       <button type="button" data-x="ngShare" aria-pressed="true">Momentum, no goals <small>r ${r2(m.fit.ng)}</small></button>
       <button type="button" data-x="satShare" aria-pressed="false">SAT <small>r ${r2(m.fit.sat)}</small></button>
-      <button type="button" data-x="momShare" aria-pressed="false">Momentum, all <small>r ${r2(m.fit.mom)}</small></button>
+      <button type="button" data-x="momShare" aria-pressed="false">Momentum, all <small>r ${r2(m.fit.mom)}</small></button>${ozR != null ? `
+      <button type="button" data-x="ozShare" aria-pressed="false" title="NHL EDGE: share of 5v5 time in the offensive zone">Zone time (EDGE) <small>r ${r2(ozR)}</small></button>` : ''}
     </div>
     <div class="ms-scatter">${scatter(m.teams, 'ngShare', po)}</div>
     <p class="pq-note">Each dot is a team. The closer the dots hug the line, the better that number explains who is winning.</p>
     <div class="pc-scroll"><table class="pc-table sortable"><thead><tr><th class="l" data-sort>Team</th><th data-sort>GP</th>${po
         ? '<th class="l" title="Playoff record: an overtime loss is a loss">W-L</th><th class="l" data-sort title="Overtime record: overtime wins - overtime losses (also counted in W-L)">OT W-L</th><th data-sort data-dir="desc" title="Share of playoff games won">Win %</th>'
         : '<th class="l" title="Wins, losses, and overtime plus shootout losses (OTL and SOL both earn a point, as in NHL standings)">W-L-OTL</th><th data-sort data-dir="desc">Pts %</th>'}<th data-sort title="Goal differential per game">GD/GP</th>
-      <th class="pc-o" data-sort title="Share of the momentum both teams built, goals left out">MOM% no goals</th><th class="pc-o" data-sort title="Share of all momentum, goals included">MOM%</th><th data-sort title="Share of shot attempts (Corsi for %)">SAT%</th><th class="pc-o" data-sort title="Momentum built minus momentum given up, per game">MOM +/− /GP</th><th data-sort title="Finishing: goals scored minus what average NHL shooters would score from the same shots. Not part of momentum.">Goals vs avg</th><th data-sort title="${qsTip(lg)}">QS</th><th data-sort title="${qsTip(lg)}">QS%</th></tr></thead>
+      <th class="pc-o" data-sort title="Share of the momentum both teams built, goals left out">MOM% no goals</th><th class="pc-o" data-sort title="Share of all momentum, goals included">MOM%</th><th data-sort title="Share of shot attempts (Corsi for %)">SAT%</th>${ozR != null ? '<th data-sort title="NHL EDGE puck tracking: share of 5v5 time the team spends in the offensive zone (league average about 41%). Season total from the NHL, not part of momentum.">O-zone %</th>' : ''}<th class="pc-o" data-sort title="Momentum built minus momentum given up, per game">MOM +/− /GP</th><th data-sort title="Finishing: goals scored minus what average NHL shooters would score from the same shots. Not part of momentum.">Goals vs avg</th><th data-sort title="${qsTip(lg)}">QS</th><th data-sort title="${qsTip(lg)}">QS%</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
-    <p class="pq-note">QS = quality starts: games where the team's starting goalie gave it a real chance to win. QS% is the share of starts (hover a header for the exact rule). Goalies count for their latest team.</p>`, 'ms-teams');
+    ${ozR != null ? '<p class="pq-note">O-zone % is NHL EDGE puck tracking: the share of 5v5 time a team spends in the offensive zone, a season total from the NHL. It is another view of possession and lines up with our momentum share, so it is shown for comparison and is not part of momentum or the pick.</p>' : ''}<p class="pq-note">QS = quality starts: games where the team's starting goalie gave it a real chance to win. QS% is the share of starts (hover a header for the exact rule). Goalies count for their latest team.</p>`, 'ms-teams');
 }
 
 const PLAYER_COLS = [
@@ -585,7 +600,7 @@ main.addEventListener('click', async (e) => {
   if (x) {
     const sel = state.list.find((s) => s.season === state.season);
     x.parentNode.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === x)));
-    main.querySelector('.ms-scatter').innerHTML = scatter(sel.model.teams, x.dataset.x, !!sel.model.playoffs);
+    main.querySelector('.ms-scatter').innerHTML = scatter(withEdge(sel.model).teams, x.dataset.x, !!sel.model.playoffs);
     return;
   }
   const l = e.target.closest('[data-lab]');
@@ -666,9 +681,9 @@ function defaultSeason(list, type) {
 
 async function start() {
   const type = getStatsType();
-  const [list, lab, odds] = await Promise.all([listOf(type), fetch('model-lab.json').then((r) => (r.ok ? r.json() : null)).catch(() => null), getStatic('odds.json').catch(() => null)]);
+  const [list, lab, odds, edge] = await Promise.all([listOf(type), fetch('model-lab.json').then((r) => (r.ok ? r.json() : null)).catch(() => null), getStatic('odds.json').catch(() => null), getStatic('edge-teams.json').catch(() => null)]);
   const asked = Number(params.get('season'));
-  state = { type, list, lab, odds, labView: 'all', season: list.some((s) => s.season === asked) ? asked : defaultSeason(list, type), pos: null, showAll: false, finView: 'players', finPos: null, finAll: false, scoPos: null, scoAll: false, gAll: false, gTeam: null, gLast: false, recentTotal: null };
+  state = { type, list, lab, odds, edge, labView: 'all', season: list.some((s) => s.season === asked) ? asked : defaultSeason(list, type), pos: null, showAll: false, finView: 'players', finPos: null, finAll: false, scoPos: null, scoAll: false, gAll: false, gTeam: null, gLast: false, recentTotal: null };
   const teams = teamsOf(selected()?.total);
   const want = (k) => { const t = (params.get(k) || '').toUpperCase(); return teams.includes(t) ? t : null; };
   state.team = want('team');

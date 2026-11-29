@@ -32,6 +32,8 @@ import { parsePartner, mergeOdds } from '../src/odds.js';
 import { predictGame } from '../src/predict.js';
 import { getStandings, getClubSchedule } from '../src/nhlApi.js';
 import { buildStandings } from '../src/standings.js';
+import { getEdgeZoneTime } from '../src/nhlApi.js';
+import { EDGE_TEAM_IDS, zoneTimeRow } from '../src/edge.js';
 
 const args = process.argv.slice(2);
 const outDir = args.find((a) => !a.startsWith('--')) ?? 'data';
@@ -278,6 +280,26 @@ try {
   }
 } catch (err) {
   console.warn(`Standings step failed: ${err.message}`);
+}
+
+// NHL EDGE zone time per team (Momentum Stats team table). Past seasons are fetched once; the current season at most every 6 hours.
+try {
+  const edgeFile = join(outDir, 'edge-teams.json');
+  const edge = JSON.parse(await readFile(edgeFile, 'utf8').catch(() => 'null')) ?? { v: 1, seasons: {} };
+  const fresh = !edge.fetched || Date.now() - Date.parse(edge.fetched) > 6 * 3600_000;
+  let edgeChanged = false;
+  for (let s = season - 5 * 10001; s <= season; s += 10001) { // 2021-22 is the first EDGE season
+    if (edge.seasons[s] && !(s === season && fresh)) continue;
+    const rows = {};
+    for (const [abbrev, id] of Object.entries(EDGE_TEAM_IDS)) {
+      try { const row = zoneTimeRow(await getEdgeZoneTime(id, s)); if (row) rows[abbrev] = row; } catch { /* team did not exist that season */ }
+      await new Promise((r) => setTimeout(r, 120));
+    }
+    if (Object.keys(rows).length >= 20) { edge.seasons[s] = rows; edgeChanged = true; }
+  }
+  if (edgeChanged) { edge.fetched = new Date().toISOString(); await writeFile(edgeFile, `${JSON.stringify(edge)}\n`); changed++; }
+} catch (err) {
+  console.warn(`EDGE step failed: ${err.message}`);
 }
 
 console.log(`NHL date ${today}: fetched ${fetched} days, ${boxFetched} box scores (${boxFailed} failed) and ${linesFetched} player-line games, ${changed} files changed`);
