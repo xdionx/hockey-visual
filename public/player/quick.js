@@ -1,8 +1,9 @@
 // Quick view: a lightbox with the player's current regular season (or latest playoffs) at a glance.
 // GP, G, A, P, PIM, TOI/GP from the NHL; SAT/GP and momentum/GP from our own season totals.
-import { loadPlayer, loadSeason, ourStats, currentSeason, fmt, positionName, typeToggle, getStatsType, setStatsType, typeQuery, GAME_TYPES } from './store.js';
+import { loadPlayer, loadSeason, loadEdge, ourStats, currentSeason, fmt, positionName, typeToggle, getStatsType, setStatsType, typeQuery, GAME_TYPES } from './store.js';
 import { teamColor, esc } from '../game/core.js';
 import { ICONS } from './link.js';
+import { athleticChips } from './athletic.js';
 
 let dialog = null;
 let token = 0;
@@ -117,4 +118,12 @@ export async function openQuickView(id) {
   const total = season ? await loadSeason(season, GAME_TYPES[type]) : null;
   if (mine !== token || !d.open) return;
   d.innerHTML = body(id, p, ourStats(total, id), season, type);
+  // Skaters, regular season: EDGE tracking chips arrive on their own, above the footnote.
+  if (type === 'regular' && p && !p.goalie) {
+    loadEdge(id).then((e) => {
+      const html = athleticChips(e);
+      if (!html || mine !== token || !d.open) return;
+      d.querySelector('.pq-note, .pq-full')?.insertAdjacentHTML('beforebegin', html);
+    });
+  }
 }

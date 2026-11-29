@@ -27,7 +27,7 @@ const none = () => '<p class="pq-note">No game-by-game data for this view.</p>';
 const rkb = (t) => (t ? `<span class="rkb">${t}</span>` : '');
 const wait = () => '<p class="pq-note gc-wait">Loading every game…</p>';
 
-export const NAV = [['sk-sum', 'Summary'], ['sk-rate', 'Ratings'], ['sk-sco', 'Scoring'], ['sk-drv', 'Driving play'], ['sk-sho', 'Shooting'], ['sk-def', 'Defense'], ['sk-dis', 'Discipline'], ['sk-lg', 'NHL rank'], ['sk-hist', 'History'], ['sk-last', 'Last 10 games']];
+export const NAV = [['sk-sum', 'Summary'], ['sk-rate', 'Ratings'], ['sk-sco', 'Scoring'], ['sk-drv', 'Driving play'], ['sk-sho', 'Shooting'], ['sk-def', 'Defense'], ['sk-dis', 'Discipline'], ['sk-lg', 'NHL rank'], ['sk-ath', 'Athletic'], ['sk-hist', 'History'], ['sk-last', 'Last 10 games']];
 export const navHtml = () => `<nav class="gc-nav" aria-label="Sections">${NAV.map(([id, l]) => `<a href="#${id}">${l}</a>`).join('')}</nav>`;
 
 /** A ranked tile: value, label, "15th NHL" line, tinted in the top / bottom 10%, hover explains. */

@@ -14,6 +14,13 @@ export function loadPlayer(id) {
   return players.get(id);
 }
 
+const edges = new Map();
+/** NHL EDGE tracking for a skater (the Worker's /edge route), or null when there is none or it can't load. */
+export function loadEdge(id) {
+  if (!edges.has(id)) edges.set(id, getData(`edge/${id}.json`, '').catch(() => null));
+  return edges.get(id);
+}
+
 /** A season's totals file (regular season or playoffs), or null when it hasn't been built yet. */
 export function loadSeason(season, gameType = REGULAR) {
   const name = seasonFile(season, gameType);
