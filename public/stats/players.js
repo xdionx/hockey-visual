@@ -131,6 +131,21 @@ function slotsHtml() {
   return `${h}</div>`;
 }
 
+
+/** The "How this score works" note, built from the same column list the table uses so it never drifts. */
+function explainHtml() {
+  const model = modelColumns(state.kind);
+  const ctx = columnsFor(state.kind).filter((c) => CONTEXT.has(c[0]));
+  const li = (c) => `<li><b>${c[1]}</b>: ${esc(c[5].replace(/\.$/, ''))}${c[4] < 0 ? ' (lower is better)' : ''}.</li>`;
+  return `<details class="pc-card cp-card cp-how"${state.how ? ' open' : ''}><summary>How this score works</summary>
+    <p><b>Percentile.</b> For each area we line up every ${state.kind === 'G' ? 'goalie' : 'skater in the same group (forwards with forwards, defensemen with defensemen)'} in the NHL who has played enough, and ask how many you are ahead of. 100 is the best in the league, 50 is NHL AVG (the middle), 0 is the worst. The spider and the bars in the table show these percentiles.</p>
+    <p><b>Overall</b> is the plain average of those percentiles over the model areas below, each counting the same. An area a player has no value for (such as faceoffs for a winger) is left out rather than counted as zero. It is a summary, not a prediction: a 90 means well above average across the areas, not that the player is a 90 out of 100.</p>
+    <p><b>The areas in Overall</b></p><ul>${model.map(li).join('')}</ul>
+    <p><b>Context rows</b> are shown but do not count toward Overall, because they mostly repeat the areas above:</p><ul>${ctx.map(li).join('')}</ul>
+    <p><b>Ranks</b> like "5th NHL" are the exact place among the same group, "T5th" means tied. <b>Strengths</b> in the summary are areas at 75 or higher, <b>weaknesses</b> are below 50 (below NHL AVG), and "best of the three" is the highest value among the players you picked.</p>
+    <p><b>Small samples.</b> ${state.last ? `Last ${LAST} games is a small sample, so numbers swing a lot.` : 'Early in a season, or with few games, percentiles move a lot from one game to the next.'} Overall for a player with only a few areas available rests on fewer numbers.</p></details>`;
+}
+
 function render() {
   const { season } = state;
   const chips = `<nav class="ms-seasons" aria-label="Season">${seasons().map((s) => `<a class="ms-chip" href="?view=players&season=${s}"${s === season ? ' aria-current="true"' : ''}>${fmt.season(s)}</a>`).join('')}</nav>`;
@@ -152,7 +167,7 @@ function render() {
     body = `<section class="pc-card cp-card"><div class="cp-leg">${P.map((r, i) => `<button type="button" data-hide="${r.id}" aria-pressed="${!state.hidden.has(r.id)}" style="--c:${COLORS[i]}"><span class="dot"></span>${esc(r.name)}</button>`).join('')}</div>
       <div class="cp-spider">${spider(P, spiderCols)}</div><p class="cp-note">${lead}Percentiles are within position group${mixed(P) ? ' (forwards vs forwards, defense vs defense), so compare the bars, not the raw numbers' : ''}. NHL AVG = league median.</p></section>${summaryHtml(P, cols)}${tableHtml(P)}`;
   }
-  main.innerHTML = `${head}<section class="pc-card cp-card">${ctl}${slotsHtml()}${dropped > 0 ? `<p class="pq-note">${dropped} picked ${dropped === 1 ? 'player has' : 'players have'} too few games in this view and ${dropped === 1 ? 'is' : 'are'} hidden.</p>` : ''}</section>${body}`;
+  main.innerHTML = `${head}<section class="pc-card cp-card">${ctl}${slotsHtml()}${dropped > 0 ? `<p class="pq-note">${dropped} picked ${dropped === 1 ? 'player has' : 'players have'} too few games in this view and ${dropped === 1 ? 'is' : 'are'} hidden.</p>` : ''}</section>${explainHtml()}${body}`;
   if (state.focus) { const s = document.querySelector('#cp-search'); if (s) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); } state.focus = false; }
 }
 
@@ -180,6 +195,7 @@ main.addEventListener('click', async (e) => {
   else if (b.hasAttribute('data-top')) state.ids[state.kind] = [...rowsOf()].sort((x, y) => (y.overall ?? -1) - (x.overall ?? -1)).slice(0, MAX_PICKS).map((r) => r.id);
   syncUrl(); render();
 });
+main.addEventListener('toggle', (e) => { if (e.target.matches('.cp-how')) state.how = e.target.open; }, true);
 main.addEventListener('focusin', (e) => { if (e.target.id === 'cp-search' && !state.open) { state.open = true; state.focus = true; render(); } });
 main.addEventListener('input', (e) => { if (e.target.id === 'cp-search') { state.text = e.target.value; state.open = true; state.focus = true; render(); } });
 main.addEventListener('change', (e) => { if (e.target.matches('[data-pteam]')) { state.team = e.target.value; state.open = true; render(); } });
@@ -194,7 +210,7 @@ async function start() {
   }
   const kind = params.get('k') === 'G' ? 'G' : 'S';
   const ids = (params.get('ids') || '').split(',').map(Number).filter(Boolean).slice(0, MAX_PICKS);
-  state = { season, kind, ids: { S: kind === 'S' ? ids : [], G: kind === 'G' ? ids : [] }, last: params.get('span') === 'last10', open: false, text: '', team: '', hidden: new Set(), focus: false };
+  state = { season, kind, ids: { S: kind === 'S' ? ids : [], G: kind === 'G' ? ids : [] }, last: params.get('span') === 'last10', open: false, text: '', team: '', hidden: new Set(), focus: false, how: false };
   await load();
   render();
 }
