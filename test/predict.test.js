@@ -64,6 +64,17 @@ test('expected starter model: uses history, the better teammate and the back-to-
   assert.equal(expectedStarter(alt, true, players), 2);
 });
 
+test('a chain of bad starts moves the expected starter to the backup', async () => {
+  const { expectedStarter } = await import('../src/predict.js');
+  const good = Array.from({ length: 6 }, () => [30, 3]);
+  const bad = Array.from({ length: 3 }, () => [30, 6]);
+  const seq = [2, 1, 1, 2, 1, 2, 1, 1, 2, 1, 1, 2, 1, 2, 1, 1, 2, 2, 1, 1, 2, 1];
+  const fine = { 1: { q: Array.from({ length: 14 }, () => [30, 3]) }, 2: { q: Array.from({ length: 8 }, () => [30, 3]) } };
+  const slump = { 1: { q: [...Array.from({ length: 11 }, () => [30, 3]), ...bad] }, 2: { q: Array.from({ length: 8 }, () => [30, 3]) } };
+  assert.equal(expectedStarter(seq, false, fine), 1);
+  assert.equal(expectedStarter(seq, false, slump), 2);
+});
+
 test('a confirmed starter replaces the guess in the pick', () => {
   const rows = [];
   const player = (id, gsax) => ({ n: `G${id}`, p: 'G', ga: 50, xga: 50 + gsax, gs: 10 });

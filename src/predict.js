@@ -52,12 +52,13 @@ export function probableStarter(starts, b2b = false) {
 }
 
 // Expected starter model: scores each goalie from the team's last 20 starts and picks the highest. Logistic fit on 2021-24
-// (train) and checked on 2024-27 (5,142 games not used in the fit): right 67.6% of rested games vs 62.7% for the simple rule.
+// (train) and checked on 2024-27 (4,318 rested games not used in the fit): right 68.1% vs 62.7% for the simple rule. A chain of bad starts
+// (save % under .880) counts against the goalie: the main goalie starts the next rested game 69% of the time after none, 46% after two, 41% after three.
 // Inputs are only what the pick already has: the team's sequence of starters and each goalie's per-start [shots, goals]
 // (player.q). Second nights of a back-to-back use the simpler rule above (82% right there).
 export const STARTER_MIN = 10; // starts a team needs before the model is used
 const SV_PRIOR = 0.905;
-export const STARTER_COEF = { sv_s: 0.1024, sv_l3: 0.108, sv_diff: 0.5383, sv_l3_diff: 0.3634, s5: 1.1048, s10: 0.6712, s20: 0.5394, sseason: 1.2804, last1: -0.6047, last2: 0.2102, last3: 0.3377, since: -1.8675, cons: -1.0486, prim: -0.0103, const: -1.1343 };
+export const STARTER_COEF = { sv_s: -0.0942, sv_l3: -0.1471, sv_diff: 0.812, sv_l3_diff: 0.3785, s5: 1.3161, s10: 0.8779, s20: 0.4484, sseason: 1.4921, last1: -0.6443, last2: 0.1419, last3: 0.346, since: -1.8922, cons: -1.0361, prim: 0.0518, badchain: -1.0268, const: -1.2955 };
 
 /** Season-to-date and last-3-starts save % (shrunk to the league) for a goalie's first k starts. */
 function form(q, k) {
@@ -67,7 +68,13 @@ function form(q, k) {
   let ra = 0;
   let rg = 0;
   for (let i = Math.max(0, Math.min(k, q.length) - 3); i < k && i < q.length; i++) { ra += q[i][0]; rg += q[i][1]; }
-  return { sv: (sa - ga + SV_PRIOR * 300) / (sa + 300), l3: (ra - rg + SV_PRIOR * 60) / (ra + 60) };
+  // bad = consecutive starts at the end of that window under .880 save % (a coach benches after a chain of them), capped at 4
+  let bad = 0;
+  for (let i = Math.min(k, q.length) - 1; i >= 0 && bad < 4; i--) {
+    if (1 - q[i][1] / Math.max(1, q[i][0]) < 0.88) bad++;
+    else break;
+  }
+  return { sv: (sa - ga + SV_PRIOR * 300) / (sa + 300), l3: (ra - rg + SV_PRIOR * 60) / (ra + 60), bad: bad / 4 };
 }
 
 /**
@@ -101,7 +108,7 @@ export function expectedStarter(starts, b2b, players = {}) {
     const score = C.sv_s * (f.sv - SV_PRIOR) * 20 + C.sv_l3 * (f.l3 - SV_PRIOR) * 20 + C.sv_diff * dsv * 20 + C.sv_l3_diff * dl3 * 20
       + C.s5 * share(id, 5) + C.s10 * share(id, 10) + C.s20 * share(id, 20) + C.sseason * (counts.get(id) / n)
       + C.last1 * last1 + C.last2 * last2 + C.last3 * last3 + C.since * (Math.min(since, 20) === 20 ? 1 : Math.min(since, 10) / 10)
-      + C.cons * (Math.min(cons, 5) / 5) + C.prim * (id === prim) + C.const;
+      + C.cons * (Math.min(cons, 5) / 5) + C.prim * (id === prim) + C.badchain * f.bad + C.const;
     if (score > bestScore) { best = id; bestScore = score; }
   }
   return best;
