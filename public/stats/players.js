@@ -8,7 +8,7 @@ import { recentFile, recentAll } from '../src/seasonStats.js';
 import { installPlayerLinks, playerLink } from '../player/link.js';
 import { esc } from '../game/core.js';
 import { COLS, compareRows, withPercentiles } from '../src/compare.js';
-import { MAX_PICKS, CONTEXT, columnsFor, modelColumns, overall, rankOf, rankLabel, bestIndex, summarize } from '../src/comparePlayers.js';
+import { MAX_PICKS, CONTEXT, HEADLINE, columnsFor, modelColumns, overall, rankOf, rankLabel, bestIndex, summarize } from '../src/comparePlayers.js';
 
 installPlayerLinks();
 const main = document.querySelector('#stats');
@@ -136,10 +136,11 @@ function slotsHtml() {
 function explainHtml() {
   const model = modelColumns(state.kind);
   const ctx = columnsFor(state.kind).filter((c) => CONTEXT.has(c[0]));
+  const headName = model.find((c) => HEADLINE.has(c[0]))?.[1] ?? 'The first area';
   const li = (c) => `<li><b>${c[1]}</b>: ${esc(c[5].replace(/\.$/, ''))}${c[4] < 0 ? ' (lower is better)' : ''}.</li>`;
   return `<details class="pc-card cp-card cp-how"${state.how ? ' open' : ''}><summary>How this score works</summary>
     <p><b>Percentile.</b> For each area we line up every ${state.kind === 'G' ? 'goalie' : 'skater in the same group (forwards with forwards, defensemen with defensemen)'} in the NHL who has played enough, and ask how many you are ahead of. 100 is the best in the league, 50 is NHL AVG (the middle), 0 is the worst. The spider and the bars in the table show these percentiles.</p>
-    <p><b>Overall</b> is the plain average of those percentiles over the model areas below, each counting the same. An area a player has no value for (such as faceoffs for a winger) is left out rather than counted as zero. It is a summary, not a prediction: a 90 means well above average across the areas, not that the player is a 90 out of 100.</p>
+    <p><b>Overall</b> blends those percentiles over the model areas below. <b>${headName}</b> counts for half, because it is our all-in-one measure of how much a player moves the game and is what the game rating is built from. The other areas share the other half equally, with faceoffs counting half as much (centers only, small effect). An area a player has no value for (such as faceoffs for a winger) is left out rather than counted as zero. Overall matches the Compare tab. It is a summary, not a prediction: a 90 means well above average across the areas, not that the player is a 90 out of 100.</p>
     <p><b>The areas in Overall</b></p><ul>${model.map(li).join('')}</ul>
     <p><b>Context rows</b> are shown but do not count toward Overall, because they mostly repeat the areas above:</p><ul>${ctx.map(li).join('')}</ul>
     <p><b>Ranks</b> like "5th NHL" are the exact place among the same group, "T5th" means tied. <b>Strengths</b> in the summary are areas at 75 or higher, <b>weaknesses</b> are below 50 (below NHL AVG), and "best of the three" is the highest value among the players you picked.</p>
