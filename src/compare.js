@@ -38,7 +38,24 @@ export const COLS = {
   ],
 };
 // Columns that do not count toward Overall or the standout chips.
-const CONTEXT = new Set(['give', 'pts', 'rating', 'puck']);
+export const CONTEXT = new Set(['give', 'pts', 'rating', 'puck']);
+// Overall: the all-in-one area (skaters' Driving play, goalies' Saved vs exp.) counts for half, because it is what the game
+// rating is built from (r .83 with it for forwards) and the other areas re-slice or add to it. The rest share the other half
+// equally, faceoffs at half weight (centers only, small effect). Teams have no headline area and average equally.
+export const HEADLINE = new Set(['mom', 'gsax']);
+const LIGHT = { fo: 0.5 };
+
+/** Overall (0-1) from a row's percentiles over its model areas, or null when it has none. */
+export function overallOf(pct, cols) {
+  const used = cols.filter((c) => !CONTEXT.has(c[0]) && pct[c[0]] != null);
+  if (!used.length) return null;
+  const head = used.find((c) => HEADLINE.has(c[0]));
+  const rest = used.filter((c) => c !== head);
+  const wsum = rest.reduce((a, c) => a + (LIGHT[c[0]] ?? 1), 0);
+  const restAvg = wsum ? rest.reduce((a, c) => a + (LIGHT[c[0]] ?? 1) * pct[c[0]], 0) / wsum : null;
+  if (!head) return restAvg;
+  return restAvg == null ? pct[head[0]] : 0.5 * pct[head[0]] + 0.5 * restAvg;
+}
 
 /** Rows for every qualifying skater / goalie / team: { id, name, team, pos, group, gp, v: { key: value|null } }. */
 export function compareRows(total, { last = null, recent = null, recentTotal = null, defFiles = null } = {}) {
@@ -94,8 +111,7 @@ export function withPercentiles(rows, cols) {
   }
   for (const r of rows) {
     const used = cols.filter((c) => !CONTEXT.has(c[0]));
-    const ps = used.map((c) => r.pct[c[0]]).filter((p) => p != null);
-    r.overall = ps.length ? ps.reduce((a, b) => a + b, 0) / ps.length : null;
+    r.overall = overallOf(r.pct, cols);
     for (const c of used) {
       if (r.pct[c[0]] >= 0.85) r.good.push(c[1]);
       else if (r.pct[c[0]] <= 0.15) r.bad.push(c[1]);

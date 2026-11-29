@@ -32,9 +32,25 @@ test('giveaways are never a comparison column', () => {
   assert.ok(columnsFor('G').some((c) => c[0] === 'gsax'));
 });
 
-test('overall averages model percentiles only', () => {
-  const r = mk(1, {}, { fin: 1, vol: 0.5, rating: 0 });
-  assert.equal(overall(r, COLS.skaters), 75);
+test('overall: Driving play counts half, the other areas share the rest, faceoffs at half weight, context ignored', () => {
+  // mom 1.0; others fin .2, vol .2, pen 1, def 1, fo 0 (half weight): (.2+.2+1+1+0)/4.5 = .5333; overall = .5 + .2667
+  const r = mk(1, {}, { fin: 0.2, vol: 0.2, mom: 1, pen: 1, def: 1, fo: 0, rating: 0, puck: 0 });
+  assert.equal(overall(r, COLS.skaters), 77);
+  // No headline area to lean on: the rest average equally.
+  assert.equal(overall(mk(2, {}, { fin: 1, vol: 0.5, rating: 0 }), COLS.skaters), 75);
+  // Only the headline area available.
+  assert.equal(overall(mk(3, {}, { mom: 0.4 }), COLS.skaters), 40);
+  assert.equal(overall(mk(4, {}, {}), COLS.skaters), null);
+});
+
+test('a high-impact player is not dragged down by a few weak side areas (Jack Hughes case)', () => {
+  const r = mk(1, {}, { fin: 0.14, vol: 0.12, mom: 1, pen: 0.99, fo: 0, def: 0.92 });
+  assert.ok(overall(r, COLS.skaters) >= 70);
+});
+
+test('goalies lean on Saved vs exp. the same way', () => {
+  const g = mk(1, {}, { gsax: 1, sv: 0, out: 0, inn: 0, soft: 0 });
+  assert.equal(overall(g, COLS.goalies), 50);
 });
 
 test('summary lists strengths, weaknesses, leads and a bottom line', () => {

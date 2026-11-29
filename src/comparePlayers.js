@@ -1,11 +1,11 @@
 // Player comparison (stats.html?view=players): up to three skaters, or three goalies, side by side.
 // Pure helpers over compareRows() + withPercentiles() rows (src/compare.js): exact league ranks, the best of the
 // picked players in each area, Overall, and the written strengths / weaknesses summary.
-import { COLS } from './compare.js';
+import { COLS, CONTEXT, HEADLINE, overallOf } from './compare.js';
+
+export { CONTEXT, HEADLINE };
 
 export const MAX_PICKS = 3;
-/** Context columns: shown in the table but left out of Overall, the spider and the summary. */
-export const CONTEXT = new Set(['give', 'pts', 'rating', 'puck']);
 /** Columns for a group. Giveaways are never shown (not a model-validated stat). */
 export const columnsFor = (kind) => (kind === 'G' ? COLS.goalies : COLS.skaters.filter((c) => c[0] !== 'give'));
 export const modelColumns = (kind) => columnsFor(kind).filter((c) => !CONTEXT.has(c[0]));
@@ -27,10 +27,10 @@ export function rankOf(all, row, col) {
   return { rank: better + 1, of: n, tied: all.some((r) => r !== row && groupOf(r) === g && r.v[key] === v) };
 }
 
-/** Overall (0-100): average percentile over the model areas, same as the Compare tab. */
+/** Overall (0-100), the same weighting as the Compare tab (see overallOf in compare.js). */
 export function overall(row, cols) {
-  const ps = cols.filter((c) => !CONTEXT.has(c[0])).map((c) => row.pct[c[0]]).filter((p) => p != null);
-  return ps.length ? Math.round((100 * ps.reduce((a, b) => a + b, 0)) / ps.length) : null;
+  const o = overallOf(row.pct, cols);
+  return o == null ? null : Math.round(100 * o);
 }
 
 /** Index of the picked player who is best in an area, or -1 when fewer than two have a value or the top is tied. */
