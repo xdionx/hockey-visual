@@ -1,7 +1,7 @@
 import '../horn.js'; // goal horns for games with a horn on, on every page
 // Full player card: profile, this season in depth, SAT and momentum for every season, season-by-season
 // table and the last five games. player.html?id=<playerId>
-import { loadPlayer, loadSeason, ourStats, fmt, positionName, typeToggle, getStatsType, setStatsType, GAME_TYPES } from './store.js';
+import { loadPlayer, loadSeason, loadEdge, ourStats, fmt, positionName, typeToggle, getStatsType, setStatsType, GAME_TYPES } from './store.js';
 import { teamColor, esc, decisionLabel, initVideo } from '../game/core.js';
 import { installPlayerLinks } from './link.js';
 import { rankBit } from './quick.js';
@@ -10,6 +10,7 @@ import { FIRST_FULL_SEASON, leagueRate, leagueSavePct, recentFile, recentAll } f
 import { leagueGoalies, teamGameIds, startFromGame } from '../src/goalieCard.js';
 import { installTips } from './tips.js';
 import { skaterCard } from '../src/skaterCard.js';
+import { athleticSection } from './athletic.js';
 import { skaterSections, loadSkaterGames, loadClips, loadSeasonClips, clipsHtml, lastGamesSection, rangeToggle as skRange, navHtml as skNav } from './skater.js';
 import { goalieSections, lastStartsSection, navHtml, rangeToggle } from './goalie.js';
 import { combineSeasons } from '../src/player.js';
@@ -297,9 +298,11 @@ async function load() {
     };
     sk.repaint = paint;
     sk.v = v; sk.key = key; sk.type = type;
-    main.innerHTML = `${hero(p)}<div class="gc-bar">${typeToggle(type, 'pc-type-main')}${v.playoffs ? '' : skRange(rng)}</div>${skNav()}<div class="pc-cols" id="sk-body"></div><div class="pc-cols" id="sk-hist">${trend(v.rows, false, v.playoffs)}${seasonsTable(p, v.rows, v)}</div><div id="sk-last" class="pc-cols"></div><div id="pc-last5"></div>`;
+    main.innerHTML = `${hero(p)}<div class="gc-bar">${typeToggle(type, 'pc-type-main')}${v.playoffs ? '' : skRange(rng)}</div>${skNav()}<div class="pc-cols" id="sk-body"></div><div class="pc-cols" id="sk-edge"></div><div class="pc-cols" id="sk-hist">${trend(v.rows, false, v.playoffs)}${seasonsTable(p, v.rows, v)}</div><div id="sk-last" class="pc-cols"></div><div id="pc-last5"></div>`;
     document.querySelectorAll('.pt-scroll').forEach((el) => { el.scrollLeft = el.scrollWidth; });
     paint();
+    // EDGE tracking arrives on its own so a slow call never holds up the card (regular season only: EDGE is season to date).
+    if (!v.playoffs) loadEdge(p.id).then((e) => { const host = main.querySelector('#sk-edge'); if (host && getStatsType() === type) host.innerHTML = athleticSection(e); });
     if (!(key in sk.games)) {
       sk.games[key] = null;
       loadSkaterGames(p, v).then(async (g) => {

@@ -9,12 +9,13 @@
 //   finished, from yesterday or today .............. 1 hour
 //   finished, 2 or more days old ................... 30 days (never changes)
 //
-// Routes: /players/<playerId>.json (profile, seasons, last 5 games; 30 minutes), /sat/<gameId>.json (shot attempts per team, for the Scores page), /latest.json, /scores/<YYYY-MM-DD>.json, /games/<gameId>.json, /raw/<gameId>.json (the raw
+// Routes: /players/<playerId>.json (profile, seasons, last 5 games; 30 minutes), /edge/<playerId>.json (NHL EDGE tracking for skaters; 6 hours), /sat/<gameId>.json (shot attempts per team, for the Scores page), /latest.json, /scores/<YYYY-MM-DD>.json, /games/<gameId>.json, /raw/<gameId>.json (the raw
 // NHL responses, for the replay simulator), /replay/<gameId>/<eventId>.json (puck and player tracking for one goal, 30 days)
 import { normalizeScoreboard } from '../src/normalize.js';
 import { normalizeGameDetail } from '../src/gameDetail.js';
 import { shotAttempts } from '../src/sat.js';
 import { normalizePlayer } from '../src/player.js';
+import { slimSkaterEdge } from '../src/edgeSkater.js';
 
 // Bump this whenever the shape or wording of what src/ produces changes (labels, new fields):
 // finished games are cached at the edge for 30 days, so old answers must be left behind.
@@ -107,6 +108,16 @@ async function build(path) {
   }
   m = path.match(/^\/players\/(\d{7,8})\.json$/);
   if (m) return { body: normalizePlayer(await nhl(`player/${m[1]}/landing`)), ttl: 30 * 60 };
+  m = path.match(/^\/edge\/(\d{7,8})\.json$/);
+  if (m) {
+    // NHL EDGE tracking for the player card's Athletic profile. EDGE only updates daily, so cache for hours. 404 when EDGE has nothing (goalies, new players).
+    const id = m[1];
+    const get = (name) => nhl(`edge/${name}/${id}/now`).catch((err) => (err.status === 404 ? null : Promise.reject(err)));
+    const [detail, speed, shot, dist] = await Promise.all(['skater-detail', 'skater-skating-speed-detail', 'skater-shot-speed-detail', 'skater-skating-distance-detail'].map(get));
+    const body = slimSkaterEdge(detail, speed, shot, dist);
+    if (!body) throw Object.assign(new Error('No EDGE data'), { status: 404 });
+    return { body, ttl: 6 * HOUR };
+  }
   m = path.match(/^\/log\/(\d{7,8})\/(\d{8})\/([23])\.json$/);
   if (m) {
     // The games a player scored or assisted in that season, for the player card's past-season clips.

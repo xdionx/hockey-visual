@@ -287,3 +287,26 @@ body.pc-page { --page: #0a0e17; --ink: #e8edf5; --mute: #8b95a7; --line: #1f2937
 .sm-up li::marker { color: #4ade80; } .sm-dn li::marker { color: #f87171; }
 .gc-top.sm-split { grid-template-columns: 1fr 1fr; }
 @media (max-width: 860px) { .sm-card { grid-template-columns: 1fr; } .sm-lists { border-left: 0; border-top: 1px solid #1f2937; } .gc-top.sm-split { grid-template-columns: 1fr; } }
+
+/* Athletic profile (NHL EDGE tracking) */
+.ath-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.ath-t { display: flex; flex-direction: column; gap: 6px; background: #0b1220; border: 1px solid #1f2937; border-radius: 4px; padding: 10px 12px; min-width: 0; --ath: #38bdf8; }
+.ath-t.ath-hi { --ath: #34d399; }
+.ath-t.ath-lo { --ath: #94a3b8; }
+.ath-k { color: #8b95a7; font: 600 11px Inter, sans-serif; text-transform: uppercase; letter-spacing: .05em; }
+.ath-v { font: 800 30px "Barlow Condensed", sans-serif; font-variant-numeric: tabular-nums; }
+.ath-v small { font: 400 12px Inter, sans-serif; color: #8b95a7; }
+.ath-scale { position: relative; height: 6px; background: #1f2937; border-radius: 3px; margin: 2px 0; }
+.ath-scale .ath-mid { position: absolute; left: 50%; top: -3px; width: 2px; height: 12px; background: #64748b; }
+.ath-scale b { position: absolute; top: -3px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--ath); border: 2px solid #0b1220; }
+.ath-pl { display: flex; justify-content: space-between; gap: 6px; font-size: 11px; color: #8b95a7; }
+.ath-pl em { color: var(--ath); font-style: normal; font-weight: 700; }
+.ath-sub { font-size: 11px; color: #8b95a7; border-top: 1px solid #1f2937; padding-top: 6px; }
+.ath-sub a { color: #38bdf8; text-decoration: none; font-weight: 600; }
+.ath-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ath-chip { background: #0b1220; border: 1px solid #1f2937; border-radius: 12px; padding: 3px 10px; font-size: 12px; color: #8b95a7; }
+.ath-chip b { color: #e8edf5; }
+.ath-chip i { font-style: normal; font-weight: 700; margin-left: 2px; }
+.ath-chip i.ath-hi { color: #34d399; }
+.ath-chip i.ath-mid { color: #38bdf8; }
+.ath-chip i.ath-lo { color: #94a3b8; }
