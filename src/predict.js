@@ -51,6 +51,62 @@ export function probableStarter(starts, b2b = false) {
   return mode(starts.slice(-5));
 }
 
+// Expected starter model: scores each goalie from the team's last 20 starts and picks the highest. Logistic fit on 2021-24
+// (train) and checked on 2024-27 (5,142 games not used in the fit): right 67.6% of rested games vs 62.7% for the simple rule.
+// Inputs are only what the pick already has: the team's sequence of starters and each goalie's per-start [shots, goals]
+// (player.q). Second nights of a back-to-back use the simpler rule above (82% right there).
+export const STARTER_MIN = 10; // starts a team needs before the model is used
+const SV_PRIOR = 0.905;
+export const STARTER_COEF = { sv_s: 0.1024, sv_l3: 0.108, sv_diff: 0.5383, sv_l3_diff: 0.3634, s5: 1.1048, s10: 0.6712, s20: 0.5394, sseason: 1.2804, last1: -0.6047, last2: 0.2102, last3: 0.3377, since: -1.8675, cons: -1.0486, prim: -0.0103, const: -1.1343 };
+
+/** Season-to-date and last-3-starts save % (shrunk to the league) for a goalie's first k starts. */
+function form(q, k) {
+  let sa = 0;
+  let ga = 0;
+  for (let i = 0; i < k && i < q.length; i++) { sa += q[i][0]; ga += q[i][1]; }
+  let ra = 0;
+  let rg = 0;
+  for (let i = Math.max(0, Math.min(k, q.length) - 3); i < k && i < q.length; i++) { ra += q[i][0]; rg += q[i][1]; }
+  return { sv: (sa - ga + SV_PRIOR * 300) / (sa + 300), l3: (ra - rg + SV_PRIOR * 60) / (ra + 60) };
+}
+
+/**
+ * The goalie expected to start the team's next game. starts = the team's starters so far this season, oldest first;
+ * b2b = it is the second night of a back-to-back; players = season file players (for per-start save totals).
+ */
+export function expectedStarter(starts, b2b, players = {}) {
+  if (b2b || starts.length < STARTER_MIN) return probableStarter(starts, b2b);
+  const n = starts.length;
+  const cands = [...new Set(starts.slice(-20))];
+  const counts = new Map();
+  for (const id of starts) counts.set(id, (counts.get(id) ?? 0) + 1);
+  const prim = [...counts.entries()].sort((a, b) => b[1] - a[1])[0][0];
+  const forms = new Map(cands.map((id) => [id, form(players[String(id)]?.q ?? [], counts.get(id))]));
+  const share = (id, k) => starts.slice(-k).filter((x) => x === id).length / Math.min(k, n);
+  const C = STARTER_COEF;
+  let best = null;
+  let bestScore = -Infinity;
+  for (const id of cands) {
+    const f = forms.get(id);
+    const others = cands.filter((o) => o !== id).map((o) => forms.get(o));
+    const dsv = others.length ? f.sv - Math.max(...others.map((o) => o.sv)) : 0;
+    const dl3 = others.length ? f.l3 - Math.max(...others.map((o) => o.l3)) : 0;
+    const last1 = starts[n - 1] === id;
+    const last2 = last1 && starts[n - 2] === id;
+    const last3 = last2 && starts[n - 3] === id;
+    let since = 0;
+    while (since < n && starts[n - 1 - since] !== id) since++;
+    let cons = 0;
+    while (cons < n && starts[n - 1 - cons] === id) cons++;
+    const score = C.sv_s * (f.sv - SV_PRIOR) * 20 + C.sv_l3 * (f.l3 - SV_PRIOR) * 20 + C.sv_diff * dsv * 20 + C.sv_l3_diff * dl3 * 20
+      + C.s5 * share(id, 5) + C.s10 * share(id, 10) + C.s20 * share(id, 20) + C.sseason * (counts.get(id) / n)
+      + C.last1 * last1 + C.last2 * last2 + C.last3 * last3 + C.since * (Math.min(since, 20) === 20 ? 1 : Math.min(since, 10) / 10)
+      + C.cons * (Math.min(cons, 5) / 5) + C.prim * (id === prim) + C.const;
+    if (score > bestScore) { best = id; bestScore = score; }
+  }
+  return best;
+}
+
 /** Goals saved above expected per expected goal (shrunk), over this season and last. Scaled to real goal totals. */
 export function goalieRating(id, total, prev) {
   if (!id) return { id: null, value: 0 };
@@ -68,15 +124,16 @@ export function goalieRating(id, total, prev) {
   return { id, name: name ?? total?.players?.[String(id)]?.n ?? null, gsax: xga - ga, value: (xga - ga) / (xga + GOALIE_SHRINK) };
 }
 
-export function predictGame({ total, prev = null, away, home, n = Infinity, b2b = {} }) {
+/** starters = { away?, home? }: goalie ids already confirmed by the NHL (box score starter flag); they replace our guess. */
+export function predictGame({ total, prev = null, away, home, n = Infinity, b2b = {}, starters = {} }) {
   const rows = (total?.g ?? []).map(gameObj).filter((g) => g.n < n);
   const t = shares(rows);
   const A = t.get(away);
   const H = t.get(home);
   if (!A || !H || A.gp < MIN_GAMES || H.gp < MIN_GAMES) return null;
   const share = (x) => x.f / (x.f + x.a);
-  const ga = goalieRating(probableStarter(A.starts, b2b.away), total, prev);
-  const gh = goalieRating(probableStarter(H.starts, b2b.home), total, prev);
+  const ga = goalieRating(starters.away ?? expectedStarter(A.starts, b2b.away, total?.players), total, prev);
+  const gh = goalieRating(starters.home ?? expectedStarter(H.starts, b2b.home, total?.players), total, prev);
   const bb = (b2b.away ? 1 : 0) - (b2b.home ? 1 : 0);
   const gap = W.share * (share(A) - share(H)) + W.goalie * (ga.value - gh.value) + W.b2b * bb + W.home;
   const pAway = 1 / (1 + Math.exp(-(LOGIT.a + LOGIT.b * gap)));
@@ -86,7 +143,7 @@ export function predictGame({ total, prev = null, away, home, n = Infinity, b2b 
     gap,
     parts: {
       share: { away: share(A), home: share(H), gp: { away: A.gp, home: H.gp } },
-      goalie: { away: ga, home: gh },
+      goalie: { away: { ...ga, confirmed: starters.away != null }, home: { ...gh, confirmed: starters.home != null } },
       b2b: { away: !!b2b.away, home: !!b2b.home },
     },
   };
