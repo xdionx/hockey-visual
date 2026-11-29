@@ -68,7 +68,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 // Swipe sideways on a phone to change view: left = next view in the bar, right = previous.
-// Only swipes that start in the middle two thirds of the screen count, so the edges stay free for the
+// Only swipes that start in the middle three quarters of the screen count, so the edges stay free for the
 // browser's back/forward gestures. Mostly-vertical swipes, sideways scrollers (tables, charts), inputs,
 // and an open video lightbox are left alone.
 {
@@ -84,7 +84,7 @@ document.addEventListener('keydown', (e) => {
     if (e.touches.length !== 1 || document.querySelector('dialog[open]') || window.getSelection()?.toString()) return;
     const { clientX: x, clientY: y } = e.touches[0];
     const w = window.innerWidth;
-    if (x < w / 6 || x > (w * 5) / 6) return;
+    if (x < w / 8 || x > (w * 7) / 8) return;
     if (e.target.closest('input, select, textarea, dialog') || scrollsSideways(e.target)) return;
     t = { x, y, at: Date.now() };
   }, { passive: true });
