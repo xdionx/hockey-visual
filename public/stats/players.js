@@ -111,25 +111,24 @@ function tableHtml(P) {
 function slotsHtml() {
   const P = picked();
   const noun = state.kind === 'G' ? 'goalie' : 'skater';
-  let h = '<div class="cp-slots">';
-  for (let i = 0; i < MAX_PICKS; i++) {
-    const r = P[i];
-    h += r ? `<div class="cp-slot" style="--c:${COLORS[i]}"><span class="tm">${esc(r.team)}</span><div class="tx"><b>${esc(r.name)}</b><small>${esc(r.pos)} · ${r.gp} ${state.kind === 'G' ? 'starts' : 'GP'}</small></div><button type="button" class="x" data-rm="${r.id}" aria-label="Remove ${esc(r.name)}">×</button></div>`
-      : `<button type="button" class="cp-slot empty" data-open="${i}" aria-expanded="${state.open === i}">+ Add ${noun}</button>`;
-  }
-  h += '</div>';
-  if (state.open != null) {
-    const teams = [...new Set(rowsOf().map((r) => r.team))].sort();
+  const full = P.length >= MAX_PICKS;
+  let h = `<div class="cp-find"><div class="cp-row"><input id="cp-search" type="search" placeholder="${full ? 'Remove a player to add another' : `Search for a ${noun} by name`}" value="${esc(state.text)}" aria-label="Search ${noun}s" autocomplete="off"${full ? ' disabled' : ''}>
+    <select data-pteam aria-label="Team"${full ? ' disabled' : ''}><option value="">All teams</option>${[...new Set(rowsOf().map((r) => r.team))].sort().map((x) => `<option${x === state.team ? ' selected' : ''}>${x}</option>`).join('')}</select></div>`;
+  if (state.open && !full) {
     const t = state.text.trim().toLowerCase();
     const used = new Set(state.ids[state.kind]);
     const list = rowsOf().filter((r) => !used.has(r.id) && (!state.team || r.team === state.team) && (!t || r.name.toLowerCase().includes(t)))
       .sort((a, b) => (b.overall ?? -1) - (a.overall ?? -1)).slice(0, 8);
-    h += `<div class="cp-pick"><div class="cp-row"><input id="cp-search" type="search" placeholder="Search ${noun}s" value="${esc(state.text)}" aria-label="Search ${noun}s" autocomplete="off">
-      <select data-pteam aria-label="Team"><option value="">All teams</option>${teams.map((x) => `<option${x === state.team ? ' selected' : ''}>${x}</option>`).join('')}</select><button type="button" class="x" data-close aria-label="Close">×</button></div>
-      <ul>${list.map((r) => `<li><button type="button" data-add="${r.id}"><span class="tm">${esc(r.team)}</span>${esc(r.name)}<small>${esc(r.pos)} · ${r.gp} ${state.kind === 'G' ? 'GS' : 'GP'} · Overall ${Math.round((r.overall ?? 0) * 100)}</small></button></li>`).join('') || '<li class="none">No match.</li>'}</ul>
-      <p class="cp-hint">${state.kind === 'G' ? 'Goalies only compare with goalies.' : 'Skaters only compare with skaters. Forwards and defensemen are ranked within their own position.'}</p></div>`;
+    h += `<div class="cp-pick" role="listbox"><ul>${list.map((r) => `<li><button type="button" data-add="${r.id}"><span class="tm">${esc(r.team)}</span>${esc(r.name)}<small>${esc(r.pos)} · ${r.gp} ${state.kind === 'G' ? 'GS' : 'GP'} · Overall ${Math.round((r.overall ?? 0) * 100)}</small></button></li>`).join('') || '<li class="none">No match.</li>'}</ul>
+      <p class="cp-hint">${t || state.team ? '' : 'Best Overall first. '}${state.kind === 'G' ? 'Goalies only compare with goalies.' : 'Skaters only compare with skaters. Forwards and defensemen are ranked within their own position.'}</p></div>`;
   }
-  return h;
+  h += '</div><div class="cp-slots">';
+  for (let i = 0; i < MAX_PICKS; i++) {
+    const r = P[i];
+    h += r ? `<div class="cp-slot" style="--c:${COLORS[i]}"><span class="tm">${esc(r.team)}</span><div class="tx"><b>${esc(r.name)}</b><small>${esc(r.pos)} · ${r.gp} ${state.kind === 'G' ? 'starts' : 'GP'}</small></div><button type="button" class="x" data-rm="${r.id}" aria-label="Remove ${esc(r.name)}">×</button></div>`
+      : `<button type="button" class="cp-slot empty" data-open>+ Add ${noun}</button>`;
+  }
+  return `${h}</div>`;
 }
 
 function render() {
@@ -168,22 +167,22 @@ function syncUrl() {
 main.addEventListener('click', async (e) => {
   const a = e.target.closest('a.ms-chip');
   if (a && !e.metaKey && !e.ctrlKey) { e.preventDefault(); state.season = Number(new URL(a.href).searchParams.get('season')); await load(); syncUrl(); render(); return; }
-  const b = e.target.closest('[data-k],[data-span],[data-open],[data-close],[data-rm],[data-add],[data-hide],[data-top]');
-  if (!b) return;
+  const b = e.target.closest('[data-k],[data-span],[data-open],[data-rm],[data-add],[data-hide],[data-top]');
+  if (!b) { if (state.open && !e.target.closest('.cp-find')) { state.open = false; render(); } return; }
   const d = b.dataset;
   const ids = state.ids[state.kind];
-  if (d.k) { state.kind = d.k; state.open = null; }
+  if (d.k) { state.kind = d.k; state.open = false; state.text = ''; state.team = ''; }
   else if (d.span) { state.last = d.span === 'last'; await load(); }
-  else if (d.open != null) { state.open = state.open === Number(d.open) ? null : Number(d.open); state.text = ''; state.team = ''; state.focus = true; }
-  else if (b.hasAttribute('data-close')) state.open = null;
+  else if (b.hasAttribute('data-open')) { state.open = true; state.focus = true; }
   else if (d.rm) { state.ids[state.kind] = ids.filter((x) => x !== Number(d.rm)); }
-  else if (d.add) { if (ids.length < MAX_PICKS) ids.push(Number(d.add)); state.open = null; }
+  else if (d.add) { if (ids.length < MAX_PICKS) ids.push(Number(d.add)); state.open = false; state.text = ''; state.team = ''; }
   else if (d.hide) { const id = Number(d.hide); if (state.hidden.has(id)) state.hidden.delete(id); else state.hidden.add(id); }
   else if (b.hasAttribute('data-top')) state.ids[state.kind] = [...rowsOf()].sort((x, y) => (y.overall ?? -1) - (x.overall ?? -1)).slice(0, MAX_PICKS).map((r) => r.id);
   syncUrl(); render();
 });
-main.addEventListener('input', (e) => { if (e.target.id === 'cp-search') { state.text = e.target.value; state.focus = true; render(); } });
-main.addEventListener('change', (e) => { if (e.target.matches('[data-pteam]')) { state.team = e.target.value; state.focus = true; render(); } });
+main.addEventListener('focusin', (e) => { if (e.target.id === 'cp-search' && !state.open) { state.open = true; state.focus = true; render(); } });
+main.addEventListener('input', (e) => { if (e.target.id === 'cp-search') { state.text = e.target.value; state.open = true; state.focus = true; render(); } });
+main.addEventListener('change', (e) => { if (e.target.matches('[data-pteam]')) { state.team = e.target.value; state.open = true; render(); } });
 
 async function start() {
   const list = seasons();
@@ -195,7 +194,7 @@ async function start() {
   }
   const kind = params.get('k') === 'G' ? 'G' : 'S';
   const ids = (params.get('ids') || '').split(',').map(Number).filter(Boolean).slice(0, MAX_PICKS);
-  state = { season, kind, ids: { S: kind === 'S' ? ids : [], G: kind === 'G' ? ids : [] }, last: params.get('span') === 'last10', open: null, text: '', team: '', hidden: new Set(), focus: false };
+  state = { season, kind, ids: { S: kind === 'S' ? ids : [], G: kind === 'G' ? ids : [] }, last: params.get('span') === 'last10', open: false, text: '', team: '', hidden: new Set(), focus: false };
   await load();
   render();
 }
