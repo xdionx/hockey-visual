@@ -42,6 +42,9 @@ const server = http.createServer(async (req, res) => {
     const pl = url.pathname.match(/^\/data\/players\/(\d{7,8})\.json$/);
     if (pl) return sendJson(res, 200, normalizePlayer(await getPlayer(pl[1])));
     // Season totals: whatever the data scripts saved under ./data/seasons (see scripts/update-data.js).
+    if (url.pathname === '/data/edge-teams.json') {
+      try { return sendJson(res, 200, JSON.parse(await readFile(join(ROOT, 'data', 'edge-teams.json'), 'utf8'))); } catch { return sendJson(res, 404, { error: 'no EDGE data saved yet' }); }
+    }
     if (url.pathname === '/data/odds.json') {
       try { return sendJson(res, 200, JSON.parse(await readFile(join(ROOT, 'data', 'odds.json'), 'utf8'))); } catch { return sendJson(res, 404, { error: 'no odds saved yet' }); }
     }
