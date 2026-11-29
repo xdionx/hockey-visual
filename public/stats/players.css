@@ -74,3 +74,8 @@
   .cp-ph .nm a { font-size: 12px; }
   .cp-row { flex-wrap: wrap; }
 }
+.cp-how summary { cursor: pointer; font: 700 14px "Barlow Condensed", sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #38bdf8; }
+.cp-how p { margin: 10px 0 4px; font-size: 14px; }
+.cp-how ul { margin: 4px 0 0; padding-left: 20px; font-size: 13.5px; color: var(--mute); }
+.cp-how li { margin: 3px 0; }
+.cp-how li b { color: #e8edf5; }
