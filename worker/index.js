@@ -10,7 +10,7 @@
 //   finished, 2 or more days old ................... 30 days (never changes)
 //
 // Routes: /players/<playerId>.json (profile, seasons, last 5 games; 30 minutes), /sat/<gameId>.json (shot attempts per team, for the Scores page), /latest.json, /scores/<YYYY-MM-DD>.json, /games/<gameId>.json, /raw/<gameId>.json (the raw
-// NHL responses, for the replay simulator)
+// NHL responses, for the replay simulator), /replay/<gameId>/<eventId>.json (puck and player tracking for one goal, 30 days)
 import { normalizeScoreboard } from '../src/normalize.js';
 import { normalizeGameDetail } from '../src/gameDetail.js';
 import { shotAttempts } from '../src/sat.js';
@@ -18,12 +18,31 @@ import { normalizePlayer } from '../src/player.js';
 
 // Bump this whenever the shape or wording of what src/ produces changes (labels, new fields):
 // finished games are cached at the edge for 30 days, so old answers must be left behind.
-const CACHE_VERSION = 9;
+const CACHE_VERSION = 10;
 
 const NHL = 'https://api-web.nhle.com/v1';
 const SECOND = 1;
 const HOUR = 3600;
 const DAY = 86400;
+
+/**
+ * One goal's tracking sprite (wsr.nhle.com, ~140 frames of every skater, goalie and the puck) in a compact shape:
+ * { players: { <key>: [team, sweater, playerId] }, frames: [ { <key>: [x, y] } ] } with x 0..2400 and y 0..1020
+ * (12 units per rink foot, origin at the top left corner). The puck's key is "1" and has no player entry.
+ */
+export function slimTracking(raw) {
+  const players = {};
+  const frames = (Array.isArray(raw) ? raw : []).map((f) => {
+    const out = {};
+    for (const [k, v] of Object.entries(f.onIce ?? {})) {
+      if (typeof v?.x !== 'number' || typeof v?.y !== 'number') continue;
+      out[k] = [Math.round(v.x * 10) / 10, Math.round(v.y * 10) / 10];
+      if (v.playerId && !players[k]) players[k] = [v.teamAbbrev, v.sweaterNumber, Number(v.playerId)];
+    }
+    return out;
+  });
+  return { players, frames };
+}
 
 /** Seconds to cache, from game state and how old the game date is. */
 export function ttlFor(state, gameDate, today, settling = false) {
@@ -94,6 +113,18 @@ async function build(path) {
     const j = await nhl(`player/${m[1]}/game-log/${m[2]}/${m[3]}`);
     const games = (j.gameLog ?? []).filter((g) => g.goals || g.assists).map((g) => ({ id: g.gameId, date: g.gameDate, home: g.homeRoadFlag === 'H', opp: g.opponentAbbrev, g: g.goals, a: g.assists }));
     return { body: { games }, ttl: 60 * 60 };
+  }
+  m = path.match(/^\/replay\/(\d{10})\/(\d{1,4})\.json$/);
+  if (m) {
+    // NHL.com's tracking host only answers requests that look like they come from nhl.com (Dion approved sending that Referer, 2026-11-29).
+    const year = Number(m[1].slice(0, 4));
+    const res = await fetch(`https://wsr.nhle.com/sprites/${year}${year + 1}/${m[1]}/ev${m[2]}.json`, {
+      headers: { accept: 'application/json', referer: 'https://www.nhl.com/', origin: 'https://www.nhl.com', 'user-agent': 'Mozilla/5.0 (compatible; hockey-visual-live/1.0)' },
+    });
+    if (!res.ok) throw Object.assign(new Error(`Tracking ${res.status}`), { status: res.status === 404 || res.status === 403 ? 404 : 502 });
+    const body = slimTracking(await res.json());
+    if (body.frames.length < 2) throw Object.assign(new Error('No tracking frames'), { status: 404 });
+    return { body, ttl: 30 * DAY };
   }
   m = path.match(/^\/sat\/(\d{10})\.json$/);
   if (m) {

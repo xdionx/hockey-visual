@@ -392,3 +392,10 @@ test('goalie rating sits level with skaters: a league-average start is 7.0 and a
   assert.ok(goalieRating(2.5) > rating(2.5));
   assert.ok(goalieRating(-3) < 4); // a disaster still falls below 4
 });
+
+test('goals carry the replay id and the NHL.com fallback link', () => {
+  const g = game.scoring[0];
+  assert.equal(g.replay, '2026020312/76');
+  assert.equal(g.visualizer, 'https://www.nhl.com/ppt-replay/goal/2026020312/76');
+  assert.equal(game.scoring.at(-1).replay, null);
+});
