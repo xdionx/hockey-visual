@@ -1,0 +1,73 @@
+/* Compare players view (stats/players.js). Player colors: blue, amber, violet; green and red stay for good and bad. */
+.cp-card { margin-top: 12px; }
+.cp-h { margin: 0 0 10px; font: 700 14px "Barlow Condensed", sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--mute); }
+.cp-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 4px; }
+.cp-slot { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px 10px; background: #0b1220; border: 1px solid #1f2937; border-top: 3px solid var(--c); border-radius: 8px; color: inherit; text-align: left; font: inherit; }
+.cp-slot.empty { justify-content: center; border-top-color: #1f2937; border-style: dashed; color: var(--mute); font-weight: 600; cursor: pointer; min-height: 52px; }
+.cp-slot .tx { min-width: 0; flex: 1; }
+.cp-slot b, .cp-slot small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cp-slot small { color: var(--mute); font-size: 12px; }
+.cp-slot .tm, .cp-pick .tm { display: inline-grid; place-items: center; min-width: 34px; height: 22px; padding: 0 5px; border-radius: 5px; background: #1e293b; font: 700 11px Inter, sans-serif; letter-spacing: .03em; }
+.cp-slot .x, .cp-pick .x { border: 0; background: #1e293b; color: var(--mute); width: 26px; height: 26px; border-radius: 50%; cursor: pointer; line-height: 1; font-size: 16px; flex: none; }
+.cp-pick { margin-top: 8px; padding: 10px; background: #0b1220; border: 1px solid #2b3a55; border-radius: 10px; }
+.cp-row { display: flex; gap: 8px; margin-bottom: 8px; }
+.cp-pick input, .cp-pick select { background: #0a0e17; color: inherit; border: 1px solid #1f2937; border-radius: 6px; padding: 8px 10px; font: inherit; min-width: 0; }
+.cp-pick input { flex: 1; }
+.cp-pick ul { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow: auto; }
+.cp-pick li button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 6px; border: 0; background: none; color: inherit; font: inherit; text-align: left; border-radius: 6px; cursor: pointer; }
+.cp-pick li button:hover, .cp-pick li button:focus-visible { background: #162033; }
+.cp-pick li small { margin-left: auto; color: var(--mute); font-size: 12px; white-space: nowrap; }
+.cp-pick .none { padding: 8px 6px; color: var(--mute); }
+.cp-hint, .cp-note { margin: 8px 2px 0; font-size: 12px; color: var(--mute); }
+.cp-empty { text-align: center; color: var(--mute); }
+.cp-leg { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.cp-leg button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border: 1px solid #1f2937; border-radius: 999px; background: #162033; color: inherit; font: 600 14px Inter, sans-serif; cursor: pointer; }
+.cp-leg button[aria-pressed="false"] { opacity: .4; }
+.cp-leg .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+.cp-spider svg { display: block; width: 100%; max-width: 480px; margin: 0 auto; }
+.cp-sums { display: grid; gap: 8px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cp-sum { padding: 10px 12px; background: #162033; border-left: 3px solid var(--c); border-radius: 8px; }
+.cp-sum b a { color: #e8edf5; text-decoration: none; }
+.cp-sum b small, .cp-sum small { color: var(--mute); font-weight: 400; }
+.cp-sum p { margin: 6px 0 0; font-size: 13.5px; }
+.cp-sum p.so { color: var(--mute); }
+.cp-sum .up { color: #4ade80; font-weight: 700; }
+.cp-sum .down { color: #f87171; font-weight: 700; }
+.cp-bottom { margin: 12px 2px 0; }
+.cp-scroll { overflow-x: auto; }
+.cp-t { width: 100%; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; table-layout: fixed; }
+.cp-t th, .cp-t td { padding: 7px 6px; text-align: left; vertical-align: top; border-top: 1px solid #1f2937; }
+.cp-t thead th, .cp-t thead td { border-top: 0; vertical-align: bottom; }
+.cp-t tbody th { width: 22%; font-weight: 600; color: #e8edf5; }
+.cp-t tbody th small, .cp-tally td small { display: block; color: var(--mute); font-weight: 400; font-size: 11px; }
+.cp-tally td small { display: inline; font-size: 12px; }
+.cp-tally td b { font-size: 20px; }
+.cp-tally td b.up { color: #4ade80; }
+.cp-t tr.sec td { padding-top: 14px; color: var(--mute); font: 700 12px "Barlow Condensed", sans-serif; letter-spacing: .1em; text-transform: uppercase; }
+.cp-ph { display: flex; flex-direction: column; gap: 2px; padding-top: 6px; border-top: 3px solid var(--c); }
+.cp-ph .nm a { color: #e8edf5; font-weight: 700; font-size: 15px; text-decoration: none; }
+.cp-ph .ov { font-size: 12px; color: var(--mute); font-weight: 400; }
+.cp-ph .ov b { color: #e8edf5; font-size: 20px; }
+.cp-cell { padding: 6px 8px; border: 1px solid transparent; border-radius: 8px; }
+.cp-cell.best { background: rgba(74,222,128,.13); border-color: rgba(74,222,128,.45); }
+.cp-cell .v { font-size: 17px; font-weight: 700; }
+.cp-cell .v.mute { color: var(--mute); }
+.cp-cell.best .v::after { content: " ▲"; font-size: 10px; color: #4ade80; }
+.cp-cell .r { font-size: 11px; color: var(--mute); }
+.cp-cell i { display: block; height: 4px; margin-top: 5px; border-radius: 3px; background: rgba(255,255,255,.08); overflow: hidden; }
+.cp-cell i b { display: block; height: 100%; background: var(--c); }
+@media (max-width: 760px) {
+  .cp-sums { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .cp-slot { flex-wrap: wrap; gap: 4px; padding: 7px 8px; }
+  .cp-slot .tx { flex-basis: 100%; order: 2; }
+  .cp-slot .x { position: absolute; right: 6px; top: 6px; }
+  .cp-t th, .cp-t td { padding: 6px 3px; }
+  .cp-t tbody th { width: 25%; font-size: 12px; }
+  .cp-cell { padding: 5px; }
+  .cp-cell .v { font-size: 15px; }
+  .cp-cell .r { font-size: 10px; }
+  .cp-ph .nm a { font-size: 12px; }
+  .cp-row { flex-wrap: wrap; }
+}

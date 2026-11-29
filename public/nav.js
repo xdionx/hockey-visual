@@ -1,13 +1,13 @@
-// Site menu, shared by every page: Scores, Standings, Momentum stats (with its four views) and the Simulator.
+// Site menu, shared by every page: Scores, Standings, Momentum stats (with its five views) and the Simulator.
 // Injected at the top of <body>; links are relative, so it works at the site root and under /test/.
 const path = location.pathname.split('/').pop() || 'index.html';
 const view = new URLSearchParams(location.search).get('view');
 const here = {
   'index.html': 'scores', 'game.html': 'scores', 'player.html': 'stats', 'standings.html': 'standings', 'sim.html': 'sim', 'stats.html': 'stats',
 }[path] ?? null;
-const statsView = path === 'stats.html' ? (['compare', 'teams', 'league'].includes(view) ? view : 'stats') : null;
+const statsView = path === 'stats.html' ? (['compare', 'players', 'teams', 'league'].includes(view) ? view : 'stats') : null;
 const cur = (on) => (on ? ' aria-current="page"' : '');
-const STATS = [['stats', 'Stats', 'stats.html'], ['compare', 'Compare', 'stats.html?view=compare'], ['teams', 'Team deficiencies', 'stats.html?view=teams'], ['league', 'League deficiencies', 'stats.html?view=league']];
+const STATS = [['stats', 'Stats', 'stats.html'], ['compare', 'Compare', 'stats.html?view=compare'], ['players', 'Compare players', 'stats.html?view=players'], ['teams', 'Team deficiencies', 'stats.html?view=teams'], ['league', 'League deficiencies', 'stats.html?view=league']];
 const sub = (cls) => STATS.map(([k, label, href]) => `<a href="${href}"${cur(statsView === k)}>${label}</a>`).join('');
 
 const nav = document.createElement('div');
