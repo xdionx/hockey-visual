@@ -25,6 +25,7 @@ export const COLS = {
     ['out', 'Outside plate', 'Out', 'signed1', 1, 'Goals saved vs average on shots from outside the home plate'],
     ['inn', 'Inside plate', 'In', 'signed1', 1, 'Goals saved vs average on shots in the home plate'],
     ['soft', 'Perimeter goals', 'Perim.', 'dec2', -1, 'Goals from outside the plate on shots worth under 6%, per start'],
+    ['rating', 'Game rating', 'Rtg', 'dec1', 1, 'Average game rating: our scorecard score, from goals saved above expected in each start. Same number as on the goalie card.'],
   ],
   teams: [
     ['pts', 'Pts %', 'Pts', 'pct0', 1, 'Share of points'],
@@ -45,8 +46,18 @@ export const CONTEXT = new Set(['give', 'pts', 'rating', 'puck']);
 export const HEADLINE = new Set(['mom', 'gsax']);
 const LIGHT = { fo: 0.5 };
 
-/** Overall (0-1) from a row's percentiles over its model areas, or null when it has none. */
+/**
+ * Overall (0-1). Skaters and goalies: where their scorecard (average game rating, the number on the player cards) ranks
+ * in the league, so the Compare tab and the player cards agree. Without a scorecard (too few rated games), and for
+ * teams, it falls back to the blend of the model areas described above.
+ */
 export function overallOf(pct, cols) {
+  if (pct.rating != null && cols.some((c) => c[0] === 'rating')) return pct.rating;
+  return areaBlend(pct, cols);
+}
+
+/** Blend of a row's percentiles over its model areas, or null when it has none. */
+function areaBlend(pct, cols) {
   const used = cols.filter((c) => !CONTEXT.has(c[0]) && pct[c[0]] != null);
   if (!used.length) return null;
   const head = used.find((c) => HEADLINE.has(c[0]));

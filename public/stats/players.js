@@ -8,7 +8,7 @@ import { recentFile, recentAll } from '../src/seasonStats.js';
 import { installPlayerLinks, playerLink } from '../player/link.js';
 import { esc } from '../game/core.js';
 import { COLS, compareRows, withPercentiles } from '../src/compare.js';
-import { MAX_PICKS, CONTEXT, HEADLINE, columnsFor, modelColumns, overall, rankOf, rankLabel, bestIndex, summarize } from '../src/comparePlayers.js';
+import { MAX_PICKS, columnsFor, modelColumns, contextColumns, scorecardCol, scorecard, rankOf, rankLabel, bestIndex, summarize } from '../src/comparePlayers.js';
 
 installPlayerLinks();
 const main = document.querySelector('#stats');
@@ -57,7 +57,7 @@ function spider(P, cols) {
   const pt = (i, f) => [c + Math.cos(ang(i)) * R * f, c + Math.sin(ang(i)) * R * f];
   const poly = (f) => ax.map((_, i) => pt(i, f).join(',')).join(' ');
   const f1 = (x) => Math.round(x * 10) / 10;
-  let svg = `<svg viewBox="-30 -5 ${S + 60} ${S + 10}" role="img" aria-label="Spider graph of NHL percentiles for ${esc(P.map((r) => r.name).join(', '))}">`;
+  let svg = `<svg viewBox="-70 -5 ${S + 140} ${S + 10}" role="img" aria-label="Spider graph of NHL percentiles for ${esc(P.map((r) => r.name).join(', '))}">`;
   svg += [0.25, 0.5, 0.75, 1].map((f) => `<polygon points="${poly(f)}" fill="none" stroke="${f === 0.5 ? '#64748b' : '#26344f'}" stroke-width="${f === 0.5 ? 1.5 : 1}"${f === 0.5 ? ' stroke-dasharray="4 3"' : ''}/>`).join('');
   svg += ax.map((_, i) => `<line x1="${c}" y1="${c}" x2="${f1(pt(i, 1)[0])}" y2="${f1(pt(i, 1)[1])}" stroke="#26344f"/>`).join('');
   P.forEach((r, i) => {
@@ -75,7 +75,7 @@ function summaryHtml(P, cols) {
   const items = (xs) => xs.map((x) => `${esc(x.label)} ${x.value} <small>(${x.rank})</small>`).join(', ');
   const cards = P.map((r, i) => {
     const p = s.players[i];
-    return `<div class="cp-sum" style="--c:${COLORS[i]}"><b>${playerLink(r.id, r.name)} <small>${esc(r.team)} ${esc(r.pos)} · Overall ${p.overall ?? '-'}</small></b>
+    return `<div class="cp-sum" style="--c:${COLORS[i]}"><b>${playerLink(r.id, r.name)} <small>${esc(r.team)} ${esc(r.pos)} · Scorecard ${p.overall == null ? '-' : fv(scorecardCol(state.kind), p.overall)}</small></b>
       <p><span class="up">Strengths:</span> ${p.strengths.length ? items(p.strengths) : 'no area in the NHL top quarter'}.</p>
       <p><span class="down">Weaknesses:</span> ${p.weaknesses.length ? `${items(p.weaknesses)} ${p.weaknesses.length > 1 ? 'are' : 'is'} below NHL AVG` : 'nothing below NHL AVG'}.</p>
       ${P.length > 1 ? `<p class="so">${p.leads.length ? `Best of the ${P.length === 2 ? 'two' : 'three'} in ${p.leads.join(', ')}.` : 'Does not lead the group in any area.'}</p>` : ''}</div>`;
@@ -83,7 +83,7 @@ function summaryHtml(P, cols) {
   let bottom = '';
   if (s.bottom) {
     const b = s.bottom;
-    bottom = `<p class="cp-bottom"><b>Bottom line:</b> ${esc(P[b.top].name)} has the highest Overall (${s.overall[b.top]}), ${b.lead <= 3 ? 'barely ahead of' : `${b.lead} points ahead of`} ${esc(P[b.second].name)}.${b.gapLabel ? ` The biggest gap between them is ${esc(b.gapLabel)}, where ${esc(P[b.gapWinner].name)} is clearly better.` : ''}${b.third != null ? ` ${esc(P[b.third].name)} trails at ${s.overall[b.third]}.` : ''}</p>`;
+    bottom = `<p class="cp-bottom"><b>Bottom line:</b> ${esc(P[b.top].name)} has the highest scorecard (${fv(scorecardCol(state.kind), s.overall[b.top])}), ${b.lead < 0.2 ? 'barely ahead of' : `${b.lead.toFixed(1)} ahead of`} ${esc(P[b.second].name)}.${b.gapLabel ? ` The biggest gap between them is ${esc(b.gapLabel)}, where ${esc(P[b.gapWinner].name)} is clearly better.` : ''}${b.third != null ? ` ${esc(P[b.third].name)} trails at ${fv(scorecardCol(state.kind), s.overall[b.third])}.` : ''}</p>`;
   }
   return `<section class="pc-card cp-card"><h2 class="cp-h">Summary of the selected ${state.kind === 'G' ? 'goalies' : 'players'}</h2><div class="cp-sums">${cards}</div>${bottom}</section>`;
 }
@@ -91,20 +91,22 @@ function summaryHtml(P, cols) {
 function tableHtml(P) {
   const all = rowsOf();
   const cols = columnsFor(state.kind);
-  const model = cols.filter((c) => !CONTEXT.has(c[0]));
-  const ctx = cols.filter((c) => CONTEXT.has(c[0]));
+  const model = modelColumns(state.kind);
+  const ctx = contextColumns(state.kind);
+  const score = scorecardCol(state.kind);
   const cell = (r, i, c, b) => {
     const v = r.v[c[0]];
     if (v == null) return `<div class="cp-cell" style="--c:${COLORS[i]}"><div class="v mute">-</div><div class="r">${c[0] === 'fo' ? 'centers only' : 'not enough data'}</div></div>`;
     return `<div class="cp-cell${b === i ? ' best' : ''}" style="--c:${COLORS[i]}"><div class="v">${fv(c, v)}</div><div class="r">${rankLabel(rankOf(all, r, c))}</div><i><b style="width:${Math.max(3, Math.round(r.pct[c[0]] * 100))}%"></b></i></div>`;
   };
-  const line = (c) => { const b = bestIndex(P, c); return `<tr><th scope="row" title="${esc(c[5])}">${c[1]}</th>${P.map((r, i) => `<td>${cell(r, i, c, b)}</td>`).join('')}</tr>`; };
+  const line = (c, label = c[1], tip = c[5]) => { const b = bestIndex(P, c); return `<tr><th scope="row" title="${esc(tip)}">${label}</th>${P.map((r, i) => `<td>${cell(r, i, c, b)}</td>`).join('')}</tr>`; };
   const wins = P.map((_, i) => model.filter((c) => bestIndex(P, c) === i).length);
   const top = Math.max(...wins);
-  return `<section class="pc-card cp-card"><div class="cp-scroll"><table class="cp-t"><thead><tr><td></td>${P.map((r, i) => `<th scope="col"><div class="cp-ph" style="--c:${COLORS[i]}"><span class="nm">${playerLink(r.id, r.name)}</span><span class="ov">${esc(r.team)} · ${esc(r.pos)} · Overall <b>${overall(r, cols) ?? '-'}</b></span></div></th>`).join('')}</tr></thead><tbody>
+  return `<section class="pc-card cp-card"><div class="cp-scroll"><table class="cp-t"><thead><tr><td></td>${P.map((r, i) => `<th scope="col"><div class="cp-ph" style="--c:${COLORS[i]}"><span class="nm">${playerLink(r.id, r.name)}</span><span class="ov">${esc(r.team)} · ${esc(r.pos)} · Scorecard <b>${scorecard(r) == null ? '-' : fv(score, scorecard(r))}</b></span></div></th>`).join('')}</tr></thead><tbody>
     ${P.length > 1 ? `<tr class="cp-tally"><th scope="row">Areas won<small>best of the ${P.length === 2 ? 'two' : 'three'}</small></th>${wins.map((w) => `<td><b class="${w === top && w > 0 ? 'up' : ''}">${w}</b> <small>of ${model.length}</small></td>`).join('')}</tr>` : ''}
-    <tr class="sec"><td colspan="${P.length + 1}">Our model</td></tr>${model.map(line).join('')}
-    <tr class="sec"><td colspan="${P.length + 1}">Context (not in Overall)</td></tr>${ctx.map(line).join('')}</tbody></table></div>
+    <tr class="sec"><td colspan="${P.length + 1}">Scorecard</td></tr>${line(score, 'Scorecard<small>average game rating</small>', 'Our scorecard: the average of his game ratings, the same number as on the player card')}
+    <tr class="sec"><td colspan="${P.length + 1}">The areas behind it</td></tr>${model.map((c) => line(c)).join('')}
+    ${ctx.length ? `<tr class="sec"><td colspan="${P.length + 1}">Context</td></tr>${ctx.map((c) => line(c)).join('')}` : ''}</tbody></table></div>
     <p class="cp-note">▲ best of the ${P.length === 2 ? 'two' : 'three'} in that row. Ties are not highlighted.</p></section>`;
 }
 
@@ -118,9 +120,9 @@ function slotsHtml() {
     const t = state.text.trim().toLowerCase();
     const used = new Set(state.ids[state.kind]);
     const list = rowsOf().filter((r) => !used.has(r.id) && (!state.team || r.team === state.team) && (!t || r.name.toLowerCase().includes(t)))
-      .sort((a, b) => (b.overall ?? -1) - (a.overall ?? -1)).slice(0, 8);
-    h += `<div class="cp-pick" role="listbox"><ul>${list.map((r) => `<li><button type="button" data-add="${r.id}"><span class="tm">${esc(r.team)}</span>${esc(r.name)}<small>${esc(r.pos)} · ${r.gp} ${state.kind === 'G' ? 'GS' : 'GP'} · Overall ${Math.round((r.overall ?? 0) * 100)}</small></button></li>`).join('') || '<li class="none">No match.</li>'}</ul>
-      <p class="cp-hint">${t || state.team ? '' : 'Best Overall first. '}${state.kind === 'G' ? 'Goalies only compare with goalies.' : 'Skaters only compare with skaters. Forwards and defensemen are ranked within their own position.'}</p></div>`;
+      .sort((a, b) => (scorecard(b) ?? -1) - (scorecard(a) ?? -1)).slice(0, 8);
+    h += `<div class="cp-pick" role="listbox"><ul>${list.map((r) => `<li><button type="button" data-add="${r.id}"><span class="tm">${esc(r.team)}</span>${esc(r.name)}<small>${esc(r.pos)} · ${r.gp} ${state.kind === 'G' ? 'GS' : 'GP'} · Scorecard ${scorecard(r) == null ? '-' : fv(scorecardCol(state.kind), scorecard(r))}</small></button></li>`).join('') || '<li class="none">No match.</li>'}</ul>
+      <p class="cp-hint">${t || state.team ? '' : 'Best scorecard first. '}${state.kind === 'G' ? 'Goalies only compare with goalies.' : 'Skaters only compare with skaters. Forwards and defensemen are ranked within their own position.'}</p></div>`;
   }
   h += '</div><div class="cp-slots">';
   for (let i = 0; i < MAX_PICKS; i++) {
@@ -135,16 +137,15 @@ function slotsHtml() {
 /** The "How this score works" note, built from the same column list the table uses so it never drifts. */
 function explainHtml() {
   const model = modelColumns(state.kind);
-  const ctx = columnsFor(state.kind).filter((c) => CONTEXT.has(c[0]));
-  const headName = model.find((c) => HEADLINE.has(c[0]))?.[1] ?? 'The first area';
+  const ctx = contextColumns(state.kind);
   const li = (c) => `<li><b>${c[1]}</b>: ${esc(c[5].replace(/\.$/, ''))}${c[4] < 0 ? ' (lower is better)' : ''}.</li>`;
   return `<details class="pc-card cp-card cp-how"${state.how ? ' open' : ''}><summary>How this score works</summary>
-    <p><b>Percentile.</b> For each area we line up every ${state.kind === 'G' ? 'goalie' : 'skater in the same group (forwards with forwards, defensemen with defensemen)'} in the NHL who has played enough, and ask how many you are ahead of. 100 is the best in the league, 50 is NHL AVG (the middle), 0 is the worst. The spider and the bars in the table show these percentiles.</p>
-    <p><b>Overall</b> blends those percentiles over the model areas below. <b>${headName}</b> counts for half, because it is our all-in-one measure of how much a player moves the game and is what the game rating is built from. The other areas share the other half equally, with faceoffs counting half as much (centers only, small effect). An area a player has no value for (such as faceoffs for a winger) is left out rather than counted as zero. Overall matches the Compare tab. It is a summary, not a prediction: a 90 means well above average across the areas, not that the player is a 90 out of 100.</p>
-    <p><b>The areas in Overall</b></p><ul>${model.map(li).join('')}</ul>
-    <p><b>Context rows</b> are shown but do not count toward Overall, because they mostly repeat the areas above:</p><ul>${ctx.map(li).join('')}</ul>
-    <p><b>Ranks</b> like "5th NHL" are the exact place among the same group, "T5th" means tied. <b>Strengths</b> in the summary are areas at 75 or higher, <b>weaknesses</b> are below 50 (below NHL AVG), and "best of the three" is the highest value among the players you picked.</p>
-    <p><b>Small samples.</b> ${state.last ? `Last ${LAST} games is a small sample, so numbers swing a lot.` : 'Early in a season, or with few games, percentiles move a lot from one game to the next.'} Overall for a player with only a few areas available rests on fewer numbers.</p></details>`;
+    <p><b>Scorecard</b> is the headline number, the same score as on the player cards. Every game a player gets a rating from our scorecard model${state.kind === 'G' ? ' (for goalies, goals saved above expected on the shots they faced)' : ' (goals and assists, shots, penalties, on-ice attempts and goals, momentum and more)'}, and the ${state.last ? `last ${LAST} games` : 'season'} scorecard is the average of those game ratings. Its rank, like "4th NHL", is among ${state.kind === 'G' ? 'all goalies' : 'players in the same group (forwards with forwards, defensemen with defensemen)'} with enough rated games (${state.last ? 3 : 5}+).</p>
+    <p><b>The areas</b> explain where the scorecard comes from and what kind of player each one is. They don't add up to the scorecard. Each is shown as a value and an NHL rank, and as a percentile (100 is the best in the league, 50 is NHL AVG, 0 is the worst) in the spider and the bars.</p>
+    <ul>${model.map(li).join('')}</ul>
+    ${ctx.length ? `<p><b>Context rows</b> are shown for reference and are not scored areas:</p><ul>${ctx.map(li).join('')}</ul>` : ''}
+    <p><b>Strengths</b> in the summary are areas at the 75th percentile or higher, <b>weaknesses</b> are below 50 (below NHL AVG), and "best of the three" is the highest value among the players you picked.</p>
+    <p><b>Small samples.</b> ${state.last ? `Last ${LAST} games is a small sample, so numbers swing a lot.` : 'Early in a season, or with few games, numbers move a lot from one game to the next.'}</p></details>`;
 }
 
 function render() {
@@ -160,7 +161,7 @@ function render() {
   const dropped = state.ids[state.kind].length - P.length;
   let body;
   if (!P.length) {
-    body = `<section class="pc-card cp-card cp-empty"><p>Pick a ${state.kind === 'G' ? 'goalie' : 'skater'} to start, or</p><button type="button" class="ms-more" data-top>Start with the top 3 by Overall</button></section>`;
+    body = `<section class="pc-card cp-card cp-empty"><p>Pick a ${state.kind === 'G' ? 'goalie' : 'skater'} to start, or</p><button type="button" class="ms-more" data-top>Start with the top 3 by scorecard</button></section>`;
   } else {
     const cols = modelColumns(state.kind);
     const spiderCols = cols;
@@ -193,7 +194,7 @@ main.addEventListener('click', async (e) => {
   else if (d.rm) { state.ids[state.kind] = ids.filter((x) => x !== Number(d.rm)); }
   else if (d.add) { if (ids.length < MAX_PICKS) ids.push(Number(d.add)); state.open = false; state.text = ''; state.team = ''; }
   else if (d.hide) { const id = Number(d.hide); if (state.hidden.has(id)) state.hidden.delete(id); else state.hidden.add(id); }
-  else if (b.hasAttribute('data-top')) state.ids[state.kind] = [...rowsOf()].sort((x, y) => (y.overall ?? -1) - (x.overall ?? -1)).slice(0, MAX_PICKS).map((r) => r.id);
+  else if (b.hasAttribute('data-top')) state.ids[state.kind] = [...rowsOf()].sort((x, y) => (scorecard(y) ?? -1) - (scorecard(x) ?? -1)).slice(0, MAX_PICKS).map((r) => r.id);
   syncUrl(); render();
 });
 main.addEventListener('toggle', (e) => { if (e.target.matches('.cp-how')) state.how = e.target.open; }, true);
