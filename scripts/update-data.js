@@ -34,6 +34,7 @@ import { getStandings, getClubSchedule } from '../src/nhlApi.js';
 import { buildStandings } from '../src/standings.js';
 import { getEdgeZoneTime } from '../src/nhlApi.js';
 import { EDGE_TEAM_IDS, zoneTimeRow } from '../src/edge.js';
+import { addGameToLogs, finishLogs } from '../src/playerLog.js';
 
 const args = process.argv.slice(2);
 const outDir = args.find((a) => !a.startsWith('--')) ?? 'data';
@@ -44,6 +45,8 @@ const opt = (name, fallback) => {
 // Default backfill: start of the 2026-27 preseason.
 const from = opt('from', '2026-09-20');
 const ahead = Number(opt('ahead', 14));
+// Per-player game logs for the player card (rebuilt every run from the saved games, so the publish job keeps them out of git).
+const plogDir = opt('player-logs', join(outDir, 'plog'));
 
 const shift = (iso, days) => {
   const d = new Date(`${iso}T12:00:00Z`);
@@ -124,6 +127,7 @@ let linesFetched = 0;
 let stintsFetched = 0;
 const STINTS_PER_RUN = 120; // new games per run; the rest catch up on the next runs
 const stintAll = [], pkAll = [], posAll = {}, blkAll = {};
+const plogs = new Map();
 let stintGames = 0;
 for (const f of (await readdir(join(outDir, 'games'))).filter((x) => x.endsWith('.json')).sort()) {
   const g = JSON.parse(await readFile(join(outDir, 'games', f), 'utf8').catch(() => 'null'));
@@ -171,7 +175,12 @@ for (const f of (await readdir(join(outDir, 'games'))).filter((x) => x.endsWith(
   const merged = saved.lines.map((l) => ({ ...l, toi: toi.get(l.id) ?? null, oi: oi.get(l.id), rating: rating.get(l.id) }));
   addGame(total, merged, saved.game ?? null);
   if (g.gameType === 2) addRecent(recent, merged, Number(String(g.id).slice(-4)));
+  if (g.gameType === 2) addGameToLogs(plogs, season, g, saved.lines);
 }
+// One small file per player, so the player card doesn't open every game one by one.
+await mkdir(plogDir, { recursive: true });
+for (const [pid, log] of finishLogs(plogs)) await writeIfChanged(join(plogDir, `${pid}.json`), log);
+console.log(`Player logs: ${plogs.size} players`);
 await mkdir(join(outDir, 'seasons'), { recursive: true });
 for (const total of Object.values(totals)) {
   if (total.gameType === 3 && !total.games) continue; // no playoff games yet this season

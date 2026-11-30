@@ -81,7 +81,7 @@ jobs:
           git clone --quiet --depth 1 --branch seasons-data "$REMOTE" seasons || mkdir -p seasons/seasons
 
       - name: Refresh scores from the NHL API
-        run: node prod/scripts/update-data.js data
+        run: node prod/scripts/update-data.js data --player-logs plog
 
       - name: Save scores
         working-directory: data
@@ -101,6 +101,7 @@ jobs:
           cp -r data/scores data/latest.json site/data/
           if [ -d data/games ]; then cp -r data/games site/data/; fi
           if [ -d data/sat ]; then cp -r data/sat site/data/; fi
+          if [ -d plog ]; then cp -r plog site/data/; fi
           if [ -f data/odds.json ]; then cp data/odds.json site/data/; fi
           if [ -f data/standings.json ]; then cp data/standings.json site/data/; fi
           if [ -f data/edge-teams.json ]; then cp data/edge-teams.json site/data/; fi
@@ -115,6 +116,7 @@ jobs:
             cp -r data/scores data/latest.json site/test/data/
             if [ -d data/games ]; then cp -r data/games site/test/data/; fi
             if [ -d data/sat ]; then cp -r data/sat site/test/data/; fi
+            if [ -d plog ]; then cp -r plog site/test/data/; fi
             if [ -f data/odds.json ]; then cp data/odds.json site/test/data/; fi
             if [ -f data/standings.json ]; then cp data/standings.json site/test/data/; fi
             if [ -f data/edge-teams.json ]; then cp data/edge-teams.json site/test/data/; fi
