@@ -478,7 +478,7 @@ export function teamQualityStarts(total) {
 
 /** A goalie's season in plain numbers: expected goals against (scaled to the league), goals saved above expected, quality starts. */
 export function goalieLineOf(row, rate = 1, lgSv = null) {
-  const xga = row.xga * rate;
+  const xga = row.xga; // goalie xG (src/goalieXg.js) is already on the league's goal scale; the skater `rate` must not rescale it
   const gsax = xga - (row.ga ?? 0);
   const q = qualityStarts(row, lgSv);
   return { ga: row.ga ?? 0, xgaAvg: xga, gsax, gsaxPerGame: row.gp ? gsax / row.gp : null, starts: row.gs ?? 0, qs: q?.qs ?? null, qsStarts: q?.starts ?? null, qsPct: q?.qsPct ?? null, lgSv };

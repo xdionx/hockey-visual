@@ -5,7 +5,7 @@ import { mountReplay, loadReplay, replayTitleHtml, shareReplay } from './replay.
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 // Primary and secondary colors per team (approximate, for accents only).
-const TEAM_COLORS = {
+export const TEAM_COLORS = {
   ANA: ['#F47A38', '#B9975B'], BOS: ['#FFB81C', '#111111'], BUF: ['#003087', '#FFB81C'], CGY: ['#C8102E', '#F1BE48'],
   CAR: ['#CE1126', '#111111'], CHI: ['#CF0A2C', '#111111'], COL: ['#6F263D', '#236192'], CBJ: ['#002654', '#CE1126'],
   DAL: ['#006847', '#8F8F8C'], DET: ['#CE1126', '#8a8a8a'], EDM: ['#041E42', '#FF4C00'], FLA: ['#C8102E', '#041E42'],
