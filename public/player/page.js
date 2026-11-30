@@ -11,7 +11,7 @@ import { leagueGoalies, teamGameIds, startFromGame } from '../src/goalieCard.js'
 import { installTips } from './tips.js';
 import { skaterCard } from '../src/skaterCard.js';
 import { athleticSection } from './athletic.js';
-import { skaterSections, loadSkaterGames, loadClips, loadSeasonClips, clipsHtml, lastGamesSection, rangeToggle as skRange, navHtml as skNav } from './skater.js';
+import { skaterSections, loadPlayerLog, loadSkaterGames, loadClips, loadSeasonClips, clipsHtml, lastGamesSection, rangeToggle as skRange, navHtml as skNav } from './skater.js';
 import { goalieSections, lastStartsSection, navHtml, rangeToggle } from './goalie.js';
 import { combineSeasons } from '../src/player.js';
 import { goalieRating, W } from '../src/predict.js';
@@ -361,18 +361,13 @@ async function loadStarts(p, v) {
   if (v.playoffs || !v.file || !v.ours) return [];
   const rate = leagueRate(v.file);
   const lgSv = leagueSavePct(v.file);
-  const ids = teamGameIds(v.file, v.ours.row.t).filter((g) => g.starter === p.id);
-  const out = [];
-  let next = 0;
-  const worker = async () => {
-    while (next < ids.length) {
-      const g = ids[next++];
-      const game = await getData(`games/${g.id}.json`).catch(() => null);
-      const s = game ? startFromGame(game, p.id, rate, lgSv) : null;
-      if (s) out.push(s);
-    }
-  };
-  await Promise.all(Array.from({ length: 6 }, worker));
+  const ids = new Set(teamGameIds(v.file, v.ours.row.t).filter((g) => g.starter === p.id).map((g) => String(g.id)));
+  // His game log holds the shots he faced in every game, so there's one request instead of one per start.
+  const log = await loadPlayerLog(p.id, v.file.season);
+  const games = log ? log.starts.filter((game) => ids.has(String(game.id)))
+    // No log yet (a deploy before the first publish run): open each start's saved game.
+    : await Promise.all([...ids].map((id) => getData(`games/${id}.json`).catch(() => null)));
+  const out = games.map((game) => (game ? startFromGame(game, p.id, rate, lgSv) : null)).filter(Boolean);
   return out.sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
 }
 

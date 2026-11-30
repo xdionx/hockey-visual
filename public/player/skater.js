@@ -5,8 +5,7 @@ import { esc, videoButton } from '../game/core.js';
 import { HOME_PLATE, RINK, halfRinkLines } from '../game/rink.js';
 import { fmt } from './store.js';
 import { rankBoxes } from './quick.js';
-import { getData } from '../data.js';
-import { gameObj } from '../src/seasonStats.js';
+import { getData, getStatic } from '../data.js';
 import { tierOf } from '../src/impact.js';
 import { METRIC, ofN, teamOrd, hoverText } from '../src/skaterCard.js';
 import { skaterSummary } from '../src/playerSummary.js';
@@ -215,55 +214,33 @@ export async function loadSeasonClips(p, season, gameType = 2) {
 
 export const rangeToggle = (n) => `<div class="pc-type gc-range" role="group" aria-label="All games or last 10 games">${[[0, 'All games'], [10, 'Last 10']].map(([k, l]) => `<button type="button" data-gc-range="${k}" aria-pressed="${k === n}">${l}</button>`).join('')}</div>`;
 
-/** Every game this regular season for the player, from the saved per-game lines. */
-export async function loadSkaterGames(p, v) {
-  if (v.playoffs || !v.file || !v.ours) return [];
-  const team = v.ours.row.t;
-  const season = String(v.file.season).slice(0, 4);
-  const games = v.file.g.map(gameObj).filter((g) => g.away === team || g.home === team);
-  const out = [];
-  let next = 0;
-  const worker = async () => {
-    while (next < games.length) {
-      const g = games[next++];
-      const id = `${season}02${String(g.n).padStart(4, '0')}`;
-      const doc = await getData(`lines/${id}.json`).catch(() => null);
-      const l = doc?.lines?.find((x) => x.id === p.id);
-      if (!l) continue;
-      const home = g.home === team;
-      out.push({ id, n: g.n, home, opp: home ? g.away : g.home, line: l, g: l.g ?? 0, a: (l.a1 ?? 0) + (l.a2 ?? 0), mom: l.mom ?? 0, sat: l.sat ?? 0, tier: tierOf(l, l.pos === 'D' ? 'D' : 'F'), date: null });
-    }
-  };
-  await Promise.all(Array.from({ length: 12 }, worker));
-  out.sort((a, b) => a.n - b.n);
-  return out;
+/** This season's game log for a player (data/plog/<id>.json, one small file built by the publish job). Null when there is none. */
+const logs = new Map();
+export function loadPlayerLog(id, season) {
+  const key = `${id}|${season}`;
+  if (!logs.has(key)) logs.set(key, getStatic(`plog/${id}.json`).then((log) => (log && String(log.season) === String(season) ? log : null)).catch(() => null));
+  return logs.get(key);
 }
 
-/** Goal and assist clips: loads the saved game file of every game he scored or assisted in. */
+/** Every game this regular season for the player, from his game log. */
+export async function loadSkaterGames(p, v) {
+  if (v.playoffs || !v.file || !v.ours) return [];
+  const log = await loadPlayerLog(p.id, v.file.season);
+  return (log?.games ?? []).map((x) => {
+    const l = x.line;
+    return { id: x.id, n: x.n, home: x.home, opp: x.opp, line: l, g: l.g ?? 0, a: (l.a1 ?? 0) + (l.a2 ?? 0), mom: l.mom ?? 0, sat: l.sat ?? 0, tier: tierOf(l, l.pos === 'D' ? 'D' : 'F'), date: x.date, rating: x.rating ?? null, gameScore: x.gs ?? null, log: x };
+  }).sort((a, b) => a.n - b.n);
+}
+
+/** Goal and assist clips and his shots, from the game log loadSkaterGames already read. */
 export async function loadClips(p, games) {
   const out = [];
-  let next = 0;
-  const list = games;
   const shots = [];
-  const worker = async () => {
-    while (next < list.length) {
-      const g = list[next++];
-      const game = await getData(`games/${g.id}.json`).catch(() => null);
-      if (!game) continue;
-      g.date = game.gameDate;
-      for (const side of ['away', 'home']) {
-        const me = ['forwards', 'defense'].flatMap((k) => game.players?.[side]?.[k] ?? []).find((x) => x.id === p.id);
-        if (me) { g.rating = me.rating ?? null; g.gameScore = me.gameScore ?? null; }
-      }
-      for (const sh of game.shots ?? []) if (sh.shooterId === p.id && sh.x != null) shots.push({ gid: g.id, x: sh.x, y: sh.y, kind: sh.kind, type: sh.shotType, plate: sh.homePlate, opp: g.opp, home: g.home, date: game.gameDate, period: sh.period, time: sh.time });
-      for (const s of game.scoring ?? []) {
-        const goal = s.scorer?.id === p.id;
-        if (!goal && !(s.assists ?? []).some((x) => x.id === p.id)) continue;
-        out.push({ ...g, date: game.gameDate, kind: goal ? 'G' : (s.assists[0].id === p.id ? 'A1' : 'A2'), period: s.period, time: s.time, tags: s.tags, scorer: s.scorer?.fullName, id: s.highlightId, href: s.highlight });
-      }
-    }
-  };
-  await Promise.all(Array.from({ length: 12 }, worker));
+  for (const g of games) {
+    const { log, ...row } = g;
+    for (const sh of log?.shots ?? []) shots.push({ gid: g.id, x: sh.x, y: sh.y, kind: sh.kind, type: sh.type, plate: sh.plate, opp: g.opp, home: g.home, date: g.date, period: sh.period, time: sh.time });
+    for (const c of log?.clips ?? []) out.push({ ...row, kind: c.kind, period: c.period, time: c.time, tags: c.tags, scorer: c.scorer, id: c.hid, href: c.href });
+  }
   out.shots = shots;
   return out.sort((a, b) => (a.date ?? '').localeCompare(b.date ?? '') || a.n - b.n || a.time.localeCompare(b.time));
 }
@@ -305,13 +282,13 @@ export function skaterSections({ card, now: nowIn, games, clips, tab, all, playo
     ${plain('G', now?.goals ?? row.g ?? '-', pr.g)}${plain('A', now?.assists ?? '-', pr.a)}${plain('P', now?.points ?? '-', pr.p)}
     ${rtile(m.scoring, sg(pg.scoringVsAvg), 'Scoring vs avg', 'per game rank')}${rtile(m.fin, sg(pg.gaa), 'Goals vs avg', 'finishing')}
     ${plain('Playmaking', sg(pg.playVsAvg), 'assists vs avg', 'Three quarters of the assists above an average player at the position.')}${plain('PIM', now?.pim ?? row.pim ?? '-', pr.pim)}</div>
-    <div class="sk-two">${fig(`<h4 class="sk-h">Points by game</h4>${pointsBars(gl?.length ? gl : null)}`)}${fig(`<h4 class="sk-h">Running scoring vs average</h4>${runningChart(gl?.length ? gl : null, card.rate, card.sbase?.[card.group] ?? 0)}`)}</div>
+    <div class="sk-two">${fig(`<h4 class="sk-h">Points by game</h4>${pointsBars(gl)}`)}${fig(`<h4 class="sk-h">Running scoring vs average</h4>${runningChart(gl, card.rate, card.sbase?.[card.group] ?? 0)}`)}</div>
     <h3 class="pc-sub">Clips <small>goals and assists, last 5 first</small></h3><div id="sk-clips">${clipsHtml(clips, tab, all, seasonWord, seasons, clipSeason)}</div>`));
   out.push(sec('sk-drv', 'Driving play', 'shot attempts and momentum', `<div class="pq-grid pc-grid">
     ${rtile(m.sat, fmt.dec(pg.satPerGame), 'SAT/GP')}${rtile(m.play, sg(pg.momPerGame), 'MOM/GP')}
     ${plain('MOM +/GP', sg(pg.momPosPerGame), 'created')}${plain('MOM −/GP', sg(pg.momNegPerGame), 'given up')}
     ${pg.abovePct != null ? plain('Above avg games', fmt.pct(pg.abovePct, 0), `below avg ${fmt.pct(pg.belowPct, 0)}`) : ''}</div>
-    <div class="sk-two">${fig(`<h4 class="sk-h">Momentum by game <small>green above average, red below</small></h4>${gameBars(gl?.length ? gl : null, (g) => g.mom, 'Momentum', (g) => (g.tier > 0 ? UP : g.tier < 0 ? DOWN : '#8b95a7'))}`)}${fig(`<h4 class="sk-h">Shot attempts by game</h4>${gameBars(gl?.length ? gl : null, (g) => g.sat, 'Shot attempts', () => BLUE)}`)}</div>`));
+    <div class="sk-two">${fig(`<h4 class="sk-h">Momentum by game <small>green above average, red below</small></h4>${gameBars(gl, (g) => g.mom, 'Momentum', (g) => (g.tier > 0 ? UP : g.tier < 0 ? DOWN : '#8b95a7'))}`)}${fig(`<h4 class="sk-h">Shot attempts by game</h4>${gameBars(gl, (g) => g.sat, 'Shot attempts', () => BLUE)}`)}</div>`));
   out.push(sec('sk-sho', 'Shooting', 'what he does with the puck near the net', `<div class="pq-grid pc-grid">
     ${plain('Shots', pg.sogPerGame != null ? (pg.sogPerGame * pg.gp).toFixed(0) : '-')}${plain('S%', fmt.pct(pg.shPct), `avg shooter ${fmt.pct(pg.xShPct)}`)}
     ${rtile(m.xg, fmt.dec(row.xg ?? 0, 1), 'xG', `${(m.xg?.value ?? 0).toFixed(2)}/game`)}${rtile(m.vol, fmt.pct(card.areas.vol?.share, 0), 'Shot volume', 'attempts on net')}
