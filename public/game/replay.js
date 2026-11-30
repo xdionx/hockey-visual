@@ -204,12 +204,12 @@ export function mountReplay(host, data, opts) {
     if (!team || !roster.size) return '';
     const rows = onIceKeys(raw, players).filter((k) => players[k][0] === team).map((k) => {
       const [, num, id] = players[k], r = roster.get(id), pos = r?.[2] ?? '';
-      return { k, num, name: r?.[1] ?? `#${num}`, pos, g: pos === 'G' };
+      return { k, num, name: r?.[1] ?? `#${num}`, pos, g: pos === 'G', img: r?.[3] ?? null };
     }).sort((a, b) => ('CLRD'.indexOf(a.pos[0]) === -1 ? 9 : 'CLRD'.indexOf(a.pos[0])) - ('CLRD'.indexOf(b.pos[0]) === -1 ? 9 : 'CLRD'.indexOf(b.pos[0])) || a.num - b.num).sort((a, b) => a.g - b.g);
     const cls = (k) => role.get(k) === 'G' ? ' rp-scorer' : role.has(k) ? ' rp-assist' : '';
     const tag = (k, pos) => role.get(k) === 'G' ? `${pos} · goal` : role.has(k) ? `${pos} · assist ${role.get(k)[1]}` : pos;
     return `<div class="rp-panel"><div class="rp-ph" style="background:${esc(colorOf(team))}">${esc(team)} on ice</div>${rows.map((r) =>
-      `<div class="rp-row${cls(r.k)}"><span class="rp-num${r.g ? ' g' : ''}" style="background:${esc(colorOf(team))}">${esc(r.num)}</span><span class="rp-nm"><b>${esc(r.name)}</b><i>${esc(tag(r.k, r.pos))}</i></span></div>`).join('')}</div>`;
+      `<div class="rp-row${cls(r.k)}"><span class="rp-av${r.g ? ' g' : ''}${role.get(r.k) === 'G' ? ' sc' : ''}" style="--tc:${esc(colorOf(team))}">${r.img ? `<img src="${esc(r.img)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<b>${esc(r.num)}</b></span><span class="rp-nm"><b>${esc(r.name)}</b><i>${esc(tag(r.k, r.pos))}</i></span></div>`).join('')}</div>`;
   };
   const other = teams.find((t) => t !== left);
   const lists = roster.size ? [panelHtml(left), panelHtml(other)] : ['', ''];
@@ -271,55 +271,6 @@ export function mountReplay(host, data, opts) {
     ctx.globalAlpha = 1;
   };
 
-  // Player photos (NHL headshots) load as they are needed; until one is in (or if it never loads) a head-and-shoulders placeholder shows.
-  const photos = new Map();
-  const photoOf = (id) => {
-    const url = roster.get(id)?.[3];
-    if (!url) return null;
-    if (!photos.has(id)) { const im = new Image(); im.onerror = () => { im.failed = true; }; im.src = url; photos.set(id, im); }
-    const im = photos.get(id);
-    return im.complete && im.naturalWidth && !im.failed ? im : null;
-  };
-  const labelOf = (id) => String(labels.find((l) => Number(l[0]) === id)?.[1] ?? '').replace(/ \(A\)$/, '');
-  function avatar(key, X, Y, alpha, big, small) {
-    const [team, num, id] = players[key], r = roster.get(id), isG = r?.[2] === 'G', isScorer = key === scorer;
-    const photoOn = big || !small;
-    const R = big ? (small ? 46 : 36) : photoOn ? 30 : 20;
-    const color = colorOf(team);
-    const shape = () => { ctx.beginPath(); if (isG) ctx.roundRect(X - R, Y - R, 2 * R, 2 * R, R * 0.35); else ctx.arc(X, Y, R, 0, 7); };
-    ctx.save(); ctx.globalAlpha = alpha;
-    ctx.fillStyle = color; shape(); ctx.fill();
-    if (photoOn) {
-      ctx.save(); shape(); ctx.clip();
-      ctx.fillStyle = '#d5dbe3'; ctx.fillRect(X - R, Y - R, 2 * R, 2 * R);
-      const im = photoOf(id);
-      if (im) { const k = Math.max(2 * R / im.naturalWidth, 2 * R / im.naturalHeight) * 1.05, w = im.naturalWidth * k, h = im.naturalHeight * k; ctx.drawImage(im, X - w / 2, Y - R + (2 * R - h) * 0.08, w, h); }
-      else { ctx.fillStyle = '#8f9bad'; ctx.beginPath(); ctx.arc(X, Y - R * 0.18, R * 0.36, 0, 7); ctx.fill(); ctx.beginPath(); ctx.ellipse(X, Y + R * 0.95, R * 0.78, R * 0.6, 0, 0, 7); ctx.fill(); }
-      ctx.restore();
-    } else {
-      ctx.fillStyle = '#fff'; ctx.font = 'bold 20px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(num ?? ''), X, Y + 1);
-    }
-    // team ring (gold for the scorer) inside a thin white outline
-    ctx.strokeStyle = isScorer ? '#ffd23f' : color; ctx.lineWidth = isScorer ? 8 : 6; shape(); ctx.stroke();
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.beginPath(); if (isG) ctx.roundRect(X - R - 4, Y - R - 4, 2 * R + 8, 2 * R + 8, R * 0.4); else ctx.arc(X, Y, R + 4, 0, 7); ctx.stroke();
-    if (photoOn) { // number badge on the photo's lower right corner
-      const fs = big ? (small ? 26 : 22) : 20;
-      ctx.font = `bold ${fs}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      const text = String(num ?? ''), w = ctx.measureText(text).width + 14, bx = X + R * 0.62, by = Y + R * 0.72;
-      ctx.fillStyle = '#111'; ctx.beginPath(); ctx.roundRect(bx - w / 2, by - fs * 0.72, w, fs * 1.44, fs * 0.72); ctx.fill();
-      ctx.lineWidth = 2.5; ctx.strokeStyle = '#fff'; ctx.stroke();
-      ctx.fillStyle = '#fff'; ctx.fillText(text, bx, by + 1);
-    }
-    if (big) { // name tag above: the scorer, then "A1 · name" for each assist
-      const nm = (isScorer ? '' : `${role.get(key)} · `) + labelOf(id);
-      ctx.font = `bold ${small ? 22 : 20}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      const w = ctx.measureText(nm).width + 18, ty = Y - R - (small ? 26 : 24);
-      ctx.fillStyle = isScorer ? '#ffd23f' : '#e8a600'; ctx.beginPath(); ctx.roundRect(X - w / 2, ty - 14, w, 28, 14); ctx.fill();
-      ctx.fillStyle = '#111'; ctx.fillText(nm, X, ty + 1);
-    }
-    ctx.restore();
-  }
-
   function draw() {
     ctx.clearRect(0, 0, W, H);
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
@@ -339,15 +290,25 @@ export function mountReplay(host, data, opts) {
       if (k >= 1) { ctx.fillStyle = '#e8a600'; ctx.beginPath(); ctx.moveTo(X1, Y1); ctx.lineTo(X1 - 18 * Math.cos(ang - .45), Y1 - 18 * Math.sin(ang - .45)); ctx.lineTo(X1 - 18 * Math.cos(ang + .45), Y1 - 18 * Math.sin(ang + .45)); ctx.closePath(); ctx.fill(); }
       ctx.restore();
     }
-    // Scorer and assists are drawn last so they sit on top of the pack.
-    const keys = Object.keys(frames[fi]).filter((k) => players[k]);
-    const weight = (k) => (k === scorer ? 2 : role.has(k) ? 1 : 0);
-    keys.sort((x, y) => weight(x) - weight(y));
-    const small = canvas.clientWidth > 0 && canvas.clientWidth < 640; // phone: only the scorer and the assists are big enough for a face
-    for (const key of keys) {
+    for (const key of Object.keys(frames[fi])) {
+      const info = players[key];
+      if (!info) continue;
       const p = at(key, pos);
       if (!p) continue;
-      avatar(key, px(p.x), py(p.y), p.a, weight(key) > 0, small);
+      const X = px(p.x), Y = py(p.y);
+      ctx.globalAlpha = p.a;
+      if (key === scorer) { ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(X, Y, 25, 0, 7); ctx.stroke(); }
+      ctx.fillStyle = opts.colors?.[info[0]] ?? '#555'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(X, Y, 20, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 20px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(String(info[1] ?? ''), X, Y + 1);
+      const li = labels.findIndex((l) => Number(l[0]) === info[2]);
+      if (li >= 0) {
+        const nm = labels[li][1], dy = li === 0 ? -33 : 38 + (li - 1) * 24;
+        ctx.font = 'bold 19px system-ui, sans-serif'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.fillStyle = '#111';
+        ctx.strokeText(nm, X, Y + dy); ctx.fillText(nm, X, Y + dy);
+      }
+      ctx.globalAlpha = 1;
     }
     const puck = at('1', pos);
     if (puck) { ctx.fillStyle = '#111'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(px(puck.x), py(puck.y), 10, 0, 7); ctx.fill(); ctx.stroke(); }
