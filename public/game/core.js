@@ -147,6 +147,9 @@ export function teamColors(game, { dark = false } = {}) {
   return { away, home, awayAlt: a[1], homeAlt: h[1], awayBase: away, homeBase: home };
 }
 
+/** A team name or tricode as a link to its team page (team.html). */
+export const teamLink = (abbrev, html) => `<a class="tm-link" href="team.html?t=${esc(abbrev)}" style="color:inherit;text-decoration:none">${html}</a>`;
+
 export function logo(team, cls = 'logo', dark = false) {
   // NHL ships a _light and a _dark version of every logo; the dark one is for dark backgrounds.
   const src = dark ? (team.darkLogo ?? team.logo?.replace('_light.', '_dark.')) : team.logo;

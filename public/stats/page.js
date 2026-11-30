@@ -6,7 +6,7 @@ import '../horn.js'; // goal horns for games with a horn on, on every page
 // toggle (&type=playoffs) swaps in the playoff files (<season>-p.json).
 import { loadSeason, currentSeason, fmt, typeToggle, getStatsType, setStatsType, GAME_TYPES } from '../player/store.js';
 import { installPlayerLinks, playerLink } from '../player/link.js';
-import { esc, makeSortable, teamColor } from '../game/core.js';
+import { esc, makeSortable, teamColor, teamLink } from '../game/core.js';
 import { leaderboard, minGames, qsBoard, teamQualityStarts, QS_LOW_SHOTS, QS_MAX_GA, QS_MIN_SV, FIRST_FULL_SEASON, recentFile, recentAll } from '../src/seasonStats.js';
 import { goalieTable } from '../src/goalieCard.js';
 import { seasonModel } from '../src/momentumModel.js';
@@ -195,7 +195,7 @@ function teamsCard(m, total) {
   if (!m.teams.length) return '';
   const po = !!m.playoffs;
   const rows = mTeams.slice().sort((a, b) => b.ptsPct - a.ptsPct).map((t) => `<tr style="--team:${teamColor(t.abbrev)}">
-    <td class="l ms-team">${esc(t.abbrev)}</td><td>${t.gp}</td><td class="l">${po ? `${t.w}-${t.l}` : `${t.w}-${t.l}-${t.otl}`}</td>${po ? `<td class="l" data-v="${t.otw - t.otl}">${t.otw}-${t.otl}</td>` : ''}
+    <td class="l ms-team">${teamLink(t.abbrev, esc(t.abbrev))}</td><td>${t.gp}</td><td class="l">${po ? `${t.w}-${t.l}` : `${t.w}-${t.l}-${t.otl}`}</td>${po ? `<td class="l" data-v="${t.otw - t.otl}">${t.otw}-${t.otl}</td>` : ''}
     <td data-v="${t.ptsPct}"><b>${pct(t.ptsPct)}</b></td><td data-v="${t.gdPerGame}">${fmt.signed(t.gdPerGame, 2)}</td>
     <td class="pc-o" data-v="${t.ngShare ?? ''}">${pct(t.ngShare)}</td><td class="pc-o" data-v="${t.momShare}">${pct(t.momShare)}</td>
     <td data-v="${t.satShare}">${pct(t.satShare)}</td>${ozR != null ? (t.ozShare != null ? `<td data-v="${t.ozShare}" title="${t.ozRank ? `${fmt.ord(t.ozRank)} in the NHL` : ''}">${pct(t.ozShare)}</td><td data-v="${t.dzShare}">${pct(t.dzShare)}</td><td data-v="${1 - t.ozShare - t.dzShare}">${pct(1 - t.ozShare - t.dzShare)}</td>` : '<td class="pc-na">-</td><td class="pc-na">-</td><td class="pc-na">-</td>') : ''}<td data-v="${t.momPerGame}" class="pc-o ${t.momPerGame >= 0 ? 'up' : 'down'}">${fmt.signed(t.momPerGame, 1)}</td>
@@ -287,7 +287,7 @@ function finPlayers(total, pos, showAll, team) {
 function finTeams(m) {
   const teams = m.teams.filter((t) => t.gaa != null).sort((a, b) => b.gaa - a.gaa);
   if (!teams.length) return NO_FIN;
-  const rows = teams.map((t) => `<tr style="--team:${teamColor(t.abbrev)}"><td class="l ms-team">${esc(t.abbrev)}</td><td>${t.gp}</td><td data-v="${t.ptsPct}">${pct(t.ptsPct)}</td>
+  const rows = teams.map((t) => `<tr style="--team:${teamColor(t.abbrev)}"><td class="l ms-team">${teamLink(t.abbrev, esc(t.abbrev))}</td><td>${t.gp}</td><td data-v="${t.ptsPct}">${pct(t.ptsPct)}</td>
     <td>${t.finSog}</td><td>${t.finGoals}</td><td data-v="${t.shPct ?? ''}">${pct(t.shPct)}</td><td data-v="${t.xShPct ?? ''}">${pct(t.xShPct)}</td>${gaaCell(t.gaa, 1, true)}${gaaCell(t.gaaPerGame, 2)}</tr>`).join('');
   return `<div class="pc-scroll"><table class="pc-table sortable ms-pin"><thead><tr><th class="l" data-sort>Team</th><th data-sort>GP</th><th data-sort>${m.playoffs ? 'Win %' : 'Pts %'}</th>
       <th data-sort title="Shots on goal with a goalie in net">Shots</th><th data-sort title="Goals scored with a goalie in net (empty-net goals and shootouts left out)">Goals</th><th data-sort title="Share of shots on goal that went in">Shooting %</th><th data-sort title="What average NHL shooters would shoot from the same shots this season">Avg shooter %</th><th class="pc-o" data-sort data-dir="desc" title="Goals scored minus what average NHL shooters would score from the same shots">Goals vs avg</th><th class="pc-o" data-sort title="Goals vs average, per game">Per game</th></tr></thead>

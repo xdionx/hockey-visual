@@ -40,7 +40,8 @@ export function buildTeamPages({ total, def = null, recent = null, standings, sc
     if (!mt || !dt) continue;
     const T = { a, name: s.name, common: s.common, conf: s.conf, divName: s.divName, gp: s.gp, w: s.w, l: s.l, otl: s.otl, pts: s.pts, pct: s.pct, gf: s.gf, ga: s.ga, diff: s.diff, home: s.home, road: s.road, l10: s.l10, strk: s.strk, divSeq: s.divSeq, confSeq: s.confSeq, leagueSeq: s.leagueSeq, po: s.po, med: s.med, p10: s.p10, p90: s.p90, sosRank: s.sosRank, left: s.left, b2bLeft: s.b2bLeft, logo: s.logo, darkLogo: s.darkLogo };
     T.hl = headline(dt);
-    const A = dt.areas, S = dt.special;
+    const A = dt.areas;
+    const S = dt.special ?? { pp: { rate: null, opp: 0, league: null }, pk: { rate: null, opp: 0, league: null }, disc: { taken: 0, drawn: 0 }, fo: { value: null, rank: null } }; // rows before the special-teams fields
     T.metrics = {
       share: { v: mt.ngShare, ...rk(m.teams.map((t) => t.ngShare), mt.ngShare) },
       sat: { v: mt.satShare, ...rk(m.teams.map((t) => t.satShare), mt.satShare) },
@@ -49,9 +50,9 @@ export function buildTeamPages({ total, def = null, recent = null, standings, sc
       play: { v: A.play.value, r: A.play.rank },
       fin: { v: A.finishing.value, r: A.finishing.rank, sh: A.finishing.shPct, xsh: A.finishing.xShPct },
       goal: { v: A.goaltending.value, r: A.goaltending.rank },
-      pp: { v: S.pp.rate, ...rk(d.teams.map((t) => t.special.pp.rate), S.pp.rate), n: S.pp.opp, lg: S.pp.league },
-      pk: { v: S.pk.rate, ...rk(d.teams.map((t) => t.special.pk.rate), S.pk.rate), n: S.pk.opp, lg: S.pk.league },
-      disc: { taken: S.disc.taken, drawn: S.disc.drawn, ...rk(d.teams.map((t) => t.special.disc.drawn - t.special.disc.taken), S.disc.drawn - S.disc.taken) },
+      pp: { v: S.pp.rate, ...rk(d.teams.map((t) => t.special?.pp.rate), S.pp.rate), n: S.pp.opp, lg: S.pp.league },
+      pk: { v: S.pk.rate, ...rk(d.teams.map((t) => t.special?.pk.rate), S.pk.rate), n: S.pk.opp, lg: S.pk.league },
+      disc: { taken: S.disc.taken, drawn: S.disc.drawn, ...rk(d.teams.map((t) => (t.special ? t.special.disc.drawn - t.special.disc.taken : null)), S.disc.drawn - S.disc.taken) },
       fo: { v: S.fo.value, r: S.fo.rank },
       oz: ed[a] ? { v: ed[a].oz, dz: ed[a].dz, r: ed[a].rank } : null,
     };

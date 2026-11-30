@@ -1,5 +1,5 @@
 import { getData, getStatic, LIVE_REFRESH_MS, live, later, cancelLater } from './data.js';
-import { teamColors, strengthBadge, onColor, lineCompareHtml } from './game/core.js';
+import { teamLink, teamColors, strengthBadge, onColor, lineCompareHtml } from './game/core.js';
 import { teamAudio, radioOpen } from './horn.js'; // horn.js also watches for goals in games with a horn on, on every page
 import { getDelay, delayScores, delayButton, onDelayChange, delayable } from './delay.js';
 import { clockSpan, startClocks } from './clock.js';
@@ -348,7 +348,7 @@ function teamBlock(game, side, tc, big) {
   return `<div class="tb ${side}${loser ? ' loser' : ''}${big ? ' big' : ''}" style="--team:${tc[side]}">
     ${big ? teamAudio(game, team.abbrev, { horn: game.status.state !== 'final' }) : ''}
     <img src="${esc(team.logo.replace('_light.', '_dark.'))}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
-    <span class="nm">${esc(team.name || team.abbrev)}${team.record && big ? `<small>${esc(team.record)}</small>` : ''}</span>
+    <span class="nm">${teamLink(team.abbrev, esc(team.name || team.abbrev))}${team.record && big ? `<small>${esc(team.record)}</small>` : ''}</span>
     <button type="button" class="fav${favorites.has(team.abbrev) ? ' on' : ''}" data-fav="${esc(team.abbrev)}" aria-pressed="${favorites.has(team.abbrev)}" title="${favorites.has(team.abbrev) ? 'Remove from' : 'Add to'} favorites: ${esc(team.abbrev)} games stay at the top (saved in this browser)" aria-label="Favorite ${esc(team.name || team.abbrev)}">${favorites.has(team.abbrev) ? '★' : '☆'}</button>
     <b class="tot">${started(game) ? ls.totals[side] : ''}</b>
   </div>`;
