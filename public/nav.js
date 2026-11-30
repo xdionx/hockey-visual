@@ -4,7 +4,7 @@ import './modal.js';
 const path = location.pathname.split('/').pop() || 'index.html';
 const view = new URLSearchParams(location.search).get('view');
 const here = {
-  'index.html': 'scores', 'game.html': 'scores', 'player.html': 'stats', 'standings.html': 'standings', 'sim.html': 'sim', 'stats.html': 'stats',
+  'index.html': 'scores', 'game.html': 'scores', 'player.html': 'stats', 'standings.html': 'standings', 'team.html': 'teams', 'sim.html': 'sim', 'stats.html': 'stats',
 }[path] ?? null;
 const statsView = path === 'stats.html' ? (['compare', 'players', 'teams', 'league'].includes(view) ? view : 'stats') : null;
 const cur = (on) => (on ? ' aria-current="page"' : '');
@@ -17,11 +17,12 @@ nav.innerHTML = `<div class="in"><a class="brand" href="./">NHL <i>Scores</i></a
   <nav class="links" aria-label="Site">
     <a href="./"${cur(here === 'scores')}>Scores</a>
     <a href="standings.html"${cur(here === 'standings')}>Standings</a>
+    <a href="team.html"${cur(here === 'teams')}>Teams</a>
     <div class="dd${here === 'stats' ? ' on' : ''}"><button type="button" aria-haspopup="true" aria-expanded="false">Momentum stats &#9662;</button><div class="menu">${sub()}</div></div>
     <a href="sim.html"${cur(here === 'sim')}>Simulator</a>
   </nav>
   <button class="burger" type="button" aria-label="Menu" aria-expanded="false">&#9776;</button></div>
-  <div class="sheet"><a href="./"${cur(here === 'scores')}>Scores</a><a href="standings.html"${cur(here === 'standings')}>Standings</a><a href="stats.html"${cur(here === 'stats' && statsView === 'stats')}>Momentum stats</a><div class="sub">${sub()}</div><a href="sim.html"${cur(here === 'sim')}>Simulator</a></div>`;
+  <div class="sheet"><a href="./"${cur(here === 'scores')}>Scores</a><a href="standings.html"${cur(here === 'standings')}>Standings</a><a href="team.html"${cur(here === 'teams')}>Teams</a><a href="stats.html"${cur(here === 'stats' && statsView === 'stats')}>Momentum stats</a><div class="sub">${sub()}</div><a href="sim.html"${cur(here === 'sim')}>Simulator</a></div>`;
 document.body.prepend(nav);
 document.body.classList.add('hv-has-nav');
 

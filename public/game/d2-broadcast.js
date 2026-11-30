@@ -1,6 +1,6 @@
 // Design 2 "Broadcast": a dark, bold, on-air graphics look.
 // Inspired by TSN and NHL broadcast score bugs: team-color panels, condensed type, big numbers.
-import { esc, logo, teamColors, statusText, statusHtml, prettyDate, skaters, goaliesOf, pct, signed, videoButton, visualizerButton, elapsed, headshot, strengthBadge, decisionLabel, onColor } from './core.js';
+import { teamLink, esc, logo, teamColors, statusText, statusHtml, prettyDate, skaters, goaliesOf, pct, signed, videoButton, visualizerButton, elapsed, headshot, strengthBadge, decisionLabel, onColor } from './core.js';
 import { iceKey } from './rink.js';
 import { replayHead } from './replay.js';
 
@@ -16,7 +16,7 @@ export function hero(game, c, { strip = true, shots = false } = {}) {
   const ls = game.linescore;
   const panel = (s) => `<div class="b-panel ${s}" style="--team:${s === 'away' ? c.panelAway : c.panelHome}">
     ${logo(game[s], 'b-logo', true)}
-    <div class="b-name"><span>${esc(game[s].placeName)}</span><strong>${esc(game[s].commonName)}</strong></div>
+    <div class="b-name"><span>${esc(game[s].placeName)}</span><strong>${teamLink(game[s].abbrev, esc(game[s].commonName))}</strong></div>
     <div class="b-scorebox"><div class="b-score">${game.status.state === 'pre' ? '' : ls.totals[s]}</div>${shots ? shotLine(game, s) : ''}</div>
   </div>`;
   if (!strip) {

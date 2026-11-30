@@ -1,0 +1,48 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { buildTeamPages } from '../src/teamPage.js';
+import { goalieLineOf } from '../src/seasonStats.js';
+
+// Two teams, four games (same shape as the deficiencies test) plus a standings file and a schedule.
+const row = (n, away, home, ag, hg, an, hn, axg, hxg, agg, hgg) => [n, away, home, ag, hg, an + 5, hn + 5, an, hn, 50, 40, 'REG', 1, 2, axg, hxg, agg, hgg, 30, 25];
+const total = {
+  season: 20262027, games: 4,
+  g: [row(1, 'AAA', 'BBB', 1, 3, 60, 40, 3, 2, 1, 3), row(2, 'BBB', 'AAA', 2, 1, 40, 60, 2, 3, 2, 1), row(3, 'AAA', 'BBB', 0, 2, 60, 40, 3, 2, 0, 2), row(4, 'BBB', 'AAA', 3, 2, 40, 60, 2, 3, 3, 2)],
+  players: {
+    1: { n: 'Goalie A', t: 'AAA', p: 'G', gp: 4, ga: 10, xga: 8, gs: 4, sa: 100, sg: 10 },
+    2: { n: 'Goalie B', t: 'BBB', p: 'G', gp: 4, ga: 4, xga: 12, gs: 4, sa: 100, sg: 4 },
+    10: { n: 'Skater A', t: 'AAA', p: 'C', gp: 4, mom: 20, mp: 24, mn: -4, sat: 20, sog: 12, xg: 12, xgg: 4 },
+    11: { n: 'Skater B', t: 'BBB', p: 'C', gp: 4, mom: 4, mp: 8, mn: -4, sat: 10, sog: 10, xg: 8, xgg: 10 },
+  },
+};
+const team = (a, name, w, l, gf, ga) => ({ a, name, common: name, conf: 'E', divName: 'Atlantic', gp: 4, w, l, otl: 0, pts: w * 2, pct: w / 4, gf, ga, diff: gf - ga, home: '1-1-0', road: '1-1-0', l10: '2-2-0', strk: 'W1', divSeq: 1, confSeq: 1, leagueSeq: 1, po: 0.5, med: 90, p10: 80, p90: 100, sosRank: 1, left: 78, b2bLeft: 10 });
+const standings = { asOf: '2026-10-05', teams: [team('AAA', 'Alphas', 0, 4, 3, 8), team('BBB', 'Betas', 4, 0, 8, 3)] };
+const sched = { teams: { AAA: [{ id: 2026020001, date: '2026-10-01', home: 'BBB', away: 'AAA', state: 'OFF' }, { id: 2026020009, date: '2026-10-09', home: 'AAA', away: 'BBB', state: 'FUT' }], BBB: [] } };
+
+test('builds one page object per team with ranks, game log and next games', () => {
+  const r = buildTeamPages({ total, standings, sched });
+  assert.deepEqual(Object.keys(r.teams).sort(), ['AAA', 'BBB']);
+  const a = r.teams.AAA;
+  assert.equal(a.log.length, 4);
+  assert.equal(a.log[0].opp, 'BBB');
+  assert.equal(a.log[0].date, '2026-10-01');
+  assert.equal(a.log[0].id, 2026020001);
+  assert.equal(a.next.length, 1);
+  assert.equal(a.next[0].opp, 'BBB');
+  assert.equal(a.metrics.share.r, 1, 'AAA out-shoots BBB');
+  assert.equal(r.teams.BBB.metrics.share.r, 2);
+  assert.equal(a.skaters.length, 1);
+  assert.equal(a.goalies[0].n, 'Goalie A');
+});
+
+test('goalie GSAx is expected goals minus goals against, not rescaled by the skater rate', () => {
+  const r = buildTeamPages({ total, standings, sched });
+  assert.equal(r.teams.AAA.goalies[0].gsax, -2);
+  assert.equal(r.teams.BBB.goalies[0].gsax, 8);
+  assert.equal(goalieLineOf(total.players[1], 1.5).gsax, -2, 'the same number the goalie cards show');
+});
+
+test('no standings or no games means no page', () => {
+  assert.equal(buildTeamPages({ total, standings: null }), null);
+  assert.equal(buildTeamPages({ total: { g: [], players: {} }, standings }), null);
+});

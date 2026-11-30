@@ -2,7 +2,7 @@
 // from src/standings.js (projected points, playoff odds, strength of schedule left) and a Scenarios view that shows
 // where each team finishes across 10,000 simulated seasons. Data: data/standings.json, written by scripts/update-data.js.
 import { getStatic } from '../data.js';
-import { esc, logo } from '../game/core.js';
+import { esc, logo, teamLink } from '../game/core.js';
 
 const VIEWS = [['wildcard', 'Wild Card'], ['division', 'Division'], ['conference', 'Conference'], ['league', 'League'], ['scenarios', 'Scenarios']];
 const CONF = { E: 'Eastern', W: 'Western' };
@@ -17,7 +17,7 @@ const pctTxt = (p) => { const n = Math.round(p * 100); return p >= 0.995 ? '>99'
 const oddsPill = (p) => `<span class="sd-odds ${p >= 0.95 ? 'hi' : p >= 0.5 ? 'mid' : p >= 0.1 ? 'lo' : 'no'}">${pctTxt(p)}%</span>`;
 const pctP = (p) => p.toFixed(3).replace(/^0/, '');
 const team = (t) => ({ abbrev: t.a, logo: t.logo, darkLogo: t.darkLogo });
-const teamCell = (t) => `<div class="sd-team">${logo(team(t), 'sd-logo', true)}<b>${esc(t.name)}</b></div>`;
+const teamCell = (t) => `<div class="sd-team">${logo(team(t), 'sd-logo', true)}<b>${teamLink(t.a, esc(t.name))}</b></div>`;
 const status = (t) => (t.divSeq <= 3 ? `${t.div}${t.divSeq}` : t.wcSeq >= 1 && t.wcSeq <= 2 ? `WC${t.wcSeq}` : 'out');
 
 const HEAD = `<thead><tr><th></th><th class="tm"></th><th>GP</th><th>W</th><th>L</th><th>OTL</th><th>PTS</th><th>P%</th><th>ROW</th><th class="x">GF</th><th class="x">GA</th><th>DIFF</th><th class="x">HOME</th><th class="x">ROAD</th><th>L10</th><th class="x">STRK</th><th class="mdl s">PROJ PTS</th><th class="mdl">PLAYOFFS</th><th class="mdl">SOS LEFT</th></tr></thead>`;
@@ -59,7 +59,7 @@ const heat = (p, kind) => `<td class="h ${kind}" style="--a:${Math.min(1, p * 1.
 function scenarioRow(t) {
   const [d1, d2, d3, w1, w2] = t.pos;
   const miss = Math.max(0, 1 - t.po);
-  return `<tr><td class="tm"><div class="sd-team">${logo(team(t), 'sd-logo', true)}<span><b>${esc(t.a)}</b><small>${t.pts} pts &middot; ${t.gp} GP &middot; now ${status(t)}</small></span></div></td>
+  return `<tr><td class="tm"><div class="sd-team">${logo(team(t), 'sd-logo', true)}<span><b>${teamLink(t.a, esc(t.a))}</b><small>${t.pts} pts &middot; ${t.gp} GP &middot; now ${status(t)}</small></span></div></td>
   ${heat(d1, 'g')}${heat(d2, 'g')}${heat(d3, 'g')}${heat(w1, 'w')}${heat(w2, 'w')}${heat(miss, 'm')}
   <td class="pts"><b>${t.med}</b><small>${t.p10}&ndash;${t.p90}</small></td>
   <td class="opp">${t.opp.slice(0, 2).map(([a, p]) => `${esc(a)} ${Math.round(p * 100)}%`).join(' &middot; ')}</td></tr>`;

@@ -51,7 +51,7 @@ export function teamTable(total, rate = 1, n = Infinity) {
 /** Goals saved above expected for one goalie this season and rank among goalies with minStarts+. */
 export function goalieLine(total, id, rate = 1, minStarts = 5) {
   const players = total?.players ?? {};
-  const gsax = (p) => (p?.xga != null ? p.xga * rate - (p.ga ?? 0) : null);
+  const gsax = (p) => (p?.xga != null ? p.xga - (p.ga ?? 0) : null);
   const p = players[String(id)];
   if (!p) return null;
   const list = Object.entries(players).filter(([, q]) => q.p === 'G' && (q.gs ?? 0) >= minStarts && q.xga != null)

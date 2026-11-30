@@ -1,0 +1,258 @@
+// Team page: team.html?t=VAN&tab=overview|roster|deficiencies|games. Layout and numbers come from src/teamPage.js (built here in the browser
+// from the season file, def file, last-10 lines, standings and schedule the site already saves); nothing new to backfill.
+import { getStatic } from '../data.js';
+import { loadSeason, currentSeason } from '../player/store.js';
+import { recentFile } from '../src/seasonStats.js';
+import { buildTeamPages } from '../src/teamPage.js';
+import { installPlayerLinks, playerLink } from '../player/link.js';
+import { esc, logo, teamColor, deepen, TEAM_COLORS } from '../game/core.js';
+import '../horn.js';
+
+installPlayerLinks();
+const root = document.getElementById('team');
+let DATA = null;
+
+const q = new URLSearchParams(location.search);
+const TABS = ['overview', 'roster', 'deficiencies', 'games'];
+let st = { t: (q.get('t') || '').toUpperCase(), tab: TABS.includes(q.get('tab')) ? q.get('tab') : 'overview', win: q.get('win') === 'l10' ? 'l10' : 'season' };
+const T = () => DATA.teams[st.t];
+/** A team tricode or name as a link to its team page. */
+const tl = (a, text = a) => (DATA.teams[a] ? `<a class="t-tl" href="team.html?t=${esc(a)}">${esc(text)}</a>` : esc(text));
+const nm = (p) => playerLink(p.id, p.n);
+let ALL = [];
+const ord = (n) => { const s = ['th','st','nd','rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
+const rkTxt = (r, sfx = 'NHL') => r ? `${r.t ? 'T' : ''}${ord(r.r ?? r)} ${sfx}` : '';
+const pct = (v, d = 1) => v == null ? '–' : (v * 100).toFixed(d) + '%';
+const sgn = (v, d = 1) => v == null ? '–' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(d);
+const f1 = (v, d = 1) => v == null ? '–' : v.toFixed(d);
+const mean = (a) => { a = a.filter((x) => x != null); return a.length ? a.reduce((x, y) => x + y, 0) / a.length : null; };
+const rcls = (r) => r == null ? '' : r <= 8 ? 't-good' : r >= 25 ? 't-bad' : '';
+const scls = (v) => v == null ? 't-s2' : v >= 7.5 ? 't-s5' : v >= 6.8 ? 't-s4' : v >= 6.0 ? 't-s3' : v >= 5.4 ? 't-s2' : 't-s1';
+const dcol = (v) => v == null ? null : v >= 7.5 ? '#22c55e' : v >= 6.8 ? '#86efac' : v >= 6.0 ? '#94a3b8' : v >= 5.0 ? '#64748b' : '#475569';
+const ini = (n) => n.split(' ').map((w) => w[0]).slice(0, 2).join('');
+const posName = { C: 'C', L: 'LW', R: 'RW', D: 'D' };
+const dateTxt = (d) => d ? new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }) : '';
+const resTxt = (g) => g.gf > g.ga ? (g.end === 'REG' ? 'W' : g.end === 'OT' ? 'OTW' : 'SOW') : (g.end === 'REG' ? 'L' : g.end === 'OT' ? 'OTL' : 'SOL');
+const dots = (arr) => `<span class="t-dots" title="Last 10 team games: bar height = game score; empty = did not play">${arr.map((v) => v == null ? '<i></i>' : `<i><span style="height:${Math.max(15, Math.min(100, (v - 2) / 8 * 100))}%;background:${dcol(v)}"></span></i>`).join('')}</span>`;
+const mug = (p) => `<div class="t-av"><img src="https://assets.nhle.com/mugs/nhl/${DATA.season}/${esc(p.team ?? st.t)}/${p.id}.png" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode('${esc(ini(p.n))}'))"></div>`;
+const l10avg = (p) => mean(p.l10);
+
+function hero(t) {
+  const conf = t.conf === 'W' ? 'West' : 'East';
+  const nx = t.next[0];
+  return `<header class="t-hero">
+    ${logo(t, 't-logo-img', true)}
+    <div style="z-index:1"><h1>${esc(t.name)}</h1><div class="t-sub">${t.divName} Division · ${conf === 'West' ? 'Western' : 'Eastern'} Conference</div></div>
+    <div class="t-rec"><b>${t.w}-${t.l}-${t.otl}</b><span>${t.pts} PTS · ${pct(t.pct, 1)} of points · GD ${sgn(t.diff, 0)}</span></div>
+    <div class="t-chips">
+      <span class="t-chip"><b>${ord(t.divSeq)}</b> ${t.divName}</span>
+      <span class="t-chip"><b>${ord(t.confSeq)}</b> ${conf}</span>
+      <span class="t-chip"><b>${ord(t.leagueSeq)}</b> NHL</span>
+      <span class="t-chip">L10 <b>${t.l10}</b></span>
+      <span class="t-chip">Streak <b>${t.strk}</b></span>
+      <span class="t-chip">Playoff odds <b>${t.po >= 0.995 ? '>99%' : t.po < 0.005 ? '<1%' : Math.round(t.po * 100) + '%'}</b></span>
+      <span class="t-chip">Projected <b>${t.med} pts</b> (${t.p10}-${t.p90})</span>
+      ${nx ? `<span class="t-chip t-next">Next: ${dateTxt(nx.date)} ${nx.home ? 'vs' : 'at'} ${tl(nx.opp)} ›</span>` : ''}
+    </div></header>`;
+}
+
+function tabs() {
+  const opts = ALL.map((x) => x.a).sort().map((a) => `<option${a === st.t ? ' selected' : ''}>${a}</option>`).join('');
+  return `<nav class="t-tabs">${[['overview','Overview'],['roster','Roster'],['deficiencies','Deficiencies'],['games','Games']].map(([k,l]) => `<button data-tab="${k}" aria-pressed="${st.tab === k}">${l}</button>`).join('')}<span class="t-sp"></span><select id="team" aria-label="Team">${opts}</select></nav>`;
+}
+
+function lgAvg(path) { return mean(ALL.map(path)); }
+function tile(k, v, r, avg, opts = {}) {
+  const rr = r?.r ?? r;
+  const x = rr ? ((32 - rr) / 31) * 100 : null;
+  return `<div class="t-tile ${rr && rr <= 8 ? 't-top' : rr && rr >= 25 ? 't-low' : ''}" title="${opts.tip || ''}"><div class="t-k">${k}${opts.ctx ? '<em>CONTEXT</em>' : ''}</div><div class="t-v">${v}</div><div class="t-r ${rcls(rr)}">${r ? rkTxt(r) : ''}</div><div class="t-avg">${avg}</div>${x != null ? `<div class="t-rk"><i style="left:calc(${x}% - 2px)"></i></div>` : ''}</div>`;
+}
+
+function scorecardTiles(t) {
+  const M = t.metrics;
+  const ppAvg = M.pp.lg, pkAvg = M.pk.lg;
+  const net = M.disc.drawn - M.disc.taken;
+  const netR = { r: 1 + ALL.filter((x) => (x.metrics.disc.drawn - x.metrics.disc.taken) > net + 1e-9).length };
+  return `<div class="t-tiles">
+    ${tile('Momentum share', pct(M.share.v), M.share, `NHL AVG 50.0% · goals left out`, { tip: 'Share of the momentum both teams built, goals left out (MOM%).' })}
+    ${tile('Shot attempts', pct(M.sat.v), M.sat, 'SAT% · NHL AVG 50.0%')}
+    ${tile('Goals for / game', f1(M.gf.v, 2), M.gf, `NHL AVG ${f1(lgAvg((x) => x.metrics.gf.v), 2)}`)}
+    ${tile('Goals against / game', f1(M.ga.v, 2), M.ga, `NHL AVG ${f1(lgAvg((x) => x.metrics.ga.v), 2)}`)}
+    ${tile('Finishing', sgn(M.fin.v, 2), M.fin.r, `goals/game vs avg shooters · S% ${pct(M.fin.sh)}`)}
+    ${tile('Goaltending', sgn(M.goal.v, 2), M.goal.r, 'goals/game vs an average goalie')}
+    ${tile('Power play', pct(M.pp.v), M.pp.r, `NHL AVG ${pct(ppAvg)} · ${M.pp.n} chances`)}
+    ${tile('Penalty kill', pct(M.pk.v), M.pk.r, `NHL AVG ${pct(pkAvg)} · ${M.pk.n} times short`)}
+    ${tile('Penalties', sgn(net, 2), netR, `drawn minus taken / game · ${f1(M.disc.taken)} taken`)}
+    ${M.oz ? tile('O-zone time', pct(M.oz.v), M.oz.r, `5v5 · NHL EDGE · NHL AVG 41%`, { ctx: true, tip: 'NHL EDGE puck tracking, season total. Shown for comparison, not part of momentum or the pick.' }) : ''}
+  </div>`;
+}
+
+function read(t) {
+  const won = t.log.filter((g) => g.share > 0.5), lost = t.log.filter((g) => g.share <= 0.5);
+  const rec = (gs) => { const w = gs.filter((g) => g.gf > g.ga).length, o = gs.filter((g) => g.gf < g.ga && g.end !== 'REG').length; return `${w}-${gs.length - w - o}-${o}`; };
+  const lab = { play: 'Driving play', finishing: 'Finishing', goaltending: 'Goaltending' };
+  const l10 = t.log.slice(-10);
+  return `<div class="t-read"><div class="t-card"><p>${t.hl}</p>
+    <div class="t-tagrow">${t.strengths.map((k) => `<span class="t-tag t-g">Strength: ${lab[k] ?? k}</span>`).join('')}${t.trouble.map((k) => `<span class="t-tag t-r">Trouble spot: ${lab[k] ?? k}</span>`).join('')}${t.metrics.pk.r >= 25 ? '<span class="t-tag t-r">Trouble spot: Penalty kill</span>' : ''}${t.metrics.pp.r <= 8 ? '<span class="t-tag t-g">Strength: Power play</span>' : ''}</div>
+    <p class="t-foot" style="margin:10px 0 0">Strength of schedule so far: ${ord(t.sosRank)} hardest. ${t.left} games left, ${t.b2bLeft} back-to-backs.</p></div>
+    <div class="t-split">
+      <div><div class="t-k">When they win the play</div><div class="t-v t-good">${rec(won)}</div><div class="t-s">${won.length} games with MOM% over 50</div></div>
+      <div><div class="t-k">When they lose it</div><div class="t-v ${lost.length ? 't-bad' : ''}">${rec(lost)}</div><div class="t-s">${lost.length} games</div></div>
+      <div><div class="t-k">Last 10 MOM%</div><div class="t-v">${pct(mean(l10.map((g) => g.share)))}</div><div class="t-s">season ${pct(t.metrics.share.v)}</div></div>
+      <div><div class="t-k">Home / road</div><div class="t-v" style="font-size:22px">${t.home} · ${t.road}</div><div class="t-s">W-L-OTL</div></div>
+    </div></div>`;
+}
+
+function chart(t) {
+  const g = t.log, n = g.length, PH = innerWidth < 700, W = PH ? 400 : 1000, H = PH ? 230 : 220, pad = PH ? 24 : 26, bw = (W - pad * 2) / Math.max(n, 1);
+  const y = (s) => H / 2 - (s - 0.5) * (H - 40) / 0.5 * 1.4;
+  const roll = g.map((_, i) => mean(g.slice(Math.max(0, i - 4), i + 1).map((x) => x.share)));
+  const bars = g.map((x, i) => { const won = x.gf > x.ga; const y0 = y(0.5), y1 = y(x.share); const top = Math.min(y0, y1), h = Math.max(1.5, Math.abs(y1 - y0));
+    return `<rect x="${pad + i * bw + bw * 0.15}" y="${top}" width="${bw * 0.7}" height="${h}" rx="2" fill="${won ? '#22c55e' : '#ef4444'}" opacity="${won ? .85 : .55}"><title>${dateTxt(x.date)} ${x.home ? 'vs' : 'at'} ${x.opp}: ${resTxt(x)} ${x.gf}-${x.ga}, MOM% ${pct(x.share)}</title></rect>`; }).join('');
+  const line = roll.map((v, i) => `${i ? 'L' : 'M'}${pad + i * bw + bw / 2},${y(v)}`).join(' ');
+  const labs = g.map((x, i) => (i % Math.ceil(n / (PH ? 6 : 10)) === 0 ? `<text x="${pad + i * bw + bw / 2}" y="${H - 4}" fill="#64748b" font-size="${PH ? 11 : 13}" text-anchor="middle">${x.opp}</text>` : '')).join('');
+  return `<div class="t-card t-chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Momentum share game by game">
+    <line x1="${pad}" x2="${W - pad}" y1="${y(.5)}" y2="${y(.5)}" stroke="#475569" stroke-dasharray="4 4"/>
+    <text x="${W - pad}" y="${y(.5) - 6}" fill="#64748b" font-size="12" text-anchor="end">50%</text>
+    <text x="${pad}" y="${y(.65) }" fill="#64748b" font-size="12">65%</text><text x="${pad}" y="${y(.35)}" fill="#64748b" font-size="12">35%</text>
+    ${bars}<path d="${line}" fill="none" stroke="${teamColor(t.a)}" stroke-width="3" stroke-linejoin="round"/>${labs}</svg>
+    <div class="t-legend"><span><i style="background:#22c55e"></i>Win</span><span><i style="background:#ef4444;opacity:.6"></i>Loss (incl. OTL/SOL)</span><span><i style="background:${teamColor(t.a)}"></i>5-game average</span><span>Bar = how far above or below 50% of the momentum they were (goals left out)</span></div></div>`;
+}
+
+function topPeople(t) {
+  const sk = t.skaters.filter((p) => p.rating != null).slice(0, 3);
+  const g = t.goalies.filter((p) => p.rating != null || p.gs >= 3)[0];
+  const card = (p, sub, line, sc, rk) => `<div class="t-pc">${mug(p)}<div class="t-nm">${nm(p)}</div><div class="t-sc"><b>${sc}</b><span>${rk}</span></div><div class="t-ps">${sub}</div><div class="t-ln">${line}</div></div>`;
+  return `<div class="t-people">${sk.map((p) => card(p, `${posName[p.p]} · ${p.gp} GP · ${p.g}G ${p.a}A`, `MOM/GP ${sgn(p.mom)} · ${rkTxt(p.momR)}${p.def != null ? ` · Defending ${sgn(p.def)}` : ''}`, f1(p.rating), rkTxt(p.ratingR))).join('')}
+    ${g ? card(g, `G · ${g.gs} starts · ${pct(g.sv, 1).replace('0.', '.')} SV`, `GSAx ${sgn(g.gsax)} · ${g.gsaxR ? rkTxt(g.gsaxR) : ''} · QS% ${pct(g.qsPct, 0)}`, f1(g.rating), g.ratingR ? rkTxt(g.ratingR) : '') : ''}</div>
+    <p class="t-foot">Scorecard = average game score (0-10, 6.0 is an average night). Skater ranks are among forwards or defensemen, goalies among goalies with 5+ starts.</p>`;
+}
+
+function hotCold(t) {
+  const ps = [...t.skaters, ...t.goalies].filter((p) => p.rating != null && p.l10.filter((x) => x != null).length >= 4).map((p) => ({ p, d: l10avg(p) - p.rating, a: l10avg(p) }));
+  const up = ps.filter((x) => x.d > 0.25).sort((a, b) => b.d - a.d).slice(0, 4), dn = ps.filter((x) => x.d < -0.25).sort((a, b) => a.d - b.d).slice(0, 4);
+  const li = (x) => `<li><span><b>${nm(x.p)}</b> <span class="t-muted" style="font-size:12px">${posName[x.p.p] ?? 'G'} · last 10 ${f1(x.a)} vs season ${f1(x.p.rating)}</span></span>${dots(x.p.l10)}<span class="t-d ${x.d > 0 ? 't-good' : 't-muted'}">${sgn(x.d)}</span></li>`;
+  return `<div class="t-hc"><div class="t-card"><h2 style="font-size:15px;margin-bottom:4px;color:#86efac">Above their season average</h2><ul>${up.map(li).join('') || '<li class="t-muted">Nobody well above</li>'}</ul></div>
+    <div class="t-card"><h2 style="font-size:15px;margin-bottom:4px;color:#cbd5e1">Below their season average</h2><ul>${dn.map(li).join('') || '<li class="t-muted">Nobody well below</li>'}</ul></div></div>`;
+}
+
+function next5(t) {
+  return `<div class="t-next5">${t.next.map((g) => { const o = DATA.teams[g.opp]; return `<div class="t-ng"><div class="t-dt">${dateTxt(g.date)}</div><div class="t-op">${g.home ? 'vs' : '@'} ${tl(g.opp)}</div><div class="t-rr">${o.w}-${o.l}-${o.otl} · MOM% ${rkTxt(o.metrics.share)}</div></div>`; }).join('')}</div>`;
+}
+
+function overview(t) {
+  return `<section class="t-sec"><h2>The read <small>where ${t.common} win and lose games</small></h2>${read(t)}</section>
+  <section class="t-sec"><h2>Team scorecard <small>rank among 32 teams; green top 8, red bottom 8</small><a href="stats.html?view=compare">Compare teams ›</a></h2>${scorecardTiles(t)}</section>
+  <section class="t-sec"><h2>Momentum, game by game <small>${t.log.length} games</small></h2>${chart(t)}</section>
+  <section class="t-sec"><h2>Who's carrying them <small>best scorecards this season</small><a href="#" data-go="roster">Full roster ›</a></h2>${topPeople(t)}</section>
+  <section class="t-sec"><h2>Form, last 10 games <small>each player against their own season average</small></h2>${hotCold(t)}</section>
+  <section class="t-sec"><h2>Coming up</h2>${next5(t)}</section>`;
+}
+
+const FLAG = { fin: ['t-f-fin', 'Finishing'], mom: ['t-f-mom', 'Driving play'], mn: ['t-f-mn', 'Giving it away'], disc: ['t-f-disc', 'Penalties'], vol: ['t-f-vol', 'Shot volume'] };
+function flags(p) { return (p.tags?.k ?? []).filter((k) => FLAG[k]).map((k) => `<span class="t-flag ${FLAG[k][0]}">${FLAG[k][1]}</span>`).join(''); }
+
+function skaterRows(list, win) {
+  const sc = (p) => win === 'l10' ? l10avg(p) : p.rating;
+  const sorted = [...list].sort((a, b) => (sc(b) ?? -1) - (sc(a) ?? -1) || b.gp - a.gp);
+  const thin = (p) => sc(p) == null;
+  const table = `<div class="t-tbl"><table class="t-ro"><thead><tr><th class="t-l">Player</th><th>GP</th><th>G</th><th>A</th><th>P</th><th class="t-l" title="Average game score, 0-10; 6.0 is an average night">Scorecard</th><th class="t-l">Last 10</th><th title="Momentum built per game">MOM/GP</th><th title="Shot attempts per game">SAT/GP</th><th title="Goals + 0.75 x assists against an average player at his position">Scoring vs avg</th><th title="Goals per 82 prevented at 5v5 vs teammates (beyond puck control)">Defending</th><th title="Share of games rated above average for his position">Big nights</th><th class="t-l">Flags</th></tr></thead><tbody>
+    ${sorted.map((p) => `<tr class="${thin(p) ? 't-thin' : ''}"><td class="t-l"><span class="t-pn">${nm(p)}</span><span class="t-pp">${posName[p.p]}</span></td><td>${p.gp}</td><td>${p.g}</td><td>${p.a}</td><td><b>${p.g + p.a}</b></td>
+      <td class="t-l">${sc(p) != null ? `<span class="t-score ${scls(sc(p))}">${f1(sc(p))}</span>${win === 'season' && p.ratingR ? `<span class="t-rr2">${rkTxt(p.ratingR)}</span>` : ''}` : '<span class="t-muted">not enough games</span>'}</td>
+      <td class="t-l">${dots(p.l10)}</td><td class="${p.mom > 0 ? '' : ''}">${p.mom != null ? `${sgn(p.mom)}` : '–'}</td><td>${f1(p.sat)}</td><td class="${p.scoring > 0 ? 't-good' : p.scoring < 0 ? 't-bad' : ''}">${p.scoring != null ? sgn(p.scoring) : '–'}</td>
+      <td class="${p.def > 0.5 ? 't-good' : p.def < -0.5 ? 't-bad' : ''}">${sgn(p.def)}</td><td>${pct(p.big, 0)}</td><td class="t-l">${flags(p)}</td></tr>`).join('')}</tbody></table></div>`;
+  const cards = `<div class="t-pl">${sorted.map((p) => `<div class="t-pr ${thin(p) ? 't-thin' : ''}"><div><div class="t-nm">${nm(p)}</div><div class="t-ps">${posName[p.p]} · ${p.gp} GP · ${p.g}G ${p.a}A ${p.g + p.a}P</div></div>
+      <div class="t-rt">${sc(p) != null ? `<span class="t-score ${scls(sc(p))}">${f1(sc(p))}</span><div>${win === 'season' && p.ratingR ? rkTxt(p.ratingR) : win === 'l10' ? 'last 10' : ''}</div>` : '<div>not enough games</div>'}</div>
+      <div>${dots(p.l10)} ${flags(p)}</div>
+      <div class="t-ms"><div><b>${sgn(p.mom)}</b>MOM/GP</div><div><b class="${p.scoring > 0 ? 't-good' : p.scoring < 0 ? 't-bad' : ''}">${p.scoring != null ? sgn(p.scoring) : '–'}</b>Scoring vs avg</div><div><b class="${p.def > 0.5 ? 't-good' : p.def < -0.5 ? 't-bad' : ''}">${sgn(p.def)}</b>Defending</div></div></div>`).join('')}</div>`;
+  return table + cards;
+}
+
+function goalieRows(list, win) {
+  const sc = (p) => win === 'l10' ? l10avg(p) : p.rating;
+  const table = `<div class="t-tbl"><table class="t-ro"><thead><tr><th class="t-l">Goalie</th><th>GP</th><th>GS</th><th class="t-l">Scorecard</th><th class="t-l">Last 10</th><th title="Goals saved above expected">GSAx</th><th>SV%</th><th>SV% vs exp</th><th title="Quality starts">QS%</th><th title="Team points % in his starts">Team pts% in starts</th></tr></thead><tbody>
+    ${list.map((p) => `<tr class="${sc(p) == null ? 't-thin' : ''}"><td class="t-l"><span class="t-pn">${nm(p)}</span><span class="t-pp">G</span></td><td>${p.gp}</td><td>${p.gs}</td><td class="t-l">${sc(p) != null ? `<span class="t-score ${scls(sc(p))}">${f1(sc(p))}</span>${win === 'season' && p.ratingR ? `<span class="t-rr2">${rkTxt(p.ratingR)}</span>` : ''}` : '<span class="t-muted">not enough starts</span>'}</td><td class="t-l">${dots(p.l10)}</td>
+      <td class="${p.gsax > 0 ? 't-good' : p.gsax < 0 ? 't-bad' : ''}">${sgn(p.gsax)}${p.gsaxR ? `<span class="t-rr2">${rkTxt(p.gsaxR)}</span>` : ''}</td><td>${p.sv != null ? p.sv.toFixed(3).replace(/^0/, '') : '–'}</td><td>${p.svx != null ? sgn(p.svx * 100) + '%' : '–'}</td><td>${pct(p.qsPct, 0)}</td><td>${pct(p.withPct, 0)}</td></tr>`).join('')}</tbody></table></div>`;
+  const cards = `<div class="t-pl">${list.map((p) => `<div class="t-pr ${sc(p) == null ? 't-thin' : ''}"><div><div class="t-nm">${nm(p)}</div><div class="t-ps">G · ${p.gs} starts · ${p.sv != null ? p.sv.toFixed(3).replace(/^0/, '') : '–'} SV%</div></div>
+      <div class="t-rt">${sc(p) != null ? `<span class="t-score ${scls(sc(p))}">${f1(sc(p))}</span><div>${win === 'season' && p.ratingR ? rkTxt(p.ratingR) : ''}</div>` : '<div>not enough starts</div>'}</div><div>${dots(p.l10)}</div>
+      <div class="t-ms"><div><b class="${p.gsax > 0 ? 't-good' : p.gsax < 0 ? 't-bad' : ''}">${sgn(p.gsax)}</b>GSAx</div><div><b>${pct(p.qsPct, 0)}</b>QS%</div><div><b>${pct(p.withPct, 0)}</b>Team pts% in starts</div></div></div>`).join('')}</div>`;
+  return table + cards;
+}
+
+function roster(t) {
+  const F = t.skaters.filter((p) => p.grp === 'F'), D = t.skaters.filter((p) => p.grp === 'D');
+  return `<section class="t-sec"><div class="t-controls"><div class="t-seg">${[['season','Season'],['l10','Last 10']].map(([k,l]) => `<button data-win="${k}" aria-pressed="${st.win === k}">${l}</button>`).join('')}</div><span class="t-note">Sorted by scorecard. Tap a name for the player card. Grey rows have too few games to rate.</span></div>
+    <div class="t-grp">Forwards <small>${F.length} players · ranks among NHL forwards</small></div>${skaterRows(F, st.win)}
+    <div class="t-grp">Defense <small>${D.length} players · ranks among NHL defensemen</small></div>${skaterRows(D, st.win)}
+    <div class="t-grp">Goalies <small>ranks among goalies with 5+ starts</small></div>${goalieRows(t.goalies, st.win)}
+    <p class="t-foot">Last 10 bars: one per team game, height = that night's game score, empty = did not play. Flags come from Team deficiencies. Big nights = share of games above average for his position.</p></section>`;
+}
+
+function deficienciesTab(t) {
+  const M = t.metrics;
+  const area = (k, label, v, r) => tile(label, sgn(v, 2), r, 'goals / game vs an average team');
+  const holders = t.skaters.filter((p) => p.tags && p.tags.cost < 0).sort((a, b) => a.tags.cost - b.tags.cost).slice(0, 6);
+  const gl = t.goalies.filter((g) => g.gsax != null && g.gs >= 3).sort((a, b) => a.gsax - b.gsax);
+  return `<section class="t-sec"><h2>Where the team loses ground <small>goals per game against an average team</small><a href="stats.html?view=teams&tteam=${esc(t.a)}">Full Team deficiencies ›</a></h2>
+    <div class="t-dfx">${area('play', 'Driving play', M.play.v, M.play.r)}${area('fin', 'Finishing', M.fin.v, M.fin.r)}${area('goal', 'Goaltending', M.goal.v, M.goal.r)}</div></section>
+    <section class="t-sec"><h2>Holding them back <small>goals below average so far (momentum plus scoring); tags show what is wrong</small></h2>
+    <div class="t-card"><ul class="t-lst">${[...gl.filter((g) => g.gsax < -1.5).map((g) => `<li><span><b>${nm(g)}</b> <span class="t-muted">G · ${g.gs} starts</span><br><span class="t-flag t-f-mn" style="margin:0">Goaltending</span></span><span class="t-cost">${sgn(g.gsax)} goals</span></li>`), ...holders.map((p) => `<li><span><b>${nm(p)}</b> <span class="t-muted">${posName[p.p]} · ${p.gp} GP</span><br>${flags(p).replace('margin-left:3px', '')}</span><span class="t-cost">${sgn(p.tags.cost)} goals</span></li>`)].join('')}</ul></div>
+    <p class="t-foot">The full view has special teams, the goalie home-plate split, the on-ice list and every reason in words.</p></section>`;
+}
+
+function games(t) {
+  const rows = [...t.log].reverse();
+  const share = (s) => { const l = s >= .5 ? 50 : s * 100, w = Math.abs(s - .5) * 100; return `<span class="t-bar50"><i style="left:${s >= .5 ? 50 : 50 - w}%;width:${w}%;background:${s >= .5 ? '#22c55e' : '#ef4444'}"></i></span>`; };
+  return `<section class="t-sec"><h2>Coming up</h2>${next5(t)}</section>
+    <section class="t-sec"><h2>Game log <small>tap a game for its box score</small></h2>
+    <table class="t-ro t-gl"><thead><tr><th class="t-l">Date</th><th class="t-l">Opp</th><th class="t-l">Result</th><th class="t-l">MOM%</th><th>SAT%</th></tr></thead><tbody>
+    ${rows.map((g) => { const r = resTxt(g); return `<tr><td class="t-l">${dateTxt(g.date)}</td><td class="t-l">${g.home ? 'vs' : '@'} ${tl(g.opp)}</td><td class="t-l t-res ${r.includes('W') ? 't-good' : r === 'L' ? 't-bad' : 't-muted'}"><a href="game.html?id=${g.id}">${r} ${g.gf}-${g.ga}</a></td><td class="t-l">${pct(g.share, 0)}${share(g.share)}</td><td>${pct(g.sat, 0)}</td></tr>`; }).join('')}</tbody></table></section>`;
+}
+
+/** team.html without ?t=: all 32 teams, best record first. */
+function index() {
+  const list = Object.values(DATA.teams).sort((a, b) => a.leagueSeq - b.leagueSeq);
+  document.title = 'Teams · NHL Scores';
+  root.style.setProperty('--team', '#e11d48');
+  root.innerHTML = `<h2 class="t-ih">Teams <small>ranked by points, tap one for its page</small></h2><div class="t-index">${list.map((t) => `<a class="t-ic" href="team.html?t=${esc(t.a)}" style="--team:${teamColor(t.a)}">${logo(t, 't-ic-logo', true)}<span><b>${esc(t.name)}</b><small>${t.w}-${t.l}-${t.otl} · ${t.pts} pts · MOM% ${t.metrics.share.r ? ordinal(t.metrics.share.r) : '–'}</small></span><em>${t.leagueSeq}</em></a>`).join('')}</div>`;
+}
+const ordinal = (n) => ord(n);
+
+function render() {
+  if (!st.t) return index();
+  const t = T();
+  root.style.setProperty('--team', teamColor(t.a));
+  root.style.setProperty('--deep', deepen((TEAM_COLORS[t.a] ?? ['#334155'])[0], 3));
+  root.style.setProperty('--raw2', (TEAM_COLORS[t.a] ?? ['#334155', '#64748b'])[1]);
+  document.title = `${t.name} · NHL Scores`;
+  const body = { overview, roster, deficiencies: deficienciesTab, games }[st.tab](t);
+  root.innerHTML = hero(t) + tabs() + body;
+}
+function url() {
+  const p = new URLSearchParams({ t: st.t });
+  if (st.tab !== 'overview') p.set('tab', st.tab);
+  if (st.win === 'l10') p.set('win', 'l10');
+  history.replaceState(null, '', `?${p}`);
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-tab],[data-win],[data-go]');
+  if (!b) return;
+  e.preventDefault();
+  if (b.dataset.tab) st.tab = b.dataset.tab;
+  if (b.dataset.win) st.win = b.dataset.win;
+  if (b.dataset.go) st.tab = b.dataset.go;
+  url(); render();
+  if (b.dataset.go || b.dataset.tab) window.scrollTo({ top: 0 });
+});
+document.addEventListener('change', (e) => { if (e.target.id === 'team') { st.t = e.target.value; url(); render(); } });
+
+async function load() {
+  const season = currentSeason();
+  const [total, def, recent, standings, sched, edge] = await Promise.all([loadSeason(season), getStatic(`seasons/${season}-def.json`).catch(() => null), getStatic(`seasons/${recentFile(season)}`).catch(() => null), getStatic('standings.json').catch(() => null), getStatic('standings-sched.json').catch(() => null), getStatic('edge-teams.json').catch(() => null)]);
+  DATA = buildTeamPages({ total, def, recent, standings, sched, edge });
+  if (!DATA) { root.innerHTML = '<p class="t-msg">Team pages need this season\'s numbers, which have not been built yet.</p>'; return; }
+  ALL = Object.values(DATA.teams);
+  if (st.t && !DATA.teams[st.t]) st.t = '';
+  render();
+}
+load().catch((err) => { root.innerHTML = `<p class="t-msg">Couldn’t load the team page (${esc(err.message)}).</p>`; });

@@ -191,7 +191,7 @@ function goalieRows(total, team, rate, games = [], abase = null) {
   return Object.entries(total.players ?? {})
     .filter(([, p]) => p.p === 'G' && p.t === team && (p.gs ?? 0) > 0 && p.xga != null)
     .map(([id, p]) => {
-      const exp = p.xga * rate;
+      const exp = p.xga; // goalie xG is already on the league's goal scale (not the skater rate)
       const mine = games.filter((g) => g.gk === Number(id));
       const rest = games.filter((g) => g.gk !== Number(id) && g.gk != null);
       return { id: Number(id), name: p.n, gs: p.gs ?? 0, gp: p.gp, ga: p.ga ?? 0, expGa: exp, gsax: exp - (p.ga ?? 0), withHim: points(mine), without: points(rest),
