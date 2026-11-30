@@ -110,6 +110,7 @@ export function replayHead(game, g) {
     scorer: withTotal(g.scorer.name, g.scorer.goalsToDate),
     assists: g.assists.map((a) => withTotal(a.name, a.assistsToDate)),
     period: ordinal(g.period), remain: elapsed == null ? null : Math.max(0, len - elapsed),
+    onIce: g.onIce ?? null,
     drop: g.drop && toSec(g.drop.time) != null ? { remain: Math.max(0, len - toSec(g.drop.time)), x: g.drop.x, y: g.drop.y } : null,
   };
 }
@@ -238,20 +239,24 @@ export function mountReplay(host, data, opts) {
   // On-ice lists: both teams as they stood when the goal went in, the team on the left of the rink at the left.
   const assistKeys = labels.slice(1).map((l) => keyOfPlayer(players, l[0]));
   const role = new Map([[scorer, 'G'], ...assistKeys.map((k, i) => [k, 'A' + (i + 1)])]);
+  const roleOf = (r) => (role.get(r.k) ?? ((opts.scorerId != null && r.id === opts.scorerId) ? 'G' : labels.slice(1).findIndex((l) => l[0] === r.id) >= 0 ? 'A' + (labels.slice(1).findIndex((l) => l[0] === r.id) + 1) : undefined));
   const teams = [...new Set(Object.values(players).map((v) => v[0]))];
   const left = leftTeam(raw, players) ?? teams[0];
   // The sprite runs several seconds past the goal and line changes happen then, so read the lists at the goal itself.
   const listFrame = goalFrameOf(raw) ?? Math.max(0, raw.length - 1 - FPS * 4);
   const panelHtml = (team) => {
     if (!team || !roster.size) return '';
-    const rows = onIceKeys(raw, players, listFrame).filter((k) => players[k][0] === team).map((k) => {
-      const [, num, id] = players[k], r = roster.get(id), pos = r?.[2] ?? '';
-      return { k, num, name: r?.[1] ?? `#${num}`, pos, g: pos === 'G', img: r?.[3] ?? null };
+    // The play-by-play's on-ice list (head.onIce) wins; without it, whoever the tracking shows at the goal.
+    const fromPbp = opts.head?.onIce;
+    const trackRows = onIceKeys(raw, players, listFrame).filter((k) => players[k][0] === team).map((k) => ({ k, num: players[k][1], id: players[k][2], pos: roster.get(players[k][2])?.[2] ?? '' }));
+    const rows = (fromPbp ? fromPbp.filter((x) => x.team === team).map((x) => ({ k: x.id, num: x.num ?? '', id: x.id, pos: roster.get(x.id)?.[2] || x.pos })) : trackRows).map((x) => {
+      const r = roster.get(x.id), pos = x.pos;
+      return { k: x.k, num: x.num, name: r?.[1] ?? `#${x.num}`, pos, g: pos === 'G', img: r?.[3] ?? null };
     }).sort((a, b) => ('CLRD'.indexOf(a.pos[0]) === -1 ? 9 : 'CLRD'.indexOf(a.pos[0])) - ('CLRD'.indexOf(b.pos[0]) === -1 ? 9 : 'CLRD'.indexOf(b.pos[0])) || a.num - b.num).sort((a, b) => a.g - b.g);
-    const cls = (k) => role.get(k) === 'G' ? ' rp-scorer' : role.has(k) ? ' rp-assist' : '';
-    const tag = (k, pos) => role.get(k) === 'G' ? `${pos} · goal` : role.has(k) ? `${pos} · assist ${role.get(k)[1]}` : pos;
+    const cls = (r) => roleOf(r) === 'G' ? ' rp-scorer' : roleOf(r) ? ' rp-assist' : '';
+    const tag = (r) => roleOf(r) === 'G' ? `${r.pos} · goal` : roleOf(r) ? `${r.pos} · assist ${roleOf(r)[1]}` : r.pos;
     return `<div class="rp-panel"><div class="rp-ph" style="background:${esc(colorOf(team))}">${esc(team)} on ice</div>${rows.map((r) =>
-      `<div class="rp-row${cls(r.k)}"><span class="rp-av${r.g ? ' g' : ''}${role.get(r.k) === 'G' ? ' sc' : ''}${r.img ? '' : ' np'}" style="--tc:${esc(colorOf(team))}">${r.img ? `<span class="rp-face"><img src="${esc(r.img)}" alt="" loading="lazy" onerror="this.parentNode.parentNode.classList.add('np');this.parentNode.remove()"></span>` : ''}<b>${esc(r.num)}</b></span><span class="rp-nm"><b>${esc(r.name)}</b><i>${esc(tag(r.k, r.pos))}</i></span></div>`).join('')}</div>`;
+      `<div class="rp-row${cls(r)}"><span class="rp-av${r.g ? ' g' : ''}${roleOf(r) === 'G' ? ' sc' : ''}${r.img ? '' : ' np'}" style="--tc:${esc(colorOf(team))}">${r.img ? `<span class="rp-face"><img src="${esc(r.img)}" alt="" loading="lazy" onerror="this.parentNode.parentNode.classList.add('np');this.parentNode.remove()"></span>` : ''}<b>${esc(r.num)}</b></span><span class="rp-nm"><b>${esc(r.name)}</b><i>${esc(tag(r))}</i></span></div>`).join('')}</div>`;
   };
   const other = teams.find((t) => t !== left);
   const lists = roster.size ? [panelHtml(left), panelHtml(other)] : ['', ''];

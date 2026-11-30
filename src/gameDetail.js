@@ -496,7 +496,33 @@ function dropBefore(pbp, replay) {
   return { time: clockTime(face.timeInPeriod), x: Math.round((100 + d.xCoord) * 12), y: Math.round((42.5 - d.yCoord) * 12) };
 }
 
-function scoring(landing, pbp = null) {
+/** Who the play-by-play and shift charts say was on the ice when this goal went in: [{ id, team, num, pos }] for both teams, goalies included (a pulled goalie has no shift). Null when the shifts are missing or look incomplete. */
+export function goalOnIce(pbp, shifts, replay) {
+  const id = Number(/\/(\d+)$/.exec(replay ?? '')?.[1]);
+  const goal = (pbp?.plays ?? []).find((e) => e.eventId === id && e.typeDescKey === 'goal');
+  const rows = shifts?.data;
+  if (!goal || !Array.isArray(rows)) return null;
+  const sec = (m) => { const x = /^(\d+):(\d\d)$/.exec(m ?? ''); return x ? Number(x[1]) * 60 + Number(x[2]) : null; };
+  const t = sec(goal.timeInPeriod);
+  if (t == null) return null;
+  const spots = new Map((pbp.rosterSpots ?? []).map((r) => [r.playerId, r]));
+  const abbrev = new Map([[pbp.awayTeam?.id, pbp.awayTeam?.abbrev], [pbp.homeTeam?.id, pbp.homeTeam?.abbrev]]);
+  const seen = new Set(), out = [];
+  for (const r of rows) {
+    if ((r.typeCode != null && r.typeCode !== 517) || r.eventDescription || r.period !== goal.periodDescriptor?.number) continue;
+    const a = sec(r.startTime), b = sec(r.endTime);
+    if (a == null || b == null || !((a < t && t <= b) || (t === 0 && a === 0)) || seen.has(r.playerId)) continue;
+    const spot = spots.get(r.playerId), team = abbrev.get(r.teamId);
+    if (!spot || !team) continue;
+    seen.add(r.playerId);
+    out.push({ id: r.playerId, team, num: spot.sweaterNumber ?? null, pos: spot.positionCode ?? '' });
+  }
+  const per = (tm) => out.filter((x) => x.team === tm && x.pos !== 'G').length;
+  if ([...abbrev.values()].some((tm) => per(tm) < 3 || per(tm) > 6)) return null;
+  return out;
+}
+
+function scoring(landing, pbp = null, shifts = null) {
   const out = [];
   for (const p of landing?.summary?.scoring ?? []) {
     for (const g of p.goals ?? []) {
@@ -516,6 +542,7 @@ function scoring(landing, pbp = null) {
         visualizer: visualizerUrl(landing.id, g.pptReplayUrl),
         replay: replayId(landing.id, g.pptReplayUrl),
         drop: dropBefore(pbp, replayId(landing.id, g.pptReplayUrl)),
+        onIce: goalOnIce(pbp, shifts, replayId(landing.id, g.pptReplayUrl)),
       });
     }
   }
@@ -674,7 +701,7 @@ export function normalizeGameDetail({ box, landing = null, rightRail = null, pbp
     linescore: linescore(box, rightRail),
     teamStats: [...teamStats(rightRail), ...finishingStats(shots, pbp), ...momentumStats(momentum)],
     periodStats: periodStats(pbp, shots, roster),
-    scoring: scoring(landing, pbp),
+    scoring: scoring(landing, pbp, shifts),
     shootout: shootout(landing),
     penalties: penalties(landing),
     threeStars: threeStars(landing),

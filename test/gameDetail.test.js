@@ -410,3 +410,25 @@ test('goals carry the faceoff that started the play, with its clock and spot in 
   assert.equal(d.y, Math.round((42.5 - face.details.yCoord) * 12));
   assert.equal(game.scoring.at(-1).drop, null); // no replay id, no faceoff lookup
 });
+
+test('goalOnIce lists the players on the ice at the goal from the shift charts, goalies included', async () => {
+  const { goalOnIce } = await import('../src/gameDetail.js');
+  const mk = (id, teamId, pos, n) => ({ playerId: id, teamId, positionCode: pos, sweaterNumber: n });
+  const pbp = {
+    awayTeam: { id: 1, abbrev: 'AAA' }, homeTeam: { id: 2, abbrev: 'HHH' },
+    rosterSpots: [mk(11, 1, 'C', 1), mk(12, 1, 'L', 2), mk(13, 1, 'D', 3), mk(14, 1, 'G', 30), mk(21, 2, 'C', 4), mk(22, 2, 'R', 5), mk(23, 2, 'D', 6), mk(24, 2, 'G', 31), mk(25, 2, 'D', 7)],
+    plays: [{ eventId: 76, typeDescKey: 'goal', timeInPeriod: '10:00', periodDescriptor: { number: 2 } }],
+  };
+  const sh = (playerId, teamId, startTime, endTime, period = 2) => ({ playerId, teamId, period, startTime, endTime, typeCode: 517 });
+  const shifts = { data: [
+    sh(11, 1, '09:30', '10:20'), sh(12, 1, '09:30', '10:20'), sh(13, 1, '09:30', '10:20'), sh(14, 1, '00:00', '20:00'),
+    sh(21, 2, '09:40', '10:10'), sh(22, 2, '09:40', '10:10'), sh(23, 2, '09:40', '10:10'), sh(24, 2, '00:00', '20:00'),
+    sh(25, 2, '10:00', '10:40'), // starts at the goal second: not on the ice for it
+    sh(25, 2, '05:00', '06:00', 1),
+  ] };
+  const out = goalOnIce(pbp, shifts, '2026020001/76');
+  assert.deepEqual(out.map((x) => x.id).sort(), [11, 12, 13, 14, 21, 22, 23, 24]);
+  assert.deepEqual(out.find((x) => x.id === 21), { id: 21, team: 'HHH', num: 4, pos: 'C' });
+  assert.equal(goalOnIce(pbp, null, '2026020001/76'), null);
+  assert.equal(goalOnIce(pbp, { data: shifts.data.slice(0, 4) }, '2026020001/76'), null); // one team has no shifts: look incomplete
+});
