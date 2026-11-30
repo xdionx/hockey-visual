@@ -7,6 +7,7 @@ import { buildTeamPages } from '../src/teamPage.js';
 import { installPlayerLinks, playerLink } from '../player/link.js';
 import { esc, logo, teamColor, deepen, TEAM_COLORS } from '../game/core.js';
 import '../horn.js';
+import { openTeamPicker } from '../teamPicker.js';
 
 installPlayerLinks();
 const root = document.getElementById('team');
@@ -57,8 +58,13 @@ function hero(t) {
 }
 
 function tabs() {
-  const opts = ALL.map((x) => x.a).sort().map((a) => `<option${a === st.t ? ' selected' : ''}>${a}</option>`).join('');
-  return `<nav class="t-tabs">${[['overview','Overview'],['roster','Roster'],['deficiencies','Deficiencies'],['games','Games']].map(([k,l]) => `<button data-tab="${k}" aria-pressed="${st.tab === k}">${l}</button>`).join('')}<span class="t-sp"></span><select id="team" aria-label="Team">${opts}</select></nav>`;
+  const t = T();
+  const pick = `<button type="button" class="t-pick" data-pick aria-haspopup="dialog" aria-label="Choose a team, now ${esc(t.a)}">${logo(t, 't-pk-logo', true)}<b>${esc(t.a)}</b><i aria-hidden="true">&#9662;</i></button>`;
+  return `<nav class="t-tabs">${[['overview','Overview'],['roster','Roster'],['deficiencies','Deficiencies'],['games','Games']].map(([k,l]) => `<button data-tab="${k}" aria-pressed="${st.tab === k}">${l}</button>`).join('')}<span class="t-sp"></span>${pick}</nav>`;
+}
+
+function openPicker() {
+  openTeamPicker({ teams: Object.values(DATA.teams).map((x) => ({ a: x.a, sub: `${x.w}-${x.l}-${x.otl}` })), current: st.t, onPick: (a) => { st.t = a; url(); render(); window.scrollTo({ top: 0 }); } });
 }
 
 function lgAvg(path) { return mean(ALL.map(path)); }
@@ -235,6 +241,8 @@ function url() {
   history.replaceState(null, '', `?${p}`);
 }
 document.addEventListener('click', (e) => {
+  const pk = e.target.closest('[data-pick]');
+  if (pk) { e.preventDefault(); openPicker(); return; }
   const b = e.target.closest('[data-tab],[data-win],[data-go]');
   if (!b) return;
   e.preventDefault();
@@ -244,7 +252,6 @@ document.addEventListener('click', (e) => {
   url(); render();
   if (b.dataset.go || b.dataset.tab) window.scrollTo({ top: 0 });
 });
-document.addEventListener('change', (e) => { if (e.target.id === 'team') { st.t = e.target.value; url(); render(); } });
 
 async function load() {
   const season = currentSeason();
