@@ -45,6 +45,8 @@ test('pass legs follow the puck from the first assist to the scorer', async () =
   assert.deepEqual(passLegs(frames, ['9', '4']), []);
   const players = { 2: ['CHI', 12, 1], 3: ['CHI', 8, 2], 5: ['MIN', 9, 3] };
   assert.deepEqual(onIceKeys([{ 1: [0, 0], 2: [0, 0], 3: [0, 0], 5: [0, 0] }], players), ['2', '3', '5']);
+  // Line changes after the goal must not add players: ask for the frame of the goal.
+  assert.deepEqual(onIceKeys([{ 1: [0, 0], 2: [0, 0] }, { 1: [0, 0], 2: [0, 0], 3: [0, 0], 5: [0, 0] }], players, 0), ['2']);
   assert.equal(leftTeam([{ 2: [300, 0], 3: [400, 0], 5: [1800, 0] }], players), 'CHI');
 });
 
