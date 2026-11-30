@@ -1,6 +1,6 @@
 // Shared helpers for the box score designs.
 import { rinkSurface, HOME_PLATE } from './rink.js';
-import { mountReplay, loadReplay, replayTitleHtml } from './replay.js';
+import { mountReplay, loadReplay, replayTitleHtml, shareReplay } from './replay.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -283,6 +283,9 @@ export function initVideo(root) {
     const head = d.replayHead ? JSON.parse(d.replayHead) : null, ttl = document.querySelector('#lightbox-title');
     if (head) { ttl.innerHTML = replayTitleHtml(head); ttl.classList.add('rp-title'); } else { ttl.textContent = d.replayTitle ?? 'Goal replay'; ttl.classList.remove('rp-title'); }
     document.querySelector('#lightbox-nhl').href = d.replayFallback || 'https://www.nhl.com';
+    let share = lb.querySelector('.lb-share');
+    if (!share) { share = document.createElement('button'); share.type = 'button'; share.className = 'lb-share'; share.textContent = 'Share'; lb.querySelector('.lb-head').insertBefore(share, document.querySelector('#lightbox-nhl')); }
+    share.hidden = false; share.onclick = () => shareReplay(d.replayId, head);
     lb.showModal();
     const gen = ++replayGen;
     loadReplay(d.replayId).then((data) => {
@@ -295,6 +298,7 @@ export function initVideo(root) {
   }
   function openLightbox(link) {
     frame.classList.remove('replay'); document.querySelector('#lightbox-title').classList.remove('rp-title');
+    const sh = lb.querySelector('.lb-share'); if (sh) sh.hidden = true;
     const embed = link.dataset.embedUrl;
     const src = embed || `${BRIGHTCOVE_PLAYER}?videoId=${encodeURIComponent(link.dataset.videoId)}&autoplay=true`;
     frame.innerHTML = `<iframe src="${esc(src)}" title="${esc(link.dataset.videoTitle)}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;

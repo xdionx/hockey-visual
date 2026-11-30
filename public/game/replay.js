@@ -170,6 +170,46 @@ export function clockModel(head, goalFrame, dropFrame) {
   return (pos) => (pos >= g ? R1 - 0.5 : R1 - 0.5 + (g - pos) / FPS);
 }
 
+/** { game, goal } from a replay page's query string ("?game=2026020427&goal=1078"), or null. */
+export function parseReplayParams(search) {
+  const q = new URLSearchParams(search), game = q.get('game'), goal = q.get('goal');
+  return /^\d{10}$/.test(game ?? '') && /^\d{1,4}$/.test(goal ?? '') ? { game, goal } : null;
+}
+
+/** The title as plain text, for link previews and the share sheet. */
+export function replayTitleText(h) {
+  return `${h.team} ${h.goals} - ${h.otherGoals} ${h.other} \u2014 ${h.scorer}${h.assists.length ? ` assisted by ${h.assists.join(', ')}` : ' (unassisted)'}`;
+}
+
+/** The standalone page for one goal ("<gameId>/<eventId>"), relative to the current site. */
+export function replayPageUrl(replayId) {
+  const [game, goal] = String(replayId).split('/');
+  return new URL(`replay.html?game=${game}&goal=${goal}`, location.href).href;
+}
+
+/** The link people share: the Worker's /share page (it carries the goal's title for chat previews, then lands on the standalone page). Without a Worker, the page itself. */
+export function replayShareUrl(replayId) {
+  return LIVE_API ? `${LIVE_API.replace(/\/$/, '')}/share/${replayId}` : replayPageUrl(replayId);
+}
+
+function toast(text) {
+  const el = document.createElement('div');
+  el.className = 'hv-toast'; el.setAttribute('role', 'status'); el.textContent = text;
+  document.body.appendChild(el);
+  requestAnimationFrame(() => el.classList.add('on'));
+  setTimeout(() => { el.classList.remove('on'); setTimeout(() => el.remove(), 300); }, 1800);
+}
+
+/** Share the replay: the phone's share sheet where there is one, else copy the link. */
+export async function shareReplay(replayId, head) {
+  const url = replayShareUrl(replayId), title = head ? replayTitleText(head) : 'Goal replay';
+  if (navigator.share) {
+    try { await navigator.share({ title, url }); return; } catch (e) { if (e?.name === 'AbortError') return; }
+  }
+  try { await navigator.clipboard.writeText(url); toast('Link copied'); }
+  catch { window.prompt('Copy this link', url); }
+}
+
 const clockText = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
 
 const apiUrl = (path) => `${LIVE_API.replace(/\/$/, '')}/${path}`;

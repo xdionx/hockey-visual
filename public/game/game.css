@@ -1185,3 +1185,20 @@ main { padding: 0 0 48px; }
 .a-zone-k.dk tspan.sep { fill: #94a3b8; }
 .a-zone-n.zero.dk, .a-zone-l.zero.dk { fill: rgba(15,23,42,.5); }
 .a-zone-n.dk .a-zone-g { fill: #a16207; }
+
+/* Share a goal replay */
+.lb-head .lb-share { width: auto; height: auto; border-radius: 8px; padding: 5px 12px; font-size: 13px; font-weight: 600; background: #e11d48; }
+.lb-head .lb-share[hidden] { display: none; }
+.hv-toast { position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 20px); z-index: 10000; background: #111827; color: #fff; border: 1px solid #334155; border-radius: 10px; padding: 9px 16px; font-size: 14px; opacity: 0; transition: .25s; pointer-events: none; }
+.hv-toast.on { opacity: 1; transform: translate(-50%, 0); }
+/* Standalone replay page (replay.html) */
+.rpp { max-width: 1100px; margin: 0 auto; padding: 12px 12px 40px; }
+.rpp h1 { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 10px; font-size: 14px; font-weight: 400; line-height: 1.25; }
+.rpp .lb-frame.replay { border-radius: 12px; }
+.rpp-acts { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.rpp-acts .rpp-btn { background: #1e293b; color: #fff; border: 0; border-radius: 8px; padding: 9px 16px; font: inherit; font-size: 14px; font-weight: 600; text-decoration: none; cursor: pointer; }
+.rpp-acts .rpp-btn.pri { background: #e11d48; }
+.rpp-page { background: #0a0e17; color: #e8edf5; }
+.rpp-page .bar { background: #0a0e17; border-bottom: 1px solid #1e293b; }
+.rpp-page .bar .back { color: #9cc3ff; }
+.rpp-page .rpp .rp-t2 { color: #cbd5e1; }
