@@ -104,12 +104,13 @@ const toSec = (t) => { const m = /^(\d+):(\d\d)$/.exec(t ?? ''); return m ? Numb
 export function replayHead(game, g) {
   const scoringSide = game.away.abbrev === g.team ? 'away' : 'home', otherSide = scoringSide === 'away' ? 'home' : 'away';
   const withTotal = (name, n) => (n != null ? `${name} (${n})` : name);
-  const elapsed = toSec(g.time), len = /OT/.test(g.period) ? 300 : 1200;
+  const elapsed = toSec(g.time), len = /OT/.test(g.period) && game.gameType !== 3 ? 300 : 1200;
   return {
     team: g.team, goals: g.score?.[scoringSide], other: game[otherSide].abbrev, otherGoals: g.score?.[otherSide],
     scorer: withTotal(g.scorer.name, g.scorer.goalsToDate),
     assists: g.assists.map((a) => withTotal(a.name, a.assistsToDate)),
     period: ordinal(g.period), remain: elapsed == null ? null : Math.max(0, len - elapsed),
+    drop: g.drop && toSec(g.drop.time) != null ? { remain: Math.max(0, len - toSec(g.drop.time)), x: g.drop.x, y: g.drop.y } : null,
   };
 }
 
@@ -117,6 +118,56 @@ export function replayHead(game, g) {
 export function replayTitleHtml(h) {
   const line2 = `${esc(h.scorer)} ${h.assists.length ? `assisted by ${esc(h.assists.join(', '))}` : 'unassisted'}`;
   return `<span class="rp-t1"><b>${esc(h.team)} ${esc(h.goals)}</b> - ${esc(h.otherGoals)} ${esc(h.other)}</span><span class="rp-t2">${line2}</span>`;
+}
+
+const puckOf = (frames, i) => frames[i]?.['1'] ?? null;
+
+/** True when a puck position is inside the net: between the goal line and the back of the net at either end (a puck behind the net is further out), within its width. */
+const inNet = (p) => !!p && ((p[0] >= 2240 && p[0] <= 2322) || (p[0] >= 78 && p[0] <= 160)) && Math.abs(p[1] - 510) <= 50;
+
+/** The frame where the puck goes into the net (null if the tracking never shows it): the first frame of three in a row with the puck in the net. */
+export function goalFrameOf(frames) {
+  for (let i = 0; i + 2 < frames.length; i++) {
+    if (inNet(puckOf(frames, i)) && inNet(puckOf(frames, i + 1)) && inNet(puckOf(frames, i + 2))) return i;
+  }
+  return null;
+}
+
+/**
+ * The frame of the faceoff puck drop, or null when it isn't in the replay. The play-by-play says the drop came `delta` seconds (give or take
+ * a second) before the goal, so look that far back from the goal frame for the puck sitting on the faceoff dot and take the last frame
+ * it is still there. If the puck is not tracked until the drop, its first frame on the dot is the drop.
+ */
+export function dropFrameOf(frames, drop, goalFrame = null, delta = null) {
+  if (!drop) return null;
+  const onDot = (i) => { const p = puckOf(frames, i); return !!p && Math.hypot(p[0] - drop.x, p[1] - drop.y) <= 45; };
+  if (goalFrame != null && delta != null) {
+    const E = Math.round(goalFrame - delta * FPS);
+    let last = null;
+    for (let i = Math.max(0, E - 15); i <= Math.min(frames.length - 1, E + 15); i++) if (onDot(i)) last = i;
+    if (last != null) return last;
+  }
+  const first = frames.findIndex((f) => f['1']);
+  const p = first > 0 ? frames[first]['1'] : null;
+  return p && Math.hypot(p[0] - drop.x, p[1] - drop.y) <= 90 ? first : null;
+}
+
+/**
+ * Game clock for the replay as a function of frame: seconds remaining in the period. The play-by-play gives the goal's clock and the
+ * clock of the faceoff before it, both in whole seconds (the clock shows the ceiling of the true time left). The tracking gives the
+ * frames of the puck drop and of the goal, 10 per second. With both frames, the true time at the drop must satisfy both whole-second
+ * windows, so take the middle of what fits; with only the goal, centre the goal's second. Before the drop the clock is stopped.
+ */
+export function clockModel(head, goalFrame, dropFrame) {
+  const R1 = head.remain;
+  if (dropFrame != null && head.drop && goalFrame != null && goalFrame > dropFrame) {
+    const dt = (goalFrame - dropFrame) / FPS, R0 = head.drop.remain;
+    const lo = Math.max(R0 - 1, R1 - 1 + dt), hi = Math.min(R0, R1 + dt);
+    const r0 = lo < hi ? (lo + hi) / 2 : R0 - 0.5;
+    return (pos) => (pos <= dropFrame ? r0 : Math.max(R1 - 1, r0 - (pos - dropFrame) / FPS));
+  }
+  const g = goalFrame ?? 0;
+  return (pos) => (pos >= g ? R1 - 0.5 : R1 - 0.5 + (g - pos) / FPS);
 }
 
 const clockText = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
@@ -170,7 +221,9 @@ export function mountReplay(host, data, opts) {
     <label><input type="checkbox" class="rp-trail" checked> Trail</label><label><input type="checkbox" class="rp-smooth" checked> Smooth</label>${assistKeys.some(Boolean) ? '<label><input type="checkbox" class="rp-pass" checked> Passes</label>' : ''}</div>`;
   const q = (s) => host.querySelector(s);
   const clockEl = q('.rp-clock');
-  const goalFrame = raw.length - 1 - FPS * 1.2; // the banner used to start here: the puck is in the net
+  const goalFrame = goalFrameOf(raw) ?? Math.max(0, raw.length - 1 - FPS * 4); // the puck crossing the goal line (if the tracking lost the puck, about where goals sit in the sprite)
+  const dropFrame = clockHead?.drop ? dropFrameOf(raw, clockHead.drop, goalFrame, clockHead.drop.remain - clockHead.remain) : null;
+  const clockAt = clockHead ? clockModel(clockHead, goalFrame, dropFrame) : null;
   const canvas = q('.rp-canvas'), ctx = canvas.getContext('2d');
   const scrub = q('.rp-scrub'), play = q('.rp-play'), speed = q('.rp-speed'), trailBox = q('.rp-trail'), smoothBox = q('.rp-smooth'), passBox = q('.rp-pass');
   const legs = passLegs(raw, [...assistKeys.slice().reverse(), scorer].filter(Boolean));
@@ -265,7 +318,7 @@ export function mountReplay(host, data, opts) {
     const puck = at('1', pos);
     if (puck) { ctx.fillStyle = '#111'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(px(puck.x), py(puck.y), 10, 0, 7); ctx.fill(); ctx.stroke(); }
     if (clockEl) {
-      const left = clockHead.remain + Math.max(0, (goalFrame - pos) / FPS); // runs down with the play, stops when the puck crosses the line
+      const left = Math.max(0, Math.ceil(clockAt(Math.min(pos, goalFrame)) - 1e-9)); // the clock shows the ceiling of the time left; it stops when the puck crosses the line
       const t = `${clockHead.period}  ${clockText(left)}`;
       if (clockEl.textContent !== t) clockEl.textContent = t;
       clockEl.classList.toggle('done', pos >= goalFrame);

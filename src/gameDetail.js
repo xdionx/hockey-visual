@@ -484,7 +484,19 @@ function visualizerUrl(gameId, ppt) {
   return m && gameId ? `https://www.nhl.com/ppt-replay/goal/${gameId}/${m[1]}` : null;
 }
 
-function scoring(landing) {
+/** The faceoff that started the play ending in this goal (last faceoff before it, same period): its clock time and spot in tracking units, so the replay can start the game clock at the puck drop. */
+function dropBefore(pbp, replay) {
+  const id = Number(/\/(\d+)$/.exec(replay ?? '')?.[1]);
+  const plays = pbp?.plays ?? [];
+  const goal = plays.find((e) => e.eventId === id && e.typeDescKey === 'goal');
+  if (!goal) return null;
+  const face = plays.filter((e) => e.typeDescKey === 'faceoff' && e.periodDescriptor?.number === goal.periodDescriptor?.number && e.sortOrder < goal.sortOrder).at(-1);
+  const d = face?.details;
+  if (!face || typeof d?.xCoord !== 'number' || typeof d?.yCoord !== 'number') return null;
+  return { time: clockTime(face.timeInPeriod), x: Math.round((100 + d.xCoord) * 12), y: Math.round((42.5 - d.yCoord) * 12) };
+}
+
+function scoring(landing, pbp = null) {
   const out = [];
   for (const p of landing?.summary?.scoring ?? []) {
     for (const g of p.goals ?? []) {
@@ -503,6 +515,7 @@ function scoring(landing) {
         // NHL.com's goal visualizer (puck and player tracking replay), when tracking exists.
         visualizer: visualizerUrl(landing.id, g.pptReplayUrl),
         replay: replayId(landing.id, g.pptReplayUrl),
+        drop: dropBefore(pbp, replayId(landing.id, g.pptReplayUrl)),
       });
     }
   }
@@ -661,7 +674,7 @@ export function normalizeGameDetail({ box, landing = null, rightRail = null, pbp
     linescore: linescore(box, rightRail),
     teamStats: [...teamStats(rightRail), ...finishingStats(shots, pbp), ...momentumStats(momentum)],
     periodStats: periodStats(pbp, shots, roster),
-    scoring: scoring(landing),
+    scoring: scoring(landing, pbp),
     shootout: shootout(landing),
     penalties: penalties(landing),
     threeStars: threeStars(landing),

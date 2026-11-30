@@ -60,3 +60,33 @@ test('replay title and clock head for a goal', async () => {
   assert.match(replayTitleHtml(replayHead(game, { ...g, assists: [] })), /unassisted/);
   assert.equal(replayHead(game, { ...g, period: 'OT', time: '1:00' }).remain, 240);
 });
+
+test('goal frame, puck drop and clock follow the tracking and the play-by-play', async () => {
+  const { goalFrameOf, dropFrameOf, clockModel } = await import('../public/game/replay.js');
+  // 3rd period goal at 19:50 (10 s left), faceoff at 19:46 (14 s left) at a dot near (372, 774). The puck appears at frame 65 on the dot and is in the net at frame 97.
+  const frames = [];
+  for (let i = 0; i < 140; i++) {
+    const f = {};
+    if (i >= 65) f['1'] = i < 90 ? [396 + (i - 65) * 12, 770] : i < 97 ? [680 - (i - 90) * 80, 535] : [114 + (i - 97) * 3, 541];
+    frames.push(f);
+  }
+  assert.equal(goalFrameOf(frames), 97);
+  const drop = { remain: 14, x: 372, y: 774 };
+  assert.equal(dropFrameOf(frames, drop), 65); // puck first appears on the dot
+  const d2 = dropFrameOf(frames, drop, 97, 4);
+  assert.ok(d2 >= 65 && d2 <= 67, 'with the goal frame and the 4 s gap: the last frame the puck is still on the dot');
+  assert.equal(dropFrameOf(frames, { remain: 14, x: 1200, y: 510 }), null); // puck first seen away from the dot
+  const head = { remain: 10, drop };
+  const at = clockModel(head, 97, 65);
+  assert.equal(Math.ceil(at(0)), Math.ceil(at(65)), 'clock is stopped before the drop');
+  assert.ok(at(65) <= 14 && at(65) > 13, 'starts inside the faceoff second');
+  assert.equal(Math.ceil(at(97)), 10, 'shows the goal time at the goal');
+  assert.ok(at(80) < at(70), 'runs down');
+  // OT goal with no drop in the window: runs down into the goal's second
+  const ot = clockModel({ remain: 280, drop: null }, 90, null);
+  assert.equal(Math.ceil(ot(90)), 280);
+  assert.equal(Math.ceil(ot(0)), 289);
+  assert.equal(Math.ceil(ot(120)), 280, 'frozen after the goal');
+  // no tracked puck in the net: no goal frame
+  assert.equal(goalFrameOf([{ 1: [1200, 510] }, {}]), null);
+});
