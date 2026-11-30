@@ -399,3 +399,14 @@ test('goals carry the replay id and the NHL.com fallback link', () => {
   assert.equal(g.visualizer, 'https://www.nhl.com/ppt-replay/goal/2026020312/76');
   assert.equal(game.scoring.at(-1).replay, null);
 });
+
+test('goals carry the faceoff that started the play, with its clock and spot in tracking units', () => {
+  const pbp = load('pbp');
+  const goal = pbp.plays.find((e) => e.eventId === 76);
+  const face = pbp.plays.filter((e) => e.typeDescKey === 'faceoff' && e.periodDescriptor.number === goal.periodDescriptor.number && e.sortOrder < goal.sortOrder).at(-1);
+  const d = game.scoring[0].drop;
+  assert.equal(d.time, face.timeInPeriod.replace(/^0(?=\d:)/, ''));
+  assert.equal(d.x, Math.round((100 + face.details.xCoord) * 12));
+  assert.equal(d.y, Math.round((42.5 - face.details.yCoord) * 12));
+  assert.equal(game.scoring.at(-1).drop, null); // no replay id, no faceoff lookup
+});
