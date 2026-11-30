@@ -80,9 +80,9 @@ export function passLegs(frames, chain) {
 }
 
 /** Track keys of the players on the ice in the last frame (the puck, key "1", is not one). */
-export function onIceKeys(frames, players) {
-  const last = frames[frames.length - 1] ?? {};
-  return Object.keys(last).filter((k) => k !== '1' && players[k]);
+export function onIceKeys(frames, players, at = frames.length - 1) {
+  const f = frames[Math.max(0, Math.min(at, frames.length - 1))] ?? {};
+  return Object.keys(f).filter((k) => k !== '1' && players[k]);
 }
 
 /** Which team's players are on the left half of the picture: the one with the lower average x in the first frame. */
@@ -240,9 +240,11 @@ export function mountReplay(host, data, opts) {
   const role = new Map([[scorer, 'G'], ...assistKeys.map((k, i) => [k, 'A' + (i + 1)])]);
   const teams = [...new Set(Object.values(players).map((v) => v[0]))];
   const left = leftTeam(raw, players) ?? teams[0];
+  // The sprite runs several seconds past the goal and line changes happen then, so read the lists at the goal itself.
+  const listFrame = goalFrameOf(raw) ?? Math.max(0, raw.length - 1 - FPS * 4);
   const panelHtml = (team) => {
     if (!team || !roster.size) return '';
-    const rows = onIceKeys(raw, players).filter((k) => players[k][0] === team).map((k) => {
+    const rows = onIceKeys(raw, players, listFrame).filter((k) => players[k][0] === team).map((k) => {
       const [, num, id] = players[k], r = roster.get(id), pos = r?.[2] ?? '';
       return { k, num, name: r?.[1] ?? `#${num}`, pos, g: pos === 'G', img: r?.[3] ?? null };
     }).sort((a, b) => ('CLRD'.indexOf(a.pos[0]) === -1 ? 9 : 'CLRD'.indexOf(a.pos[0])) - ('CLRD'.indexOf(b.pos[0]) === -1 ? 9 : 'CLRD'.indexOf(b.pos[0])) || a.num - b.num).sort((a, b) => a.g - b.g);
