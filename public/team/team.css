@@ -21,7 +21,6 @@
 .t-tabs button { font:700 16px "Barlow Condensed"; letter-spacing:.07em; text-transform:uppercase; color:var(--muted); background:none; border:1px solid transparent; padding:7px 14px; border-radius:8px; cursor:pointer; white-space:nowrap; }
 .t-tabs button[aria-pressed=true] { color:#fff; background:var(--deep); border-color:color-mix(in srgb, var(--team) 60%, transparent); }
 .t-tabs .t-sp { flex:1; }
-.t-tabs select { background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:6px 8px; font:inherit; font-size:13px; }
 section.t-sec { margin-top:22px; }
 .t-page h2 { font:700 18px "Barlow Condensed"; letter-spacing:.08em; text-transform:uppercase; color:#7dd3fc; margin:0 0 10px; display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
 .t-page h2 small { font:400 13px Inter; letter-spacing:0; text-transform:none; color:var(--muted); }
@@ -139,8 +138,7 @@ table.t-ro { width:100%; border-collapse:collapse; font-variant-numeric:tabular-
   .t-tile .t-v { font-size:26px; }
   .t-next5 { display:flex; }
   .t-next5 .t-ng { min-width:88px; }
-  .t-tabs select { display:none; }
-}
+  }
 
 .t-logo-img { width:84px; height:84px; object-fit:contain; background:rgba(255,255,255,.08); border-radius:50%; padding:10px; border:2px solid rgba(255,255,255,.2); }
 .t-logo-fallback { display:grid; place-items:center; font:800 28px "Barlow Condensed"; color:#fff; padding:0; }
@@ -159,3 +157,8 @@ table.t-ro { width:100%; border-collapse:collapse; font-variant-numeric:tabular-
 .t-ic { display:grid; grid-template-columns:44px 1fr auto; gap:12px; align-items:center; background:var(--card); border:1px solid var(--line); border-left:4px solid var(--team); border-radius:12px; padding:10px 14px; color:var(--text) !important; }
 .t-ic b { display:block; font-size:15px; } .t-ic small { color:var(--muted); font-size:12.5px; } .t-ic em { font:800 22px "Barlow Condensed"; color:var(--muted); font-style:normal; }
 .t-ic-logo { width:44px; height:44px; object-fit:contain; }
+
+.t-pick { display:inline-flex !important; align-items:center; gap:8px; flex:none; background:var(--card) !important; border:1px solid var(--line) !important; border-radius:10px !important; padding:5px 12px 5px 8px !important; color:var(--text) !important; }
+.t-pick b { font:800 17px "Barlow Condensed"; letter-spacing:.06em; } .t-pick i { font-style:normal; color:var(--muted); font-size:12px; }
+.t-pk-logo { width:26px; height:26px; object-fit:contain; flex:none; }
+.t-pk-logo.logo-fallback { display:inline-grid; place-items:center; font:800 10px "Barlow Condensed"; color:#cbd5e1; background:#1e293b; border-radius:50%; }

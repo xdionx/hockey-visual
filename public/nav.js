@@ -1,5 +1,6 @@
 // Site menu, shared by every page: Scores, Standings, Momentum stats (with its five views) and the Simulator.
 import './modal.js';
+import './teamPicker.js';
 // Injected at the top of <body>; links are relative, so it works at the site root and under /test/.
 const path = location.pathname.split('/').pop() || 'index.html';
 const view = new URLSearchParams(location.search).get('view');

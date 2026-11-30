@@ -29,3 +29,22 @@
    scroll inside rather than spill above or below. dvh follows the phone's toolbars; vh is the fallback. */
 dialog:modal { position: fixed; inset: 0; margin: auto; max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); overflow: auto; overscroll-behavior: contain; }
 html.hv-modal-open, html.hv-modal-open body { overflow: hidden; }
+
+/* Team picker (teamPicker.js): selects labelled "Team" are replaced on screen by a button that opens a two-column logo + tricode dialog. */
+select.tp-native { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; overflow: hidden; }
+.tp-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 3px 10px 3px 8px; border: 0; border-radius: 4px; background: #1e293b; color: #fff; font: 700 14px "Barlow Condensed", sans-serif; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
+.tp-btn:disabled { opacity: .5; cursor: default; }
+.tp-btn:focus-visible { outline: 2px solid #60a5fa; outline-offset: 1px; }
+.tp-btn b { font-weight: 800; font-size: 15px; } .tp-btn i { font-style: normal; color: #94a3b8; font-size: 11px; }
+.tp-logo { width: 24px; height: 24px; object-fit: contain; flex: none; }
+dialog.tp-dlg { background: #111827; color: #f1f5f9; border: 1px solid #1f2937; border-radius: 16px; padding: 0; width: min(520px, calc(100vw - 24px)); font-family: Inter, system-ui, sans-serif; }
+dialog.tp-dlg::backdrop { background: rgba(2, 6, 14, .7); }
+.tp-h { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid #1f2937; font: 800 20px "Barlow Condensed", sans-serif; letter-spacing: .06em; text-transform: uppercase; position: sticky; top: 0; background: #111827; z-index: 1; }
+.tp-x { background: none; border: 0; color: #8b95a7; font-size: 28px; line-height: 1; width: 44px; height: 44px; cursor: pointer; margin: -8px -10px -8px 0; }
+.tp-g { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 10px; }
+.tp-dlg .tp-i { display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; align-items: center; min-height: 46px; padding: 6px 10px; border-radius: 10px; border: 1px solid #1f2937; border-left: 4px solid var(--team, #334155); background: #0f1522; color: #f1f5f9; text-decoration: none; }
+.tp-dlg .tp-i b { font: 800 18px "Barlow Condensed", sans-serif; letter-spacing: .06em; } .tp-i small { color: #8b95a7; font-size: 12px; }
+.tp-i:hover, .tp-i:focus-visible { background: #1e293b; outline: none; }
+.tp-i.tp-cur { background: #1e293b; border-color: var(--team, #60a5fa); box-shadow: inset 0 0 0 1px var(--team, #60a5fa); }
+.tp-i .tp-logo { width: 30px; height: 30px; }
+.tp-i.tp-all { grid-column: 1 / -1; grid-template-columns: 1fr; text-align: center; }
