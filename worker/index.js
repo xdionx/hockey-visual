@@ -10,16 +10,21 @@
 //   finished, 2 or more days old ................... 30 days (never changes)
 //
 // Routes: /players/<playerId>.json (profile, seasons, last 5 games; 30 minutes), /edge/<playerId>.json (NHL EDGE tracking for skaters; 6 hours), /sat/<gameId>.json (shot attempts per team, for the Scores page), /latest.json, /scores/<YYYY-MM-DD>.json, /games/<gameId>.json, /raw/<gameId>.json (the raw
-// NHL responses, for the replay simulator), /replay/<gameId>/<eventId>.json (puck and player tracking for one goal, 30 days)
+// NHL responses, for the replay simulator), /replay/<gameId>/<eventId>.json (puck and player tracking for one goal, 30 days),
+// /share/<gameId>/<eventId> (HTML link-preview page for a shared goal replay, then on to the standalone replay page)
 import { normalizeScoreboard } from '../src/normalize.js';
 import { normalizeGameDetail } from '../src/gameDetail.js';
 import { shotAttempts } from '../src/sat.js';
 import { normalizePlayer } from '../src/player.js';
 import { slimSkaterEdge } from '../src/edgeSkater.js';
+import { shareMeta, shareHtml } from '../src/replayShare.js';
 
 // Bump this whenever the shape or wording of what src/ produces changes (labels, new fields):
 // finished games are cached at the edge for 30 days, so old answers must be left behind.
 const CACHE_VERSION = 10;
+
+// The public site, where shared replay links land (GitHub Pages).
+const SITE = 'https://xdionx.github.io/hockey-visual/';
 
 const NHL = 'https://api-web.nhle.com/v1';
 const SECOND = 1;
@@ -82,6 +87,10 @@ async function nhlToday() {
 
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, OPTIONS' };
 
+function html(body, ttl) {
+  return new Response(body, { headers: { ...CORS, 'content-type': 'text/html; charset=utf-8', 'cache-control': ttl <= 5 ? 'no-store' : `public, max-age=${Math.min(ttl, 300)}` } });
+}
+
 function json(body, ttl) {
   return new Response(JSON.stringify(body), {
     headers: {
@@ -124,6 +133,14 @@ async function build(path) {
     const j = await nhl(`player/${m[1]}/game-log/${m[2]}/${m[3]}`);
     const games = (j.gameLog ?? []).filter((g) => g.goals || g.assists).map((g) => ({ id: g.gameId, date: g.gameDate, home: g.homeRoadFlag === 'H', opp: g.opponentAbbrev, g: g.goals, a: g.assists }));
     return { body: { games }, ttl: 60 * 60 };
+  }
+  m = path.match(/^\/share\/(\d{10})\/(\d{1,4})$/);
+  if (m) {
+    // The page a shared replay link opens: preview tags for chat apps, then on to the standalone page.
+    const out = await build(`/games/${m[1]}.json`);
+    const meta = out && shareMeta(out.body, `${m[1]}/${m[2]}`);
+    if (!meta) return null;
+    return { html: shareHtml(meta, { target: `${SITE}replay.html?game=${m[1]}&goal=${m[2]}`, image: `${SITE}icons/apple-touch-icon.png` }), ttl: out.ttl };
   }
   m = path.match(/^\/replay\/(\d{10})\/(\d{1,4})\.json$/);
   if (m) {
@@ -180,7 +197,7 @@ export default {
     try {
       const out = await build(url.pathname);
       if (!out) return new Response(JSON.stringify({ error: 'not found' }), { status: 404, headers: { ...CORS, 'content-type': 'application/json' } });
-      const res = json(out.body, out.ttl);
+      const res = out.html ? html(out.html, out.ttl) : json(out.body, out.ttl);
       if (cache) {
         // The edge copy lives for the full TTL even when browsers are told not to store it.
         const edge = new Response(res.clone().body, res);
