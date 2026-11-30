@@ -249,7 +249,7 @@ export function mountReplay(host, data, opts) {
     const cls = (k) => role.get(k) === 'G' ? ' rp-scorer' : role.has(k) ? ' rp-assist' : '';
     const tag = (k, pos) => role.get(k) === 'G' ? `${pos} · goal` : role.has(k) ? `${pos} · assist ${role.get(k)[1]}` : pos;
     return `<div class="rp-panel"><div class="rp-ph" style="background:${esc(colorOf(team))}">${esc(team)} on ice</div>${rows.map((r) =>
-      `<div class="rp-row${cls(r.k)}"><span class="rp-av${r.g ? ' g' : ''}${role.get(r.k) === 'G' ? ' sc' : ''}" style="--tc:${esc(colorOf(team))}">${r.img ? `<span class="rp-face"><img src="${esc(r.img)}" alt="" loading="lazy" onerror="this.parentNode.remove()"></span>` : ''}<b>${esc(r.num)}</b></span><span class="rp-nm"><b>${esc(r.name)}</b><i>${esc(tag(r.k, r.pos))}</i></span></div>`).join('')}</div>`;
+      `<div class="rp-row${cls(r.k)}"><span class="rp-av${r.g ? ' g' : ''}${role.get(r.k) === 'G' ? ' sc' : ''}${r.img ? '' : ' np'}" style="--tc:${esc(colorOf(team))}">${r.img ? `<span class="rp-face"><img src="${esc(r.img)}" alt="" loading="lazy" onerror="this.parentNode.parentNode.classList.add('np');this.parentNode.remove()"></span>` : ''}<b>${esc(r.num)}</b></span><span class="rp-nm"><b>${esc(r.name)}</b><i>${esc(tag(r.k, r.pos))}</i></span></div>`).join('')}</div>`;
   };
   const other = teams.find((t) => t !== left);
   const lists = roster.size ? [panelHtml(left), panelHtml(other)] : ['', ''];
