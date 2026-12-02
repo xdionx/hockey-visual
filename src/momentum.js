@@ -360,6 +360,21 @@ export function computeMomentum(pbp, awayId, gameEnd = null, W = MOMENTUM_WEIGHT
 export const ON_ICE_WEIGHTS = { goal: 1, sog: 1, miss: 0.5, block: 0.35 };
 const ATTEMPT_KIND = { goal: 'goal', 'shot-on-goal': 'sog', 'missed-shot': 'miss', 'blocked-shot': 'block' };
 
+// What an average team allows per second while killing a penalty (2024-27, same weights as above): weighted attempts
+// and goals against, 4 skaters v 5 and 3 v 5. A penalty killer is judged against this, never docked for the situation.
+export const PK_BASELINE = { '4v5': { ca: 73.5 / 3600, ga: 7.2 / 3600 }, '3v5': { ca: 143 / 3600, ga: 23 / 3600 } };
+export const PK_WEIGHTS = { attempt: 0.05, goal: 0.15 };
+
+/** Skater count for one side from situationCode "1451" (away goalie, away skaters, home skaters, home goalie), or null with a net empty. */
+function pkKey(code, isAway) {
+  const s = String(code ?? '');
+  if (s.length !== 4) return null;
+  const [ag, as, hs, hg] = s.split('').map(Number);
+  if (!ag || !hg) return null;
+  const [us, them] = isAway ? [as, hs] : [hs, as];
+  return us < them ? `${us}v${them}` : null;
+}
+
 /**
  * For every skater with shift data: weighted shot attempts for and against while on the ice,
  * and goals for and against. Returns null when there are no shifts (e.g. the stats API was down).
@@ -377,9 +392,27 @@ export function onIceAttempts(pbp, shiftsRaw, goalieIds = new Set()) {
   const rosterTeam = new Map((pbp?.rosterSpots ?? []).map((r) => [r.playerId, r.teamId]));
   const out = new Map();
   const get = (id) => {
-    if (!out.has(id)) out.set(id, { cf: 0, ca: 0, gf: 0, ga: 0 });
+    if (!out.has(id)) out.set(id, { cf: 0, ca: 0, gf: 0, ga: 0, pkSec: 0, pkCa: 0, pkGa: 0, pkExpCa: 0, pkExpGa: 0 });
     return out.get(id);
   };
+  // Penalty-kill state by second for each side: the situation code of the latest event at or before that second.
+  const timed = (pbp?.plays ?? []).filter((p) => p.situationCode && p.periodDescriptor?.periodType !== 'SO').map((p) => ({ t: elapsedOf(p), code: p.situationCode })).sort((a, b) => a.t - b.t);
+  const awayId = pbp?.awayTeam?.id;
+  const horizon = Math.max(3600, ...timed.map((e) => e.t)) + 2;
+  const pkSide = { away: new Array(horizon).fill(null), home: new Array(horizon).fill(null) };
+  { let i = 0; let a = null; let h = null;
+    for (let t = 0; t < horizon; t++) { while (i < timed.length && timed[i].t <= t) { a = pkKey(timed[i].code, true); h = pkKey(timed[i].code, false); i++; } pkSide.away[t] = a; pkSide.home[t] = h; } }
+  const pkAt = (team, t) => pkSide[team === awayId ? 'away' : 'home'][Math.min(Math.max(0, Math.floor(t)), horizon - 1)];
+  for (const [per, list] of byPeriod) {
+    for (const sh of list) {
+      const row = get(sh.id);
+      for (let t = sh.start + (per - 1) * 1200; t < sh.end + (per - 1) * 1200; t++) {
+        const k = pkAt(sh.team, t);
+        if (!k || !PK_BASELINE[k]) continue;
+        row.pkSec++; row.pkExpCa += PK_BASELINE[k].ca; row.pkExpGa += PK_BASELINE[k].ga;
+      }
+    }
+  }
   for (const p of pbp?.plays ?? []) {
     const kind = ATTEMPT_KIND[p.typeDescKey];
     if (!kind || p.periodDescriptor?.periodType === 'SO') continue;
@@ -392,10 +425,17 @@ export function onIceAttempts(pbp, shiftsRaw, goalieIds = new Set()) {
     for (const s of byPeriod.get(p.periodDescriptor.number) ?? []) {
       if (!(s.start < t && t <= s.end) && !(t === 0 && s.start === 0)) continue;
       const row = get(s.id);
-      if (s.team === team) { row.cf += w; if (kind === 'goal') row.gf++; } else { row.ca += w; if (kind === 'goal') row.ga++; }
+      if (s.team === team) { row.cf += w; if (kind === 'goal') row.gf++; } else {
+        row.ca += w; if (kind === 'goal') row.ga++;
+        // Against while his team is shorthanded: judged against the average kill below, not charged. A goal ends the penalty, so look just before it.
+        if (pkAt(s.team, kind === 'goal' ? Math.max(0, elapsedOf(p) - 1) : elapsedOf(p))) { row.pkCa += w; if (kind === 'goal') row.pkGa++; }
+      }
     }
   }
   for (const r of out.values()) {
+    // Reward-only: better than an average kill earns a plus (more minutes, more plus); average or worse is 0, never a minus.
+    r.pkCredit = round(Math.max(0, (r.pkExpCa - r.pkCa) * PK_WEIGHTS.attempt + (r.pkExpGa - r.pkGa) * PK_WEIGHTS.goal), 3);
+    r.pkExpCa = round(r.pkExpCa, 2); r.pkExpGa = round(r.pkExpGa, 2); r.pkCa = round(r.pkCa, 2);
     r.cf = round(r.cf, 2);
     r.ca = round(r.ca, 2);
     r.pct = r.cf + r.ca ? round((100 * r.cf) / (r.cf + r.ca), 1) : null;
