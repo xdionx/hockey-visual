@@ -124,7 +124,7 @@ test('drawing a penalty earns the power play it created', async () => {
   assert.ok(earned > 1.2, `earned ${earned}`);
 });
 
-test('shorthanded goals swing momentum 1.5x more than other goals', async () => {
+test('shorthanded goals swing momentum 1.5x more than other goals, power-play goals less', async () => {
   const { pushes } = await import('../src/momentum.js');
   const goal = (code, owner) => ({ typeDescKey: 'goal', situationCode: code, timeInPeriod: '05:00', periodDescriptor: { number: 1, periodType: 'REG' }, details: { eventOwnerTeamId: owner, scoringPlayerId: 1 } });
   // The first goal, and goals that tie or take the lead, count more; so go two down first and score the 2-1 goal.
@@ -133,7 +133,7 @@ test('shorthanded goals swing momentum 1.5x more than other goals', async () => 
   const pp = second('1541');
   const ev = second('1551');
   assert.equal(sh.w, 4.5);
-  assert.equal(pp.w, 3);
+  assert.ok(Math.abs(pp.w - 3 * 0.35) < 1e-9, 'a power-play goal counts 0.35x');
   assert.equal(ev.w, 3);
 });
 
@@ -459,4 +459,35 @@ test('penalty kill is reward-only: shorthanded attempts against are not charged,
   assert.equal(skaterGameScore({ ...base, onIce: bad }).parts.onIce, 0);
   // Even-strength results still count in full.
   assert.ok(skaterGameScore({ ...base, onIce: { ...bad, ca: 40, ga: 4 } }).parts.onIce < 0);
+});
+
+test('power-play chances and goals are discounted; a shorthanded goal against on the PP costs extra; the PK plus is doubled', async () => {
+  const { onIceAttempts, PP_ATTEMPT_MULT, PP_GOAL_MULT } = await import('../src/momentum.js');
+  const { skaterGameScore } = await import('../src/gameDetail.js');
+  const play = (typeDescKey, timeInPeriod, situationCode, details = {}) => ({ typeDescKey, timeInPeriod, situationCode, periodDescriptor: { number: 1, periodType: 'REG' }, details });
+  // Away (team 1) has the power play (5 skaters v 4 = "1541"): it scores, then allows a shorthanded goal.
+  const pbp = {
+    awayTeam: { id: 1 }, homeTeam: { id: 2 },
+    rosterSpots: [{ playerId: 10, teamId: 1 }, { playerId: 20, teamId: 2 }],
+    plays: [
+      play('faceoff', '00:00', '1551'),
+      play('shot-on-goal', '03:00', '1541', { shootingPlayerId: 10, eventOwnerTeamId: 1, xCoord: 60, yCoord: 30 }),
+      play('goal', '04:00', '1541', { scoringPlayerId: 10, eventOwnerTeamId: 1 }),
+      play('goal', '06:00', '1541', { scoringPlayerId: 20, eventOwnerTeamId: 2 }),
+    ],
+  };
+  const shifts = { data: [{ playerId: 10, teamId: 1, period: 1, startTime: '00:00', endTime: '20:00', typeCode: 517 }] };
+  const row = onIceAttempts(pbp, shifts).get(10);
+  assert.equal(row.ppGf, 1);
+  assert.equal(row.ppGa, 1);
+  assert.ok(row.ppCf > 0 && row.ppCf === row.cf);
+  const base = { goals: 0, a1: 0, a2: 0, sog: 0, blocks: 0, penaltiesDrawn: 0, penaltiesTaken: 0, fow: 0, fol: 0, plusMinus: 0 };
+  const plain = skaterGameScore({ ...base, onIce: { ...row, ppCf: 0, ppGf: 0, ppGa: 0 } }).parts.onIce;
+  const adj = skaterGameScore({ ...base, onIce: row }).parts.onIce;
+  const expected = -(row.cf * (1 - PP_ATTEMPT_MULT)) * 0.05 - (1 - PP_GOAL_MULT) * 0.15 - 0.15;
+  assert.ok(Math.abs(adj - plain - expected) < 0.01, `${adj} vs ${plain} ${expected}`);
+  // Scoring: a power-play goal is worth PP_GOAL_MULT of an even-strength one.
+  const ev = skaterGameScore({ ...base, goals: 1 }).parts.scoring;
+  const pp = skaterGameScore({ ...base, goals: 1, ppG: 1 }).parts.scoring;
+  assert.ok(Math.abs(pp - ev * PP_GOAL_MULT) < 0.01);
 });

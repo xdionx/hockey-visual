@@ -104,7 +104,7 @@ export function scoreGame(pbp, version) {
     if (e.kind !== 'goal') v *= mult;
     mom[e.team] += v;
     if (e.kind === 'goal') {
-      if (version.goalAsShot) ng[e.team] += shotValueOfGoal(e, version) * mult;
+      if (version.goalAsShot) ng[e.team] += shotValueOfGoal(e, version) * mult * (e.ppMult !== 1 ? version.weights?.ppShotMult ?? MOMENTUM_WEIGHTS.ppShotMult ?? 1 : 1);
       goals[e.team]++;
     } else if (e.kind !== 'pp-goal-against') ng[e.team] += v;
   }
