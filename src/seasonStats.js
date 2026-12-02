@@ -37,7 +37,8 @@ import { tierOf } from './impact.js';
 // 9: deficiencies v2: skater penalties taken / drawn (pen, pd, pim), giveaways and takeaways (gv, tk), faceoffs (fw, fl);
 //    goalie shots and goals inside / outside the home plate (psa, pga, osa, oga) and perimeter goals (sf); game rows get
 //    power-play chances and goals for each side (appo, apg, hppo, hpg).
-export const SEASON_VERSION = 13;
+// 14: power-play shots and goals count less in momentum (ppShotMult 0.55, ppGoalMult 0.35).
+export const SEASON_VERSION = 14;
 
 /** First season we keep on-ice shot attempts for (shift charts; the Team deficiencies tab starts here too). */
 export const FIRST_SHIFT_SEASON = 20202021;
