@@ -71,10 +71,17 @@ export const plateMult = (d, bonus = HOME_PLATE_BONUS) => {
 export const MOMENTUM_WEIGHTS = {
   goal: 3, sog: 1, miss: 0.35, blockedShooter: 0.2, blocker: 0.2, firstGoalMult: 1.5, tieOrLeadMult: 1.25, plate: 3,
   faceoff: { O: 0, N: 0, D: 0 }, takeaway: 0, giveaway: 0, hit: 0,
+  // Chances on the power play are cheaper than at even strength: a team takes ~73 attempts/60 on the PP against ~40 at EV
+  // and scores ~3x as often, so PP attempts count 0.55x and PP goals 0.35x. Old lab versions leave these out (1x).
+  ppShotMult: 0.55, ppGoalMult: 0.35,
   shorthandedGoalMult: 1.5, penaltyDrawn: 1, powerPlayTick: 0.1, penaltyKilled: 2.5, powerPlayGoalAgainst: 1.5, powerPlayGoalDrawn: 0.75,
   fighterCredit: 0.5, fightSpark: 1,
   majorMult: 2.5, gameMisconduct: 2, gameMisconductTeam: 0.5, misconductBase: 0.15, misconductPerPoint: 0.08, misconductMax: 1.2,
 };
+export const PP_ATTEMPT_MULT = MOMENTUM_WEIGHTS.ppShotMult;
+export const PP_GOAL_MULT = MOMENTUM_WEIGHTS.ppGoalMult;
+/** An extra charge for letting in a shorthanded goal on your own power play, on top of an ordinary goal against. */
+export const SH_GOAL_AGAINST_EXTRA = 1;
 const HALF_LIFE = 75; // seconds
 const DECAY = Math.LN2 / HALF_LIFE;
 const SWING_BONUS = 1.5;
@@ -94,6 +101,12 @@ function strength(code) {
   const s = String(code ?? '');
   if (s.length !== 4) return null;
   return { awayGoalie: +s[0], away: +s[1], home: +s[2], homeGoalie: +s[3] };
+}
+
+/** True when `side` ('away' | 'home') has more skaters than the other team with both goalies in, per situationCode. */
+export function onPowerPlay(code, side) {
+  const st = strength(code);
+  return Boolean(st && st.awayGoalie && st.homeGoalie && (side === 'away' ? st.away > st.home : st.home > st.away));
 }
 
 /** Power plays: stretches where both goalies are in and one team has more skaters. */
@@ -142,7 +155,11 @@ export function pushes(plays, awayId, rosterTeam, W = MOMENTUM_WEIGHTS) {
     const owner = d.eventOwnerTeamId != null ? sideOf(d.eventOwnerTeamId) : null;
     const add = (team, w, kind, credits = [], debit = null) => out.push({ t, team, w, kind, credits, debit, period: p.periodDescriptor.number, time: p.timeInPeriod });
     // Shots keep where they came from, so model experiments (scripts/model-lab.js) can weigh them differently.
-    const shot = (team, w, kind, credits) => out.push({ t, team, w, kind, credits, debit: null, period: p.periodDescriptor.number, time: p.timeInPeriod, x: d.xCoord, y: d.yCoord, shotType: d.shotType, sit: p.situationCode });
+    const shot = (team, w, kind, credits) => {
+      const pp = team && onPowerPlay(p.situationCode, team);
+      const mult = pp ? (kind === 'goal' ? W.ppGoalMult ?? 1 : W.ppShotMult ?? 1) : 1;
+      out.push({ t, team, w: w * mult, kind, credits, debit: null, period: p.periodDescriptor.number, time: p.timeInPeriod, x: d.xCoord, y: d.yCoord, shotType: d.shotType, sit: p.situationCode, ppMult: pp ? mult : 1 });
+    };
     switch (p.typeDescKey) {
       case 'goal': {
         const credits = [{ id: d.scoringPlayerId, share: d.assist1PlayerId ? 0.6 : 1 }];
@@ -281,7 +298,7 @@ export function computeMomentum(pbp, awayId, gameEnd = null, W = MOMENTUM_WEIGHT
       level[e.team] += e.w;
       totals[e.team] += e.w;
       // A goal still counts as the shot on goal it was (like SAT counts it as an attempt).
-      if (e.kind === 'goal') noGoals[e.team] += W.sog * plateMult({ xCoord: e.x, yCoord: e.y }, W.plate ?? HOME_PLATE_BONUS);
+      if (e.kind === 'goal') noGoals[e.team] += W.sog * plateMult({ xCoord: e.x, yCoord: e.y }, W.plate ?? HOME_PLATE_BONUS) * (e.ppMult !== 1 ? W.ppShotMult ?? 1 : 1);
       else if (e.kind !== 'pp-goal-against') noGoals[e.team] += e.w;
     }
     decayTo(t);
@@ -364,6 +381,8 @@ const ATTEMPT_KIND = { goal: 'goal', 'shot-on-goal': 'sog', 'missed-shot': 'miss
 // and goals against, 4 skaters v 5 and 3 v 5. A penalty killer is judged against this, never docked for the situation.
 export const PK_BASELINE = { '4v5': { ca: 73.5 / 3600, ga: 7.2 / 3600 }, '3v5': { ca: 143 / 3600, ga: 23 / 3600 } };
 export const PK_WEIGHTS = { attempt: 0.05, goal: 0.15 };
+/** Killing a penalty well is worth double the plain shot-and-goal difference (Dion: a bigger boost on the PK). */
+export const PK_CREDIT_MULT = 2;
 
 /** Skater count for one side from situationCode "1451" (away goalie, away skaters, home skaters, home goalie), or null with a net empty. */
 function pkKey(code, isAway) {
@@ -392,7 +411,7 @@ export function onIceAttempts(pbp, shiftsRaw, goalieIds = new Set()) {
   const rosterTeam = new Map((pbp?.rosterSpots ?? []).map((r) => [r.playerId, r.teamId]));
   const out = new Map();
   const get = (id) => {
-    if (!out.has(id)) out.set(id, { cf: 0, ca: 0, gf: 0, ga: 0, pkSec: 0, pkCa: 0, pkGa: 0, pkExpCa: 0, pkExpGa: 0 });
+    if (!out.has(id)) out.set(id, { cf: 0, ca: 0, gf: 0, ga: 0, pkSec: 0, pkCa: 0, pkGa: 0, pkExpCa: 0, pkExpGa: 0, ppCf: 0, ppGf: 0, ppGa: 0 });
     return out.get(id);
   };
   // Penalty-kill state by second for each side: the situation code of the latest event at or before that second.
@@ -425,8 +444,14 @@ export function onIceAttempts(pbp, shiftsRaw, goalieIds = new Set()) {
     for (const s of byPeriod.get(p.periodDescriptor.number) ?? []) {
       if (!(s.start < t && t <= s.end) && !(t === 0 && s.start === 0)) continue;
       const row = get(s.id);
-      if (s.team === team) { row.cf += w; if (kind === 'goal') row.gf++; } else {
+      if (s.team === team) {
+        row.cf += w; if (kind === 'goal') row.gf++;
+        // Chances on his own power play (counted at a discount in the game score).
+        if (onPowerPlay(p.situationCode, s.team === awayId ? 'away' : 'home')) { row.ppCf += w; if (kind === 'goal') row.ppGf++; }
+      } else {
         row.ca += w; if (kind === 'goal') row.ga++;
+        // A shorthanded goal against while his team has the power play.
+        if (kind === 'goal' && onPowerPlay(p.situationCode, s.team === awayId ? 'away' : 'home')) row.ppGa++;
         // Against while his team is shorthanded: judged against the average kill below, not charged. A goal ends the penalty, so look just before it.
         if (pkAt(s.team, kind === 'goal' ? Math.max(0, elapsedOf(p) - 1) : elapsedOf(p))) { row.pkCa += w; if (kind === 'goal') row.pkGa++; }
       }
@@ -434,9 +459,10 @@ export function onIceAttempts(pbp, shiftsRaw, goalieIds = new Set()) {
   }
   for (const r of out.values()) {
     // Reward-only: better than an average kill earns a plus (more minutes, more plus); average or worse is 0, never a minus.
-    r.pkCredit = round(Math.max(0, (r.pkExpCa - r.pkCa) * PK_WEIGHTS.attempt + (r.pkExpGa - r.pkGa) * PK_WEIGHTS.goal), 3);
+    r.pkCredit = round(PK_CREDIT_MULT * Math.max(0, (r.pkExpCa - r.pkCa) * PK_WEIGHTS.attempt + (r.pkExpGa - r.pkGa) * PK_WEIGHTS.goal), 3);
     r.pkExpCa = round(r.pkExpCa, 2); r.pkExpGa = round(r.pkExpGa, 2); r.pkCa = round(r.pkCa, 2);
     r.cf = round(r.cf, 2);
+    r.ppCf = round(r.ppCf, 2);
     r.ca = round(r.ca, 2);
     r.pct = r.cf + r.ca ? round((100 * r.cf) / (r.cf + r.ca), 1) : null;
   }

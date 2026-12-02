@@ -3,7 +3,7 @@
 //
 // Output feeds the box score page designs and, later, per-player scorecards.
 import { gameStatus, periodLabel, periodName, nhlVideoUrl, videoId } from './normalize.js';
-import { computeMomentum, onIceAttempts, inHomePlate } from './momentum.js';
+import { computeMomentum, onIceAttempts, onPowerPlay, inHomePlate, PP_ATTEMPT_MULT, PP_GOAL_MULT, SH_GOAL_AGAINST_EXTRA } from './momentum.js';
 import { penaltyKind, SEVERITY_SCORE } from './penalties.js';
 import { strengthOf, penaltyRunning, gameElapsed } from './strength.js';
 import { goalieExpected, shooterExpected, finishingPct, shotXg } from './xg.js';
@@ -38,7 +38,8 @@ export const GAME_SCORE_WEIGHTS = {
 export function skaterGameScore(s) {
   const w = GAME_SCORE_WEIGHTS;
   const parts = {
-    scoring: s.goals * w.goals + s.a1 * w.primaryAssists + s.a2 * w.secondaryAssists + (s.keyGoalBonus ?? 0),
+    // Power-play goals and assists count PP_GOAL_MULT (the man advantage does most of the work); the key-goal bonus is unchanged.
+    scoring: (s.goals - (s.ppG ?? 0) * (1 - PP_GOAL_MULT)) * w.goals + (s.a1 - (s.ppA1 ?? 0) * (1 - PP_GOAL_MULT)) * w.primaryAssists + (s.a2 - (s.ppA2 ?? 0) * (1 - PP_GOAL_MULT)) * w.secondaryAssists + (s.keyGoalBonus ?? 0),
     shooting: s.sog * w.shots + (s.homePlate ?? 0) * w.homePlate,
     defense: s.blocks * w.blocks + (s.takeaways ?? 0) * w.takeaways + (s.giveaways ?? 0) * w.giveaways,
     discipline: s.penaltiesDrawn * w.penaltiesDrawn + s.penaltiesTaken * w.penaltiesTaken + (s.severity ?? 0),
@@ -47,7 +48,9 @@ export function skaterGameScore(s) {
     // Penalty killing is a role, so shifts shorthanded are never charged: those attempts and goals against come out,
     // and a kill better than the league-average one adds a plus instead (pkCredit, never below 0).
     onIce: s.onIce
-      ? (s.onIce.cf - (s.onIce.ca - (s.onIce.pkCa ?? 0))) * w.onIceAttempts + (s.onIce.gf - (s.onIce.ga - (s.onIce.pkGa ?? 0))) * w.plusMinus + (s.onIce.pkCredit ?? 0)
+      ? (s.onIce.cf - (s.onIce.ppCf ?? 0) * (1 - PP_ATTEMPT_MULT) - (s.onIce.ca - (s.onIce.pkCa ?? 0))) * w.onIceAttempts
+        + (s.onIce.gf - (s.onIce.ppGf ?? 0) * (1 - PP_GOAL_MULT) - (s.onIce.ga - (s.onIce.pkGa ?? 0)) - (s.onIce.ppGa ?? 0) * SH_GOAL_AGAINST_EXTRA) * w.plusMinus
+        + (s.onIce.pkCredit ?? 0)
       : s.plusMinus * w.plusMinus,
     momentum: (s.momentum ?? 0) * w.momentum,
   };
@@ -243,7 +246,7 @@ export function classifyGoals(pbp) {
 function eventCounts(pbp) {
   const counts = new Map();
   const get = (id) => {
-    if (!counts.has(id)) counts.set(id, { a1: 0, a2: 0, fow: 0, fol: 0, penaltiesDrawn: 0, penaltiesTaken: 0, severity: 0, discipline: [], missed: 0, blockedAgainst: 0, homePlate: 0, keyGoalBonus: 0 });
+    if (!counts.has(id)) counts.set(id, { a1: 0, a2: 0, fow: 0, fol: 0, penaltiesDrawn: 0, penaltiesTaken: 0, severity: 0, discipline: [], missed: 0, blockedAgainst: 0, homePlate: 0, keyGoalBonus: 0, ppG: 0, ppA1: 0, ppA2: 0 });
     return counts.get(id);
   };
   const keyGoals = classifyGoals(pbp);
@@ -261,10 +264,18 @@ function eventCounts(pbp) {
     const shooter = d.shootingPlayerId ?? d.scoringPlayerId;
     if (shooter && ['goal', 'shot-on-goal', 'missed-shot', 'blocked-shot'].includes(e.typeDescKey) && inHomePlate(d.xCoord, d.yCoord)) get(shooter).homePlate++;
     switch (e.typeDescKey) {
-      case 'goal':
+      case 'goal': {
         if (d.assist1PlayerId) get(d.assist1PlayerId).a1++;
         if (d.assist2PlayerId) get(d.assist2PlayerId).a2++;
+        // Power-play goals (his team had more skaters, both goalies in) are priced lower in the Scoring part.
+        const own = d.eventOwnerTeamId;
+        if (own != null && onPowerPlay(e.situationCode, own === pbp.awayTeam?.id ? 'away' : 'home')) {
+          if (d.scoringPlayerId) get(d.scoringPlayerId).ppG++;
+          if (d.assist1PlayerId) get(d.assist1PlayerId).ppA1++;
+          if (d.assist2PlayerId) get(d.assist2PlayerId).ppA2++;
+        }
         break;
+      }
       case 'faceoff':
         if (d.winningPlayerId) get(d.winningPlayerId).fow++;
         if (d.losingPlayerId) get(d.losingPlayerId).fol++;
@@ -363,7 +374,7 @@ export function rosterMap(pbp) {
 }
 
 function skater(raw, counts, roster, momentum, onIce, finish) {
-  const c = counts.get(raw.playerId) ?? { a1: 0, a2: 0, fow: 0, fol: 0, penaltiesDrawn: 0, penaltiesTaken: 0, severity: 0, discipline: [], missed: 0, blockedAgainst: 0, homePlate: 0, keyGoalBonus: 0 };
+  const c = counts.get(raw.playerId) ?? { a1: 0, a2: 0, fow: 0, fol: 0, penaltiesDrawn: 0, penaltiesTaken: 0, severity: 0, discipline: [], missed: 0, blockedAgainst: 0, homePlate: 0, keyGoalBonus: 0, ppG: 0, ppA1: 0, ppA2: 0 };
   const r = roster.get(raw.playerId);
   const s = {
     id: raw.playerId,
@@ -389,6 +400,9 @@ function skater(raw, counts, roster, momentum, onIce, finish) {
     toiSeconds: toSeconds(raw.toi),
     a1: c.a1,
     a2: c.a2,
+    ppG: c.ppG,
+    ppA1: c.ppA1,
+    ppA2: c.ppA2,
     keyGoalBonus: round(c.keyGoalBonus),
     fow: c.fow,
     fol: c.fol,
