@@ -432,3 +432,31 @@ test('goalOnIce lists the players on the ice at the goal from the shift charts, 
   assert.equal(goalOnIce(pbp, null, '2026020001/76'), null);
   assert.equal(goalOnIce(pbp, { data: shifts.data.slice(0, 4) }, '2026020001/76'), null); // one team has no shifts: look incomplete
 });
+
+test('penalty kill is reward-only: shorthanded attempts against are not charged, a better-than-average kill earns a plus', async () => {
+  const { onIceAttempts } = await import('../src/momentum.js');
+  const { skaterGameScore } = await import('../src/gameDetail.js');
+  const play = (typeDescKey, timeInPeriod, situationCode, details = {}) => ({ typeDescKey, timeInPeriod, situationCode, periodDescriptor: { number: 1, periodType: 'REG' }, details });
+  const pbp = {
+    awayTeam: { id: 1 }, homeTeam: { id: 2 },
+    rosterSpots: [{ playerId: 10, teamId: 1 }, { playerId: 20, teamId: 2 }],
+    plays: [
+      play('faceoff', '00:00', '1551'),
+      play('penalty', '05:00', '1451', {}),
+      play('shot-on-goal', '06:00', '1451', { shootingPlayerId: 20, eventOwnerTeamId: 2, xCoord: 60, yCoord: 30 }),
+      play('faceoff', '12:00', '1551'),
+    ],
+  };
+  const shifts = { data: [{ playerId: 10, teamId: 1, period: 1, startTime: '00:00', endTime: '20:00', typeCode: 517 }] };
+  const row = onIceAttempts(pbp, shifts).get(10);
+  assert.equal(row.pkSec, 420);
+  assert.ok(row.pkCa > 0 && row.pkCa === row.ca);
+  assert.ok(row.pkCredit > 0, 'one shot against in 7 minutes shorthanded beats the league-average kill');
+  const base = { goals: 0, a1: 0, a2: 0, sog: 0, blocks: 0, penaltiesDrawn: 0, penaltiesTaken: 0, fow: 0, fol: 0, plusMinus: 0 };
+  assert.ok(skaterGameScore({ ...base, onIce: row }).parts.onIce > 0);
+  // A terrible kill is 0, not a minus.
+  const bad = { ...row, ca: 30, pkCa: 30, ga: 3, pkGa: 3, pkCredit: 0 };
+  assert.equal(skaterGameScore({ ...base, onIce: bad }).parts.onIce, 0);
+  // Even-strength results still count in full.
+  assert.ok(skaterGameScore({ ...base, onIce: { ...bad, ca: 40, ga: 4 } }).parts.onIce < 0);
+});
