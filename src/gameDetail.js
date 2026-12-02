@@ -44,7 +44,11 @@ export function skaterGameScore(s) {
     discipline: s.penaltiesDrawn * w.penaltiesDrawn + s.penaltiesTaken * w.penaltiesTaken + (s.severity ?? 0),
     faceoffs: s.fow * w.faceoffWins + s.fol * w.faceoffLosses,
     // With shift data: weighted on-ice attempts and goals for minus against. Without: plus/minus.
-    onIce: s.onIce ? (s.onIce.cf - s.onIce.ca) * w.onIceAttempts + (s.onIce.gf - s.onIce.ga) * w.plusMinus : s.plusMinus * w.plusMinus,
+    // Penalty killing is a role, so shifts shorthanded are never charged: those attempts and goals against come out,
+    // and a kill better than the league-average one adds a plus instead (pkCredit, never below 0).
+    onIce: s.onIce
+      ? (s.onIce.cf - (s.onIce.ca - (s.onIce.pkCa ?? 0))) * w.onIceAttempts + (s.onIce.gf - (s.onIce.ga - (s.onIce.pkGa ?? 0))) * w.plusMinus + (s.onIce.pkCredit ?? 0)
+      : s.plusMinus * w.plusMinus,
     momentum: (s.momentum ?? 0) * w.momentum,
   };
   const total = Object.values(parts).reduce((a, b) => a + b, 0);
