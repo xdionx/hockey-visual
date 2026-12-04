@@ -384,13 +384,26 @@ test('goalie xG: power plays, rebounds and slap shots are harder than the base m
   assert.ok(p0 > 0 && p0 < 1);
 });
 
-test('goalie rating sits level with skaters: a league-average start is 7.0 and a standout night reaches the top of the game', async () => {
+test('goalie rating: a league-average start is 7.5, +2.5 per goal saved above expected, softened past 10', async () => {
   const { goalieRating, rating } = await import('../src/gameDetail.js');
-  assert.equal(goalieRating(0), 7);
-  assert.equal(goalieRating(1), 9);
-  assert.ok(goalieRating(2.5) >= 10); // 7 + 5 = 12 raw, softened past 9
+  assert.equal(goalieRating(0), 7.5);
+  assert.equal(goalieRating(1), 10);
+  assert.equal(goalieRating(2), 11); // 12.5 raw, 0.4 per point past 10
   assert.ok(goalieRating(2.5) > rating(2.5));
   assert.ok(goalieRating(-3) < 4); // a disaster still falls below 4
+});
+
+test('refreshGoalies re-rates a saved box score from the current lines', async () => {
+  const { refreshGoalies, goalieRating } = await import('../src/gameDetail.js');
+  const detail = { players: { away: { goalies: [{ id: 1, played: true, goalsAgainst: 2, shotsAgainst: 30, saves: 28, gameScore: 0, rating: 6 }] }, home: { goalies: [{ id: 2, played: false, goalsAgainst: 0, shotsAgainst: 0, saves: 0, rating: null }] } } };
+  const lines = [{ id: 1, pos: 'G', xga: 3.2, ga: 2, sa: 30 }, { id: 2, pos: 'G', xga: 0, ga: 0, sa: 0 }];
+  assert.equal(refreshGoalies(detail, lines), true);
+  const g = detail.players.away.goalies[0];
+  assert.equal(g.gsax, 1.2);
+  assert.equal(g.gameScore, 1.2);
+  assert.equal(g.rating, goalieRating(1.2));
+  assert.equal(detail.players.home.goalies[0].rating, null); // dressed but never played
+  assert.equal(refreshGoalies(detail, lines), false); // nothing left to change
 });
 
 test('goals carry the replay id and the NHL.com fallback link', () => {
