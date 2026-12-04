@@ -64,7 +64,7 @@ const FALLBACK_GOAL_RATE = 0.1;
 /**
  * Goalie game score: goals saved above expected (GSAx). Expected goals come from src/goalieXg.js, which prices each
  * shot by location, shot type, power play, 3v3 and rebound, so a goalie who faced hard shots earns more per save and
- * routine saves earn little. A league-average start scores 0 (rating 6.0). No flat credit per save.
+ * routine saves earn little. A league-average start scores 0 (rating 7.5, see goalieRating). No flat credit per save.
  */
 export function goalieGameScore(g) {
   const gsax = g.gsax ?? FALLBACK_GOAL_RATE * (g.shotsAgainst ?? 0) - (g.goalsAgainst ?? 0);
@@ -84,16 +84,42 @@ export function rating(gameScore) {
 }
 
 /**
- * Goalie rating: 2.0 points per goal saved above expected (skaters use 1.5 per game score point), centered at 7.0 (the
- * average skater rating is 7.0). The steeper line lets a good-not-great start reach the NHL's second and third star
- * (goalies are a star in 23% of starts; this puts them in the top 3 about 18% of the time against skaters, first
- * star about 10%). Past 9 it softens like skaters (0.4).
+ * Goalie rating: 2.5 points per goal saved above expected, centered at 7.5, softened (0.4 per point) past 10 and below 4.
+ * Goalie games swing far more than skater games (GSAx spread about 1.8 goals a start), so a 2.0 slope at 7.0 left even
+ * the best goalies' season averages near 8 while the top skaters average 9 to 9.4. On 2026-27 starts this puts the top 5
+ * goalies at 8.7 to 9.4 and the league-average start at about 7.5. Rank order is unchanged (same GSAx, steeper line).
  */
-export const GOALIE_BASE = 7;
-export const GOALIE_SLOPE = 2;
+export const GOALIE_BASE = 7.5;
+export const GOALIE_SLOPE = 2.5;
+export const GOALIE_SOFT_AT = 10;
 export function goalieRating(gameScore) {
   const raw = GOALIE_BASE + GOALIE_SLOPE * gameScore;
-  return round(raw > 9 ? 9 + RATING_SOFT_SLOPE * (raw - 9) : raw < 4 ? 4 + RATING_SOFT_SLOPE * (raw - 4) : raw, 1);
+  return round(raw > GOALIE_SOFT_AT ? GOALIE_SOFT_AT + RATING_SOFT_SLOPE * (raw - GOALIE_SOFT_AT) : raw < 4 ? 4 + RATING_SOFT_SLOPE * (raw - 4) : raw, 1);
+}
+
+/**
+ * Re-rate a saved box score's goalies from the current play-by-play lines (src/seasonStats.js, rebuilt whenever the
+ * model changes). Saved box scores are never fetched again once final, so without this their goalie ratings keep
+ * whatever formula (and expected goals) was live on game night. Returns true when anything changed.
+ */
+export function refreshGoalies(detail, lines) {
+  const byId = new Map((lines ?? []).filter((l) => l.pos === 'G' && l.xga != null).map((l) => [l.id, l]));
+  let changed = false;
+  for (const side of ['away', 'home']) {
+    for (const g of detail?.players?.[side]?.goalies ?? []) {
+      const l = byId.get(g.id);
+      if (!l || !(g.played ?? g.toiSeconds > 0)) continue;
+      const next = { xga: round(l.xga, 2), gsax: round(l.xga - g.goalsAgainst, 2) };
+      if (l.sa) {
+        next.expectedSavePct = round(1 - l.xga / l.sa, 3);
+        next.savePctAboveExpected = g.shotsAgainst ? round(g.saves / g.shotsAgainst - (1 - l.xga / l.sa), 3) : null;
+      }
+      next.gameScore = goalieGameScore(next);
+      next.rating = goalieRating(next.gameScore);
+      for (const [k, v] of Object.entries(next)) if (g[k] !== v) { g[k] = v; changed = true; }
+    }
+  }
+  return changed;
 }
 
 const TEAM_STAT_LABELS = {
