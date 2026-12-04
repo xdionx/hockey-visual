@@ -25,6 +25,18 @@ test('modal dialogs are pinned to the viewport, centred, and lock the page behin
   assert.match(js, /scrollTo\(0, savedY\)/); // the reader's place is restored when the dialog closes
 });
 
+test('phones lock scrolling without turning the page overflow off (iPhone Safari jumps to the top)', () => {
+  const js = read('modal.js');
+  assert.match(js, /pointer: coarse/);
+  assert.match(js, /addEventListener\('touchmove', blockTouch, \{ passive: false \}\)/);
+  assert.match(js, /removeEventListener\('touchmove', blockTouch/);
+  // the overflow lock is the desktop branch only
+  assert.match(js, /if \(touch\) \{[\s\S]*?\} else \{[\s\S]*?hv-modal-open/);
+  // last guard: a dialog outside the visible screen is moved into it
+  assert.match(js, /export function keepInView/);
+  assert.match(js, /visualViewport/);
+});
+
 test('the replay lightbox is a plain dialog opened with showModal, with no positioning of its own', () => {
   const core = read('game/core.js');
   assert.match(core, /lb\.showModal\(\)/);

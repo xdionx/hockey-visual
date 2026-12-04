@@ -49,6 +49,7 @@ function enhance(sel) {
   if (sel.dataset.tp) return;
   sel.dataset.tp = '1';
   const btn = document.createElement('button');
+  sel._tpBtn = btn;
   btn.type = 'button';
   btn.className = 'tp-btn';
   btn.setAttribute('aria-haspopup', 'dialog');
@@ -77,6 +78,18 @@ function enhance(sel) {
 }
 
 const isTeamSelect = (n) => n.matches?.('select[aria-label="Team"]');
+
+// Pages re-render after a pick and then call .focus() on the (new) team select to keep keyboard focus in place.
+// On iPhone, focusing a <select> opens the native wheel/list picker, so the old list popped up right after choosing
+// a team. Send that focus to the picker button instead (enhancing the select first if the observer hasn't yet).
+const nativeFocus = HTMLSelectElement.prototype.focus;
+HTMLSelectElement.prototype.focus = function focus(opts) {
+  if (isTeamSelect(this) && this.isConnected) {
+    enhance(this);
+    if (this._tpBtn) return this._tpBtn.focus(opts);
+  }
+  return nativeFocus.call(this, opts);
+};
 function scan(root) {
   if (isTeamSelect(root)) enhance(root);
   root.querySelectorAll?.('select[aria-label="Team"]').forEach(enhance);
