@@ -209,13 +209,13 @@ export function goalieSections(ctx) {
 
   const spider = radarChart(pts, n);
   const rk0 = season && me && me.rating != null ? rankAmong(lg.rows.map((g) => g.rating), me.rating, true) : null;
-  const hl = `<div class="hl-strip"><div class="hl-c" tabindex="0" title="Average game score (0-10) from our scorecards. 6.0 is an average night."><span class="hl-k">Game score</span><span class="hl-v">${rk0 ? me.rating.toFixed(1) : '-'}</span><span class="hl-s">${rk0 ? `${rb(rk0)}<em>${me.rated} games</em>` : 'builds as games are rated'}</span></div><div class="hl-c" tabindex="0" title="Goals saved above expected"><span class="hl-k">GSAx</span><span class="hl-v">${sg(b.gsax)}</span><span class="hl-s">${season && gl ? rb(gl) : b.label}</span></div></div>`;
+  const hl = `<div class="hl-strip"><div class="hl-c" tabindex="0" title="Average game score (0-10) from our scorecards. 7.5 is an average start, +2.5 per goal saved above expected."><span class="hl-k">Game score</span><span class="hl-v">${rk0 ? me.rating.toFixed(1) : '-'}</span><span class="hl-s">${rk0 ? `${rb(rk0)}<em>${me.rated} games</em>` : 'builds as games are rated'}</span></div><div class="hl-c" tabindex="0" title="Goals saved above expected"><span class="hl-k">GSAx</span><span class="hl-v">${sg(b.gsax)}</span><span class="hl-s">${season && gl ? rb(gl) : b.label}</span></div></div>`;
   const out = [hl, verdict, spider || bars ? `<div class="gc-top sm-split"><div>${spider}</div><div>${bars}</div></div>` : ''];
-  // Average game rating (our scorecard score; 6.0 = an average night), ranked among goalies with 5+ starts.
+  // Average game rating (our scorecard score; 7.5 = an average start), ranked among goalies with 5+ starts.
   const ratingTile = () => {
     if (!season || !me || me.rating == null) return '';
     const rk = rankAmong(lg.rows.map((g) => g.rating), me.rating, true);
-    return `<div class="pq-t pq-ours" title="Average game rating from our scorecards: 6.0 is an average night. ${esc(ofN(rk))} of ${rk.of} goalies."><span class="pq-v">${me.rating.toFixed(1)}</span><span class="pq-k">Avg rating</span><span class="pq-s">${rb(rk)} ${me.rated} games</span></div>`;
+    return `<div class="pq-t pq-ours" title="Average game rating from our scorecards: 7.5 is an average start, +2.5 per goal saved above expected. ${esc(ofN(rk))} of ${rk.of} goalies."><span class="pq-v">${me.rating.toFixed(1)}</span><span class="pq-k">Avg rating</span><span class="pq-s">${rb(rk)} ${me.rated} games</span></div>`;
   };
   // 1 Results
   const n0 = now;

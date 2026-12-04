@@ -37,6 +37,8 @@ import { tierOf } from './impact.js';
 // 9: deficiencies v2: skater penalties taken / drawn (pen, pd, pim), giveaways and takeaways (gv, tk), faceoffs (fw, fl);
 //    goalie shots and goals inside / outside the home plate (psa, pga, osa, oga) and perimeter goals (sf); game rows get
 //    power-play chances and goals for each side (appo, apg, hppo, hpg).
+// (No bump for the goalie rating 7.5 + 2.5 per GSAx: ratings are re-read from the box scores every run, and
+//  scripts/update-data.js re-rates old box score goalies from these lines with refreshGoalies.)
 // 14: power-play shots and goals count less in momentum (ppShotMult 0.55, ppGoalMult 0.35).
 export const SEASON_VERSION = 14;
 
