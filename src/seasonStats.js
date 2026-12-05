@@ -274,6 +274,7 @@ export function addGame(total, lines, game = null) {
     const key = String(l.id);
     const p = total.players[key] ?? (total.players[key] = { n: l.name, t: l.team, p: l.pos, gp: 0 });
     p.n = l.name || p.n;
+    const prevTeam = p.t;
     p.t = l.team || p.t;
     p.p = l.pos || p.p;
     p.gp++;
@@ -299,6 +300,10 @@ export function addGame(total, lines, game = null) {
         p.oto = (p.oto ?? 0) + (l.oi.sec ?? l.toi);
       }
       if (l.a1 != null) {
+        // tp: goals and assists per team, kept only once a player has changed teams, so a traded player's points stay with
+        // the team he scored them for (team pages' scoring distribution). { EDM: [g, a], ... }
+        if (!p.tp && l.team && prevTeam && l.team !== prevTeam && p.gp > 1) p.tp = { [prevTeam]: [p.g ?? 0, (p.a1 ?? 0) + (p.a2 ?? 0)] };
+        if (p.tp) { const x = (p.tp[l.team] ??= [0, 0]); x[0] += l.g ?? 0; x[1] += l.a1 + (l.a2 ?? 0); }
         p.g = (p.g ?? 0) + (l.g ?? 0);
         p.a1 = (p.a1 ?? 0) + l.a1;
         p.a2 = (p.a2 ?? 0) + (l.a2 ?? 0);

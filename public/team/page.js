@@ -5,7 +5,7 @@ import { loadSeason, currentSeason } from '../player/store.js';
 import { recentFile } from '../src/seasonStats.js';
 import { buildTeamPages } from '../src/teamPage.js';
 import { installPlayerLinks, playerLink } from '../player/link.js';
-import { esc, logo, teamColor, deepen, TEAM_COLORS } from '../game/core.js';
+import { esc, logo, teamColor, deepen, readable, TEAM_COLORS } from '../game/core.js';
 import '../horn.js';
 import { openTeamPicker } from '../teamPicker.js';
 
@@ -134,6 +134,47 @@ function topPeople(t) {
     <p class="t-foot">Scorecard = average game score (0-10, 6.0 is an average night). Skater ranks are among forwards or defensemen, goalies among goalies with 5+ starts.</p>`;
 }
 
+/** Slice colors for the top 3: team primary, secondary (black or same-family secondaries fall back to silver), then a dimmed primary. */
+function distColors(a) {
+  const [c0, c1 = '#94a3b8'] = TEAM_COLORS[a] ?? ['#64748b', '#94a3b8'];
+  const one = readable(c0);
+  const hex = (c) => c.replace('#', '').match(/../g).map((h) => parseInt(h, 16));
+  const near = (x, y) => { const [p, q] = [hex(x), hex(y)]; return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 90; };
+  let two = /^#(1[01]1[01]1[01]|000000)$/i.test(c1) ? '#cbd5e1' : readable(c1);
+  if (near(one, two)) two = '#cbd5e1';
+  return [one, two, `color-mix(in srgb, ${one} 50%, #111827)`, '#334155'];
+}
+
+function scoringDist(t) {
+  const d = t.dist;
+  if (!d?.top?.length || !d.total) return '';
+  const col = distColors(t.a);
+  const others = { n: 'Everyone else', pts: d.total - d.topPts, share: 1 - d.share, others: d.scorers - d.top.length };
+  const slices = [...d.top, others];
+  const R = 70, C = 2 * Math.PI * R, GAP = 2;
+  let at = 0;
+  const arcs = slices.map((x, i) => {
+    const len = Math.max(0, x.share * C - GAP);
+    const arc = `<circle r="${R}" cx="90" cy="90" fill="none" stroke="${col[i]}" stroke-width="32" stroke-dasharray="${len} ${C - len}" stroke-dashoffset="${-at}" transform="rotate(-90 90 90)"><title>${esc(x.n)}: ${x.pts} PTS (${pct(x.share)})</title></circle>`;
+    at += x.share * C;
+    return arc;
+  }).join('');
+  const shares = ALL.map((x) => x.dist?.share).filter((v) => v != null).sort((p, q) => p - q);
+  const lo = shares[0], hi = shares.at(-1), x = (v) => hi > lo ? ((v - lo) / (hi - lo)) * 100 : 50;
+  const row = (p, i) => `<li><i style="background:${col[i]}"></i><span class="t-dn">${p.others != null ? `Everyone else <small>${p.others} players</small>` : `${nm(p)} <small>${posName[p.p]} · ${p.g}G ${p.a}A</small>`}</span><b>${p.pts}<small> PTS</small></b><span class="t-dp">${pct(p.share)}</span></li>`;
+  const r = d.rank;
+  const note = r?.r <= 8 ? 'Leans on its top 3 more than most teams.' : r?.r >= 25 ? 'Scoring is spread out more than most teams.' : 'Close to a typical NHL team.';
+  return `<div class="t-card t-dist">
+    <div class="t-donut"><svg viewBox="0 0 180 180" role="img" aria-label="Top 3 scorers have ${pct(d.share)} of team points">${arcs}</svg><div class="t-dc"><b>${d.total}</b><span>team points</span></div></div>
+    <ul class="t-dl">${slices.map(row).join('')}</ul>
+    <div class="t-dcall"><div class="t-k">Top 3 total</div><div class="t-dbig">${pct(d.share)}</div><div class="t-ds">of team points (${d.topPts} of ${d.total})</div>
+      <div class="t-dr"><b>${rkTxt(r)}</b> in top 3 share. ${note}</div>
+      <div class="t-dstrip" title="Top 3 share for all 32 teams; this team is highlighted">${shares.map((v) => `<i style="left:${x(v)}%"></i>`).join('')}<em style="left:${x(d.share)}%;background:${col[0]}"></em></div>
+      <div class="t-dax"><span>${pct(lo, 0)} spread out</span><span>top-heavy ${pct(hi, 0)}</span></div></div>
+  </div>
+  <p class="t-foot">Regular season through ${DATA.asOf ? dateTxt(DATA.asOf) : 'today'} (${t.gp} games). Points = goals + assists by skaters for this team; a traded player's points stay with the team he scored them for.</p>`;
+}
+
 function hotCold(t) {
   const ps = [...t.skaters, ...t.goalies].filter((p) => p.rating != null && p.l10.filter((x) => x != null).length >= 4).map((p) => ({ p, d: l10avg(p) - p.rating, a: l10avg(p) }));
   const up = ps.filter((x) => x.d > 0.25).sort((a, b) => b.d - a.d).slice(0, 4), dn = ps.filter((x) => x.d < -0.25).sort((a, b) => a.d - b.d).slice(0, 4);
@@ -151,6 +192,7 @@ function overview(t) {
   <section class="t-sec"><h2>Team scorecard <small>rank among 32 teams; green top 8, red bottom 8</small><a href="stats.html?view=compare">Compare teams ›</a></h2>${scorecardTiles(t)}</section>
   <section class="t-sec"><h2>Momentum, game by game <small>${t.log.length} games</small></h2>${chart(t)}</section>
   <section class="t-sec"><h2>Who's carrying them <small>best scorecards this season</small><a href="#" data-go="roster">Full roster ›</a></h2>${topPeople(t)}</section>
+  ${t.dist ? `<section class="t-sec"><h2>Scoring distribution <small>how much of the team's points come from its top 3 scorers</small></h2>${scoringDist(t)}</section>` : ''}
   <section class="t-sec"><h2>Form, last 10 games <small>each player against their own season average</small></h2>${hotCold(t)}</section>
   <section class="t-sec"><h2>Coming up</h2>${next5(t)}</section>`;
 }
