@@ -60,11 +60,36 @@ function hero(t) {
 function tabs() {
   const t = T();
   const pick = `<button type="button" class="t-pick" data-pick aria-haspopup="dialog" aria-label="Choose a team, now ${esc(t.a)}">${logo(t, 't-pk-logo', true)}<b>${esc(t.a)}</b><i aria-hidden="true">&#9662;</i></button>`;
-  return `<nav class="t-tabs">${[['overview','Overview'],['roster','Roster'],['deficiencies','Deficiencies'],['games','Games']].map(([k,l]) => `<button data-tab="${k}" aria-pressed="${st.tab === k}">${l}</button>`).join('')}<span class="t-sp"></span>${pick}</nav>`;
+  // The tab buttons scroll sideways on their own; the team picker sits outside that scroller so it never slides off a phone screen.
+  return `<nav class="t-tabs"><div class="t-tabsc">${[['overview','Overview'],['roster','Roster'],['deficiencies','Deficiencies'],['games','Games']].map(([k,l]) => `<button data-tab="${k}" aria-pressed="${st.tab === k}">${l}</button>`).join('')}</div>${pick}</nav>`;
 }
 
 function openPicker() {
-  openTeamPicker({ teams: Object.values(DATA.teams).map((x) => ({ a: x.a, sub: `${x.w}-${x.l}-${x.otl}` })), current: st.t, onPick: (a) => { st.t = a; url(); render(); window.scrollTo({ top: 0 }); } });
+  const keep = anchor();
+  openTeamPicker({ teams: Object.values(DATA.teams).map((x) => ({ a: x.a, sub: `${x.w}-${x.l}-${x.otl}` })), current: st.t, onPick: (a) => {
+    // Wait for the dialog's close to finish: modal.js puts the scroll back where it was on close, which would undo restore().
+    setTimeout(() => { st.t = a; url(); render(); restore(keep); }, 0);
+  } });
+}
+
+/** Section headings a switch can come back to: each section, and the Forwards/Defense/Goalies groups on the Roster tab. */
+const anchors = () => [...root.querySelectorAll('section.t-sec, .t-grp')];
+const keyOf = (el) => (el.querySelector(':scope > h2')?.firstChild?.textContent ?? el.firstChild?.textContent ?? '').trim();
+/** The section the reader is looking at (the last one whose top has passed under the sticky bars) and where it sits on screen. */
+function anchor() {
+  const bar = root.querySelector('.t-tabs')?.getBoundingClientRect().bottom ?? 0;
+  const list = anchors();
+  let i = -1;
+  list.forEach((el, k) => { if (el.getBoundingClientRect().top <= bar + 40) i = k; });
+  if (i < 0 || window.scrollY < 40) return null; // still at the top of the page: leave it there
+  return { key: keyOf(list[i]), i, off: list[i].getBoundingClientRect().top };
+}
+/** After a team switch, scroll so the same section sits where it was (by heading, else by position). */
+function restore(keep) {
+  if (!keep) { window.scrollTo({ top: 0 }); return; }
+  const list = anchors();
+  const el = list.find((x) => keyOf(x) === keep.key) ?? list[Math.min(keep.i, list.length - 1)];
+  if (el) window.scrollTo({ top: window.scrollY + el.getBoundingClientRect().top - keep.off });
 }
 
 function lgAvg(path) { return mean(ALL.map(path)); }
