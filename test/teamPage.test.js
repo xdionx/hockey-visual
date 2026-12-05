@@ -54,9 +54,11 @@ test('scoring distribution: top 3 share of team points, traded points stay with 
   addGame(total, [ln(4, 'BBB', 3, 0), ln(5, 'BBB', 1, 0)]); // player 4 traded to BBB
   assert.deepEqual(total.players[4].tp, { AAA: [0, 1], BBB: [3, 0] });
   const d = scoringDistribution(total);
-  assert.deepEqual(d.AAA.top.map((p) => p.id), [1, 2, 3]); // tie with 4 (1 pt each) goes to fewer GP
+  // 4th (1 pt) is within a point of 3rd (1 pt), so the top grows to 4; the tie goes to fewer GP.
+  assert.deepEqual(d.AAA.top.map((p) => p.id), [1, 2, 3, 4]);
   assert.equal(d.AAA.total, 7); // goalies left out
-  assert.equal(d.AAA.topPts, 6);
+  assert.equal(d.AAA.topPts, 7);
+  assert.equal(d.AAA.top3, 6);
   assert.equal(d.BBB.total, 5);
   assert.equal(d.BBB.top[0].id, 4);
   assert.equal(d.BBB.rank.r, 1);

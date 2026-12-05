@@ -18,8 +18,10 @@ export const GOALIE_RANK_MIN_STARTS = 5;
  * Scoring distribution: each team's skaters by points scored for that team (a traded player's points with his old team
  * stay there when the season file has his per-team split, tp), the top 3, and their share of all the team's points.
  * Returns { ABC: { top: [{ id, n, p, g, a, pts, share }], total, topPts, share, rank } }; rank 1 = most top-heavy.
- * Ties on points go to more goals, then fewer games.
+ * top grows to 4 or 5 players when they are within CLOSE_PTS of the 3rd scorer (Dion: show 4-5 when they are all close);
+ * share and rank always use the top 3 alone (share3, rank) so teams compare on one scale. Ties go to more goals, then fewer games.
  */
+export const CLOSE_PTS = 1;
 export function scoringDistribution(total) {
   const by = {};
   for (const [id, r] of Object.entries(total?.players ?? {})) {
@@ -34,12 +36,15 @@ export function scoringDistribution(total) {
   for (const [team, list] of Object.entries(by)) {
     list.sort((x, y) => y.pts - x.pts || y.g - x.g || x.gp - y.gp);
     const sum = list.reduce((n, x) => n + x.pts, 0);
-    const top = list.slice(0, 3).map((x) => ({ ...x, share: x.pts / sum }));
-    const topPts = top.reduce((n, x) => n + x.pts, 0);
-    out[team] = { top, total: sum, topPts, share: topPts / sum, scorers: list.length };
+    let n = Math.min(3, list.length);
+    while (n === 3 ? list[3]?.pts >= list[2].pts - CLOSE_PTS : n === 4 && list[4]?.pts >= list[2].pts - CLOSE_PTS) n++;
+    const top = list.slice(0, n).map((x) => ({ ...x, share: x.pts / sum }));
+    const topPts = top.reduce((m, x) => m + x.pts, 0);
+    const top3 = list.slice(0, 3).reduce((m, x) => m + x.pts, 0);
+    out[team] = { top, total: sum, topPts, share: topPts / sum, top3, share3: top3 / sum, scorers: list.length };
   }
-  const shares = Object.values(out).map((x) => x.share);
-  for (const x of Object.values(out)) x.rank = rk(shares, x.share);
+  const shares = Object.values(out).map((x) => x.share3);
+  for (const x of Object.values(out)) x.rank = rk(shares, x.share3);
   return out;
 }
 

@@ -142,13 +142,14 @@ function distColors(a) {
   const near = (x, y) => { const [p, q] = [hex(x), hex(y)]; return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 90; };
   let two = /^#(1[01]1[01]1[01]|000000)$/i.test(c1) ? '#cbd5e1' : readable(c1);
   if (near(one, two)) two = '#cbd5e1';
-  return [one, two, `color-mix(in srgb, ${one} 50%, #111827)`, '#334155'];
+  return [one, two, `color-mix(in srgb, ${one} 50%, #111827)`, `color-mix(in srgb, ${two} 50%, #111827)`, `color-mix(in srgb, ${one} 30%, #475569)`];
 }
 
 function scoringDist(t) {
   const d = t.dist;
   if (!d?.top?.length || !d.total) return '';
-  const col = distColors(t.a);
+  const N = d.top.length;
+  const col = [...distColors(t.a).slice(0, N), '#334155'];
   const others = { n: 'Everyone else', pts: d.total - d.topPts, share: 1 - d.share, others: d.scorers - d.top.length };
   const slices = [...d.top, others];
   const R = 70, C = 2 * Math.PI * R, GAP = 2;
@@ -159,17 +160,17 @@ function scoringDist(t) {
     at += x.share * C;
     return arc;
   }).join('');
-  const shares = ALL.map((x) => x.dist?.share).filter((v) => v != null).sort((p, q) => p - q);
+  const shares = ALL.map((x) => x.dist?.share3).filter((v) => v != null).sort((p, q) => p - q);
   const lo = shares[0], hi = shares.at(-1), x = (v) => hi > lo ? ((v - lo) / (hi - lo)) * 100 : 50;
   const row = (p, i) => `<li><i style="background:${col[i]}"></i><span class="t-dn">${p.others != null ? `Everyone else <small>${p.others} players</small>` : `${nm(p)} <small>${posName[p.p]} · ${p.g}G ${p.a}A</small>`}</span><b>${p.pts}<small> PTS</small></b><span class="t-dp">${pct(p.share)}</span></li>`;
   const r = d.rank;
   const note = r?.r <= 8 ? 'Leans on its top 3 more than most teams.' : r?.r >= 25 ? 'Scoring is spread out more than most teams.' : 'Close to a typical NHL team.';
   return `<div class="t-card t-dist">
-    <div class="t-donut"><svg viewBox="0 0 180 180" role="img" aria-label="Top 3 scorers have ${pct(d.share)} of team points">${arcs}</svg><div class="t-dc"><b>${d.total}</b><span>team points</span></div></div>
+    <div class="t-donut"><svg viewBox="0 0 180 180" role="img" aria-label="Top ${N} scorers have ${pct(d.share)} of team points">${arcs}</svg><div class="t-dc"><b>${d.total}</b><span>team points</span></div></div>
     <ul class="t-dl">${slices.map(row).join('')}</ul>
-    <div class="t-dcall"><div class="t-k">Top 3 total</div><div class="t-dbig">${pct(d.share)}</div><div class="t-ds">of team points (${d.topPts} of ${d.total})</div>
-      <div class="t-dr"><b>${rkTxt(r)}</b> in top 3 share. ${note}</div>
-      <div class="t-dstrip" title="Top 3 share for all 32 teams; this team is highlighted">${shares.map((v) => `<i style="left:${x(v)}%"></i>`).join('')}<em style="left:${x(d.share)}%;background:${col[0]}"></em></div>
+    <div class="t-dcall"><div class="t-k">Top ${N} total</div><div class="t-dbig">${pct(d.share)}</div><div class="t-ds">of team points (${d.topPts} of ${d.total})</div>
+      <div class="t-dr">${N > 3 ? `${N === 4 ? '4th is within a point of 3rd, so he counts here.' : '4th and 5th are within a point of 3rd, so they count here.'} Top 3 alone: <b>${pct(d.share3)}</b>, ` : ''}<b>${rkTxt(r)}</b> in top 3 share. ${note}</div>
+      <div class="t-dstrip" title="Top 3 share of team points for all 32 teams; this team is highlighted">${shares.map((v) => `<i style="left:${x(v)}%"></i>`).join('')}<em style="left:${x(d.share3)}%;background:${col[0]}"></em></div>
       <div class="t-dax"><span>${pct(lo, 0)} spread out</span><span>top-heavy ${pct(hi, 0)}</span></div></div>
   </div>
   <p class="t-foot">Regular season through ${DATA.asOf ? dateTxt(DATA.asOf) : 'today'} (${t.gp} games). Points = goals + assists by skaters for this team; a traded player's points stay with the team he scored them for.</p>`;
@@ -192,7 +193,7 @@ function overview(t) {
   <section class="t-sec"><h2>Team scorecard <small>rank among 32 teams; green top 8, red bottom 8</small><a href="stats.html?view=compare">Compare teams ›</a></h2>${scorecardTiles(t)}</section>
   <section class="t-sec"><h2>Momentum, game by game <small>${t.log.length} games</small></h2>${chart(t)}</section>
   <section class="t-sec"><h2>Who's carrying them <small>best scorecards this season</small><a href="#" data-go="roster">Full roster ›</a></h2>${topPeople(t)}</section>
-  ${t.dist ? `<section class="t-sec"><h2>Scoring distribution <small>how much of the team's points come from its top 3 scorers</small></h2>${scoringDist(t)}</section>` : ''}
+  ${t.dist ? `<section class="t-sec"><h2>Scoring distribution <small>how much of the team's points come from its top scorers (4 or 5 when they are within a point of 3rd)</small></h2>${scoringDist(t)}</section>` : ''}
   <section class="t-sec"><h2>Form, last 10 games <small>each player against their own season average</small></h2>${hotCold(t)}</section>
   <section class="t-sec"><h2>Coming up</h2>${next5(t)}</section>`;
 }
