@@ -162,3 +162,32 @@ table.t-ro { width:100%; border-collapse:collapse; font-variant-numeric:tabular-
 .t-pick b { font:800 17px "Barlow Condensed"; letter-spacing:.06em; } .t-pick i { font-style:normal; color:var(--muted); font-size:12px; }
 .t-pk-logo { width:26px; height:26px; object-fit:contain; flex:none; }
 .t-pk-logo.logo-fallback { display:inline-grid; place-items:center; font:800 10px "Barlow Condensed"; color:#cbd5e1; background:#1e293b; border-radius:50%; }
+
+/* scoring distribution (top 3 share of team points) */
+.t-dist { display:grid; grid-template-columns:200px 1fr 280px; gap:22px; align-items:center; }
+.t-donut { position:relative; width:180px; height:180px; margin:0 auto; }
+.t-donut svg { width:100%; height:100%; display:block; }
+.t-dc { position:absolute; inset:0; display:grid; place-content:center; text-align:center; }
+.t-dc b { font:800 32px/1 "Barlow Condensed"; letter-spacing:.02em; } .t-dc span { font:700 12px "Barlow Condensed"; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); }
+.t-dl { list-style:none; margin:0; padding:0; }
+.t-dl li { display:grid; grid-template-columns:12px 1fr auto 58px; gap:10px; align-items:center; padding:8px 0; border-bottom:1px solid var(--line); }
+.t-dl li:last-child { border-bottom:0; color:var(--mid); }
+.t-dl li > i { width:12px; height:12px; border-radius:3px; }
+.t-dn { font-weight:700; font-size:15px; min-width:0; } .t-dn a { color:inherit; } .t-dn small { display:block; font-weight:400; font-size:12px; color:var(--muted); }
+.t-dl b { font:800 22px "Barlow Condensed"; letter-spacing:.02em; } .t-dl b small { font:600 12px Inter; color:var(--muted); }
+.t-dp { text-align:right; font-variant-numeric:tabular-nums; color:var(--mid); font-size:14px; }
+.t-dcall { background:var(--card2); border:1px solid var(--line); border-top:3px solid var(--team); border-radius:10px; padding:12px 14px; }
+.t-dcall .t-k { font:700 13px "Barlow Condensed"; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+.t-dbig { font:800 52px/1 "Barlow Condensed"; letter-spacing:.02em; margin-top:2px; }
+.t-ds { font-size:13px; color:var(--mid); }
+.t-dr { font-size:12.5px; color:var(--muted); margin-top:10px; } .t-dr b { color:var(--text); }
+.t-dstrip { position:relative; height:16px; margin-top:10px; border-radius:3px; background:linear-gradient(90deg, #1e293b, #334155); }
+.t-dstrip i { position:absolute; top:4px; width:2px; height:8px; margin-left:-1px; background:#64748b; border-radius:1px; }
+.t-dstrip em { position:absolute; top:-3px; width:6px; height:22px; margin-left:-3px; border-radius:3px; box-shadow:0 0 0 2px var(--card2); }
+.t-dax { display:flex; justify-content:space-between; font-size:11px; color:var(--muted); margin-top:4px; }
+@media (max-width:900px) { .t-dist { grid-template-columns:170px 1fr; } .t-dcall { grid-column:1 / -1; } .t-donut { width:160px; height:160px; } }
+@media (max-width:700px) {
+  .t-dist { grid-template-columns:1fr; gap:14px; }
+  .t-donut { width:170px; height:170px; }
+  .t-dbig { font-size:40px; }
+}

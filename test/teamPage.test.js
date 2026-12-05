@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildTeamPages } from '../src/teamPage.js';
-import { goalieLineOf } from '../src/seasonStats.js';
+import { buildTeamPages, scoringDistribution } from '../src/teamPage.js';
+import { goalieLineOf, emptySeason, addGame } from '../src/seasonStats.js';
 
 // Two teams, four games (same shape as the deficiencies test) plus a standings file and a schedule.
 const row = (n, away, home, ag, hg, an, hn, axg, hxg, agg, hgg) => [n, away, home, ag, hg, an + 5, hn + 5, an, hn, 50, 40, 'REG', 1, 2, axg, hxg, agg, hgg, 30, 25];
@@ -45,4 +45,21 @@ test('goalie GSAx is expected goals minus goals against, not rescaled by the ska
 test('no standings or no games means no page', () => {
   assert.equal(buildTeamPages({ total, standings: null }), null);
   assert.equal(buildTeamPages({ total: { g: [], players: {} }, standings }), null);
+});
+
+test('scoring distribution: top 3 share of team points, traded points stay with the old team', () => {
+  const ln = (id, team, g, a1, pos = 'C') => ({ id, name: `P${id}`, team, pos, g, a1, a2: 0 });
+  const total = emptySeason(20262027);
+  addGame(total, [ln(1, 'AAA', 2, 1), ln(2, 'AAA', 1, 1), ln(3, 'AAA', 0, 1), ln(4, 'AAA', 0, 1), ln(9, 'AAA', 1, 0, 'G'), ln(5, 'BBB', 1, 0)]);
+  addGame(total, [ln(4, 'BBB', 3, 0), ln(5, 'BBB', 1, 0)]); // player 4 traded to BBB
+  assert.deepEqual(total.players[4].tp, { AAA: [0, 1], BBB: [3, 0] });
+  const d = scoringDistribution(total);
+  // 4th (1 pt) is within a point of 3rd (1 pt), so the top grows to 4; the tie goes to fewer GP.
+  assert.deepEqual(d.AAA.top.map((p) => p.id), [1, 2, 3, 4]);
+  assert.equal(d.AAA.total, 7); // goalies left out
+  assert.equal(d.AAA.topPts, 7);
+  assert.equal(d.AAA.top3, 6);
+  assert.equal(d.BBB.total, 5);
+  assert.equal(d.BBB.top[0].id, 4);
+  assert.equal(d.BBB.rank.r, 1);
 });

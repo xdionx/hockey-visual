@@ -15,6 +15,40 @@ const rk = (arr, v, hi = true) => {
 export const GOALIE_RANK_MIN_STARTS = 5;
 
 /**
+ * Scoring distribution: each team's skaters by points scored for that team (a traded player's points with his old team
+ * stay there when the season file has his per-team split, tp), the top 3, and their share of all the team's points.
+ * Returns { ABC: { top: [{ id, n, p, g, a, pts, share }], total, topPts, share, rank } }; rank 1 = most top-heavy.
+ * top grows to 4 or 5 players when they are within CLOSE_PTS of the 3rd scorer (Dion: show 4-5 when they are all close);
+ * share and rank always use the top 3 alone (share3, rank) so teams compare on one scale. Ties go to more goals, then fewer games.
+ */
+export const CLOSE_PTS = 1;
+export function scoringDistribution(total) {
+  const by = {};
+  for (const [id, r] of Object.entries(total?.players ?? {})) {
+    if (r.p === 'G') continue;
+    const split = r.tp ? Object.entries(r.tp) : [[r.t, [r.g ?? 0, (r.a1 ?? 0) + (r.a2 ?? 0)]]];
+    for (const [team, [g, a]] of split) {
+      if (!team || g + a <= 0) continue;
+      (by[team] ??= []).push({ id: Number(id), n: r.n, p: r.p, gp: r.gp, g, a, pts: g + a });
+    }
+  }
+  const out = {};
+  for (const [team, list] of Object.entries(by)) {
+    list.sort((x, y) => y.pts - x.pts || y.g - x.g || x.gp - y.gp);
+    const sum = list.reduce((n, x) => n + x.pts, 0);
+    let n = Math.min(3, list.length);
+    while (n === 3 ? list[3]?.pts >= list[2].pts - CLOSE_PTS : n === 4 && list[4]?.pts >= list[2].pts - CLOSE_PTS) n++;
+    const top = list.slice(0, n).map((x) => ({ ...x, share: x.pts / sum }));
+    const topPts = top.reduce((m, x) => m + x.pts, 0);
+    const top3 = list.slice(0, 3).reduce((m, x) => m + x.pts, 0);
+    out[team] = { top, total: sum, topPts, share: topPts / sum, top3, share3: top3 / sum, scorers: list.length };
+  }
+  const shares = Object.values(out).map((x) => x.share3);
+  for (const x of Object.values(out)) x.rank = rk(shares, x.share3);
+  return out;
+}
+
+/**
  * inputs: { total, def, recent, standings (data/standings.json), sched (data/standings-sched.json), edge (data/edge-teams.json) }.
  * Returns { asOf, games, teams: { ABC: team } } or null without standings and a season file.
  * Goalie GSAx here is expected goals (src/goalieXg.js) minus goals against, which is already on the league's goal scale,
@@ -32,6 +66,7 @@ export function buildTeamPages({ total, def = null, recent = null, standings, sc
   const st = standings.teams;
   const goalieRows = Object.entries(total.players).filter(([, r]) => r.p === 'G' && (r.gs ?? 0) >= GOALIE_RANK_MIN_STARTS && r.xga != null).map(([id, r]) => ({ id: Number(id), gsax: r.xga - r.ga, rating: (r.rn ?? 0) >= 5 ? r.rt / r.rn : null }));
   const lgSv = leagueSavePct(total);
+  const dist = scoringDistribution(total);
   const teams = {};
   for (const s of st) {
     const a = s.a;
@@ -88,6 +123,7 @@ export function buildTeamPages({ total, def = null, recent = null, standings, sc
       return { id, n: r.n, p: 'G', gp: r.gp, gs: r.gs ?? 0, sv: r.sa ? 1 - (r.sg ?? 0) / r.sa : null, rating: rated, ratingR: rated != null ? rk(goalieRows.map((y) => y.rating), rated) : null, gsax, gsaxR: (r.gs ?? 0) >= GOALIE_RANK_MIN_STARTS && gsax != null ? rk(goalieRows.map((y) => y.gsax), gsax) : null,
         svx: r.sa && gsax != null ? gsax / r.sa : null, qsPct: qs?.qsPct ?? null, withPct: dg.get(id)?.withHim?.ptsPct ?? null, l10: last.map((gm) => gm.l.find((p) => p.id === id)?.rating ?? null), };
     }).sort((p, q) => q.gs - p.gs);
+    T.dist = dist[a] ?? null;
     teams[a] = T;
   }
   return { asOf: standings.asOf ?? null, games: total.games, season: total.season, teams };
