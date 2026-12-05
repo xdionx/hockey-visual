@@ -17,10 +17,11 @@
 .t-chip b { color:#fff; }
 .t-chip.t-next { background:rgba(255,255,255,.92); color:#0a0e17; border-color:transparent; font-weight:600; }
 /* tabs */
-.t-tabs { position:sticky; top:54px; z-index:15; background:var(--bg); margin:14px -16px 0; padding:8px 16px; display:flex; gap:6px; overflow-x:auto; border-bottom:1px solid var(--line); scrollbar-width:none; }
+.t-tabs { position:sticky; top:54px; z-index:15; background:var(--bg); margin:14px -16px 0; padding:8px 16px; display:flex; align-items:center; gap:8px; border-bottom:1px solid var(--line); }
+.t-tabsc { flex:1; min-width:0; display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; }
+.t-tabsc::-webkit-scrollbar { display:none; }
 .t-tabs button { font:700 16px "Barlow Condensed"; letter-spacing:.07em; text-transform:uppercase; color:var(--muted); background:none; border:1px solid transparent; padding:7px 14px; border-radius:8px; cursor:pointer; white-space:nowrap; }
 .t-tabs button[aria-pressed=true] { color:#fff; background:var(--deep); border-color:color-mix(in srgb, var(--team) 60%, transparent); }
-.t-tabs .t-sp { flex:1; }
 section.t-sec { margin-top:22px; }
 .t-page h2 { font:700 18px "Barlow Condensed"; letter-spacing:.08em; text-transform:uppercase; color:#7dd3fc; margin:0 0 10px; display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
 .t-page h2 small { font:400 13px Inter; letter-spacing:0; text-transform:none; color:var(--muted); }
@@ -191,3 +192,4 @@ table.t-ro { width:100%; border-collapse:collapse; font-variant-numeric:tabular-
   .t-donut { width:170px; height:170px; }
   .t-dbig { font-size:40px; }
 }
+@media (max-width:700px) { .t-tabs button { padding:7px 10px; font-size:15px; } .t-pick { padding:4px 9px 4px 6px !important; gap:6px; } }
