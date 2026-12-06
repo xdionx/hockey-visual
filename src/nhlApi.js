@@ -60,6 +60,20 @@ export async function getShifts(gameId) {
   return res.json();
 }
 
+/** Defensemen's offensive-zone start % for a regular season ({ id: pct }), from the NHL stats API. */
+export async function getDZoneStarts(season) {
+  const out = {};
+  for (let start = 0; start < 2000; start += 100) {
+    const q = encodeURIComponent(`seasonId=${season} and gameTypeId=2 and positionCode="D"`);
+    const res = await fetch(`https://api.nhle.com/stats/rest/en/skater/puckPossessions?limit=100&start=${start}&cayenneExp=${q}`, { headers: { accept: 'application/json' } });
+    if (!res.ok) throw new Error(`NHL stats API ${res.status} for puckPossessions`);
+    const d = await res.json();
+    for (const r of d.data ?? []) if (r.offensiveZoneStartPct != null) out[r.playerId] = Math.round(r.offensiveZoneStartPct * 1000) / 10;
+    if (start + 100 >= (d.total ?? 0)) break;
+  }
+  return out;
+}
+
 /** Everything a box score page needs, fetched one after another to stay under the rate limit. */
 export async function getGameDetailRaw(gameId) {
   const box = await getBoxscore(gameId);

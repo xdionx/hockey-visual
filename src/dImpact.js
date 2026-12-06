@@ -1,0 +1,181 @@
+// Defensive impact for defensemen, from the saved 5v5 stints (src/stints.js). Pure.
+//
+//   creates   : his forwards' 5v5 shot attempts for /60 with him minus without him (each forward vs himself),
+//               after taking out how leaky the opponents on the ice were.
+//   held      : opponents' 5v5 attempts /60 against his team when he's off the ice minus when he's on, after
+//               taking out how dangerous the opponents on the ice were (+ = he holds them down).
+//   zone starts: both are corrected for his offensive-zone start share relative to his team's other D
+//               (NHL stats API puckPossessions; +10 points of OZ share is worth +3.3 creates and +1.3 held per 60).
+//   endurance : how much less his attempts against (vs expected) rise after 40 s of a shift than the average D's.
+//   break-even: seconds into a shift where his side stops out-attempting the opponents (vs expected).
+// Checked in the d-influence study (2021-22 to 2026-27): creates and held repeat r .4-.55 season to season.
+export const DIMPACT_VERSION = 1;
+const H = 3600;
+const SHRINK = 3 * H; // on-ice quality shrinks 3 hours toward league
+const MIN_PAIR = 1200; // seconds a forward needs with and without him to count
+export const MIN_SECS = 6000; // 100 min of 5v5 before a D is ranked
+const OZ_CREATE = 0.33, OZ_HELD = 0.13; // per point of relative OZ start share
+const END_BINS = [0, 20, 40, 60]; // seconds into a shift
+const END_K = 300 * 60; // endurance shrink: 300 min of late-shift time
+const NET_BINS = 10; // 10 s bins, last is 90 s+
+const NET_PRIOR = 8 * H; // break-even: 8 h of league curve per bin
+const BIN_K = H; // charts: each bin pulled toward the league with 1 h of its curve
+
+const mean = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0);
+const endBin = (x) => (x >= 60 ? 3 : x >= 40 ? 2 : x >= 20 ? 1 : 0);
+const r1 = (x) => (x == null || !Number.isFinite(x) ? null : Math.round(x * 10) / 10);
+
+/** Weighted least squares line y = a + b x. */
+function fitLine(xs, ys, ws) {
+  let sw = 0, sx = 0, sy = 0, sxx = 0, sxy = 0;
+  for (let i = 0; i < xs.length; i++) { const w = ws[i]; sw += w; sx += w * xs[i]; sy += w * ys[i]; sxx += w * xs[i] * xs[i]; sxy += w * xs[i] * ys[i]; }
+  const b = (sw * sxy - sx * sy) / (sw * sxx - sx * sx || 1);
+  return { a: (sy - b * sx) / sw, b };
+}
+
+/**
+ * games: [{ home, away, rows, pos }] (rows in game order, as saved); zs: { [D id]: offensive-zone start % } (optional).
+ * Returns { v, league: {...}, players: { [id]: {...} } } for defensemen.
+ */
+export function dImpact(games, zs = {}) {
+  const POS = {};
+  let T = 0, A = 0;
+  const on = new Map(); // id -> [t, for, against]
+  const acc = (m, k, n) => { let v = m.get(k); if (!v) m.set(k, (v = new Array(n).fill(0))); return v; };
+  for (const g of games) {
+    Object.assign(POS, g.pos);
+    for (const [t, hs, as, ha, aa] of g.rows) {
+      T += 2 * t; A += ha + aa;
+      for (const p of hs) { const v = acc(on, p, 3); v[0] += t; v[1] += ha; v[2] += aa; }
+      for (const p of as) { const v = acc(on, p, 3); v[0] += t; v[1] += aa; v[2] += ha; }
+    }
+  }
+  if (!T) return { v: DIMPACT_VERSION, league: null, players: {} };
+  const L = (A / T) * H; // attempts per 60 per side
+  const qo = new Map(), qd = new Map(); // how much more each skater's side attempts / allows per 60 than league
+  for (const [p, [t, f, a]] of on) {
+    qo.set(p, ((f + (L * SHRINK) / H) / (t + SHRINK)) * H - L);
+    qd.set(p, ((a + (L * SHRINK) / H) / (t + SHRINK)) * H - L);
+  }
+  const avgQ = (q, ids) => mean(ids.map((p) => q.get(p) ?? 0));
+  // Calibrate: how much one point of opponent quality moves attempts per 60.
+  let nx = 0, dx = 0, nx2 = 0, dx2 = 0;
+  for (const g of games) for (const [t, hs, as, ha, aa] of g.rows) for (const [opp, cf, ca] of [[as, ha, aa], [hs, aa, ha]]) {
+    const x = avgQ(qo, opp), y = (ca / t) * H - L, x2 = avgQ(qd, opp), y2 = (cf / t) * H - L;
+    nx += t * x * y; dx += t * x * x; nx2 += t * x2 * y2; dx2 += t * x2 * x2;
+  }
+  const b = dx ? nx / dx : 0, b2 = dx2 ? nx2 / dx2 : 0;
+
+  const team = new Map(), dWith = new Map(), ow = new Map(), ft = new Map(), games5 = new Map();
+  const endP = new Map(), endL = [0, 1, 2, 3].map(() => [0, 0, 0]); // [t, ca, exp]
+  const netP = new Map(), netL = Array.from({ length: NET_BINS }, () => [0, 0]); // [t, net vs exp]
+  const shifts = new Map();
+  for (const g of games) {
+    const P = g.pos ?? {};
+    const isD = (p) => P[p] === 'D';
+    const streak = new Map(); let prev = new Set();
+    const seen = new Set();
+    for (const [t, hs, as, ha, aa] of g.rows) {
+      for (const [mine, opp, cf, ca, tm] of [[hs, as, ha, aa, g.home], [as, hs, aa, ha, g.away]]) {
+        const ec = (t / H) * (L + b * avgQ(qo, opp)), ef = (t / H) * (L + b2 * avgQ(qd, opp));
+        const held = ec - ca, crea = cf - ef;
+        const tt = acc(team, tm, 3); tt[0] += t; tt[1] += held; tt[2] += crea;
+        const myD = mine.filter(isD), myF = mine.filter((p) => P[p] === 'F');
+        for (const x of myD) {
+          const v = acc(dWith, `${x}|${tm}`, 3); v[0] += t; v[1] += held; v[2] += crea;
+          if (!seen.has(x)) { seen.add(x); games5.set(x, (games5.get(x) ?? 0) + 1); }
+          const st = prev.has(x) ? streak.get(x) ?? 0 : 0;
+          // endurance: whole stint at its starting point in the shift; break-even: split into 10 s slices
+          const eb = endBin(st), e = acc(endP, x, 12);
+          e[eb * 3] += t; e[eb * 3 + 1] += ca; e[eb * 3 + 2] += ec;
+          endL[eb][0] += t; endL[eb][1] += ca; endL[eb][2] += ec;
+          const n = acc(netP, x, NET_BINS * 2);
+          for (let k = 0; k < t;) {
+            const dt = Math.min(10 - ((st + k) % 10), t - k), f = dt / t, bin = Math.min(NET_BINS - 1, Math.floor((st + k) / 10));
+            const net = (cf - ef - (ca - ec)) * f;
+            n[bin * 2] += dt; n[bin * 2 + 1] += net; netL[bin][0] += dt; netL[bin][1] += net;
+            k += dt;
+          }
+        }
+        for (const p of myF) {
+          const f = acc(ft, p, 2); f[0] += t; f[1] += crea;
+          for (const x of myD) { const v = acc(ow, `${x}|${p}`, 2); v[0] += t; v[1] += crea; }
+        }
+      }
+      const now = new Set([...hs, ...as]);
+      for (const p of prev) if (!now.has(p) && isD(p)) acc(shifts, p, 0).push(streak.get(p) ?? 0);
+      for (const p of now) streak.set(p, (prev.has(p) ? streak.get(p) ?? 0 : 0) + t);
+      prev = now;
+    }
+    for (const p of prev) if (isD(p)) acc(shifts, p, 0).push(streak.get(p) ?? 0);
+  }
+
+  // League curves
+  const rate = (v) => (v[0] ? ((v[1] - v[2]) / v[0]) * H : null);
+  const sum3 = (a, c) => [a[0] + c[0], a[1] + c[1], a[2] + c[2]];
+  const lEarly = rate(sum3(endL[0], endL[1])), lLate = rate(sum3(endL[2], endL[3]));
+  const lDrop = lLate - lEarly;
+  const mids = Array.from({ length: NET_BINS }, (_, i) => (i < NET_BINS - 1 ? 5 + 10 * i : 100));
+  const lNet = netL.map(([t, n]) => (t ? (n / t) * H : 0));
+  const lLine = fitLine(mids, lNet, netL.map(([t]) => Math.sqrt(t / H)));
+
+  const players = {};
+  const best = new Map(); // D -> [key, row] for the team he played most for
+  for (const [k, v] of dWith) { const x = Number(k.split('|')[0]); if (!best.has(x) || v[0] > best.get(x)[1][0]) best.set(x, [k, v]); }
+  const create = new Map();
+  for (const [k, a] of ow) {
+    const [x, p] = k.split('|').map(Number), o = [ft.get(p)[0] - a[0], ft.get(p)[1] - a[1]];
+    if (a[0] < MIN_PAIR || o[0] < MIN_PAIR) continue;
+    const c = acc(create, x, 2); c[0] += a[0]; c[1] += a[0] * (a[1] / a[0] - o[1] / o[0]) * H;
+  }
+  // team D average OZ share, for relative zone starts
+  const teamOz = new Map();
+  for (const [x, [k, v]] of best) if (zs[x] != null) { const tm = k.split('|')[1], z = acc(teamOz, tm, 2); z[0] += v[0]; z[1] += v[0] * zs[x]; }
+
+  for (const [x, [k, v]] of best) {
+    if (POS[x] !== 'D') continue;
+    const tm = k.split('|')[1], tt = team.get(tm), o = [tt[0] - v[0], tt[1] - v[1], tt[2] - v[2]];
+    if (o[0] < 1) continue;
+    const gp = games5.get(x) ?? 0;
+    const secs = [...dWith].filter(([kk]) => kk.startsWith(`${x}|`)).reduce((s, [, r]) => s + r[0], 0);
+    const heldRaw = (v[1] / v[0] - o[1] / o[0]) * H;
+    const c = create.get(x), crRaw = c ? c[1] / c[0] : null;
+    const tz = teamOz.get(tm), ozRel = zs[x] != null && tz?.[0] ? zs[x] - tz[1] / tz[0] : null;
+    const cr = crRaw == null ? null : crRaw - (ozRel ?? 0) * OZ_CREATE;
+    const hd = heldRaw - (ozRel ?? 0) * OZ_HELD;
+    const e = endP.get(x) ?? new Array(12).fill(0), eb = [0, 1, 2, 3].map((i) => e.slice(i * 3, i * 3 + 3));
+    const early = rate(sum3(eb[0], eb[1])), late = rate(sum3(eb[2], eb[3])), lateT = eb[2][0] + eb[3][0];
+    const drop = early != null && late != null ? late - early : null;
+    const w = lateT / (lateT + END_K), dropS = drop == null ? lDrop : w * drop + (1 - w) * lDrop;
+    const n = netP.get(x) ?? new Array(NET_BINS * 2).fill(0);
+    const net = mids.map((_, i) => (n[i * 2] ? (n[i * 2 + 1] / n[i * 2]) * H : 0));
+    const netShown = mids.map((_, i) => ((n[i * 2 + 1] + (lNet[i] * BIN_K) / H) / (n[i * 2] + BIN_K)) * H);
+    const lCurve = endL.map(rate);
+    const curveShown = eb.map((v, i) => ((v[1] - v[2] + (lCurve[i] * BIN_K) / H) / (v[0] + BIN_K)) * H);
+    const xs = [...mids, ...mids], ys = [...net, ...mids.map((m) => lLine.a + lLine.b * m)];
+    const ws = [...mids.map((_, i) => Math.sqrt(n[i * 2] / H)), ...mids.map(() => Math.sqrt(NET_PRIOR / H))];
+    const fl = fitLine(xs, ys, ws), be = fl.b < 0 ? Math.min(150, fl.a / -fl.b) : 150;
+    const sl = shifts.get(x) ?? [];
+    const min5 = gp ? secs / gp / 60 : 0;
+    players[x] = {
+      tm, gp, t: Math.round(secs), min5: r1(min5),
+      cr: r1(cr), crG: cr == null ? null : Math.round(cr * min5 / 60 * 100) / 100, crRaw: r1(crRaw), fmin: c ? Math.round(c[0] / 60) : 0,
+      hd: r1(hd), hdG: Math.round(hd * min5 / 60 * 100) / 100, hdRaw: r1(heldRaw),
+      oz: r1(zs[x]), ozRel: r1(ozRel),
+      end: r1((1 - dropS / lDrop) * 100), drop: r1(drop), lateMin: Math.round(lateT / 60), curve: curveShown.map(r1),
+      be: Math.round(be), net: netShown.map(r1), sh: sl.length ? Math.round(mean(sl)) : null, long: sl.length ? Math.round((sl.filter((s) => s >= 60).length / sl.length) * 100) : null,
+    };
+  }
+  // Ranks among D with enough 5v5 time (1 = best)
+  const ranked = Object.entries(players).filter(([, p]) => p.t >= MIN_SECS);
+  const rank = (key, hi = true) => {
+    const s = ranked.filter(([, p]) => p[key] != null).sort((a, b) => (hi ? b[1][key] - a[1][key] : a[1][key] - b[1][key]));
+    s.forEach(([, p], i) => { p.rk = p.rk ?? {}; p.rk[key] = i + 1; });
+  };
+  for (const k of ['cr', 'crG', 'hd', 'hdG', 'end', 'be', 'min5']) rank(k);
+  return {
+    v: DIMPACT_VERSION,
+    league: { L: r1(L), b: Math.round(b * 1000) / 1000, b2: Math.round(b2 * 1000) / 1000, drop: r1(lDrop), curve: endL.map(rate).map(r1), net: lNet.map(r1), be: Math.round(lLine.a / -lLine.b), n: ranked.length },
+    players,
+  };
+}

@@ -25,7 +25,8 @@ import { shotAttempts } from '../src/sat.js';
 import { stintData } from '../src/stints.js';
 import { fitDefense, pkTotals } from '../src/rapm.js';
 import { defFile } from '../src/defending.js';
-import { getShifts } from '../src/nhlApi.js';
+import { getShifts, getDZoneStarts } from '../src/nhlApi.js';
+import { dImpact } from '../src/dImpact.js';
 import { emptyRecent, addRecent, recentFile, emptySeason, addGame, fromPbp, linesFromDetail, seasonOf, seasonFile, SEASON_VERSION } from '../src/seasonStats.js';
 import { getPlayByPlay } from '../src/nhlApi.js';
 import { parsePartner, mergeOdds } from '../src/odds.js';
@@ -126,7 +127,7 @@ const recent = emptyRecent(season);
 let linesFetched = 0;
 let stintsFetched = 0;
 const STINTS_PER_RUN = 120; // new games per run; the rest catch up on the next runs
-const stintAll = [], pkAll = [], posAll = {}, blkAll = {};
+const stintAll = [], pkAll = [], posAll = {}, blkAll = {}, stintGamesAll = [];
 const plogs = new Map();
 let stintGames = 0;
 for (const f of (await readdir(join(outDir, 'games'))).filter((x) => x.endsWith('.json')).sort()) {
@@ -163,6 +164,7 @@ for (const f of (await readdir(join(outDir, 'games'))).filter((x) => x.endsWith(
     }
     if (st?.rows?.length) {
       for (const r of st.rows) stintAll.push(r);
+      stintGamesAll.push({ home: g.home?.abbrev, away: g.away?.abbrev, rows: st.rows, pos: st.pos ?? {} });
       for (const r of st.pk ?? []) pkAll.push(r);
       Object.assign(posAll, st.pos);
       for (const [k, n] of Object.entries(st.blk ?? {})) blkAll[k] = (blkAll[k] ?? 0) + n;
@@ -203,6 +205,16 @@ if (stintAll.length) {
   const body = `${JSON.stringify(defFile({ season, games: stintGames, gpa: fit.gpa, players: fit.players, pos: posAll, pk: pkTotals(pkAll), blk: blkAll }))}\n`;
   const prev = await readFile(df, 'utf8').catch(() => null);
   if (prev !== body) {
+    await writeFile(df, body);
+    changed++;
+  }
+}
+// Defensive impact for defensemen (creates for his forwards, holds opponents down, endurance, break-even shift).
+if (stintGamesAll.length) {
+  const zs = await getDZoneStarts(season).catch((err) => { console.warn(`Zone starts failed: ${err.message}`); return {}; });
+  const df = join(outDir, 'seasons', `${season}-dimpact.json`);
+  const body = `${JSON.stringify({ season, games: stintGamesAll.length, ...dImpact(stintGamesAll, zs) })}\n`;
+  if ((await readFile(df, 'utf8').catch(() => null)) !== body) {
     await writeFile(df, body);
     changed++;
   }
