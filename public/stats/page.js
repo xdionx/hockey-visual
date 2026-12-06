@@ -220,6 +220,7 @@ function teamsCard(m, total) {
 }
 
 const PLAYER_COLS = [
+  ['ratingAvg', 'Scorecard', 'Scorecard: average game rating from our scorecards, the same number as the player card (6.0 is an average night). Current season only; players need 5 rated games.'],
   ['momPerGame', 'MOM/GP', 'Momentum impact per game'],
   ['momPosPerGame', 'MOM+/GP', 'Momentum created per game'],
   ['momNegPerGame', 'MOM−/GP', 'Momentum given up per game (penalties taken)'],
@@ -227,7 +228,6 @@ const PLAYER_COLS = [
   ['sogPerGame', 'SOG/GP', 'Shots on goal per game'],
   ['momPer60', 'MOM/60', 'Momentum per 60 minutes on ice (seasons with time on ice only)'],
   ['satPer60', 'SAT/60', 'Shot attempts per 60 minutes on ice'],
-  ['ratingAvg', 'RTG', 'Average game rating from our scorecards (6.0 is an average night). Current season only; players need 5 rated games.'],
 ];
 
 function playersCard(total, pos, showAll, team) {
@@ -251,7 +251,7 @@ function playersCard(total, pos, showAll, team) {
   return card('Players', `${team ? `${board.length} ${esc(team)} of ${league.length}` : board.length} skaters with ${minGp}+ games`, `
     ${filterBar(total, '', pos, team)}
     <div class="pc-scroll"><table class="pc-table sortable ms-players ms-pin ms-pin2"><thead><tr><th data-sort>#</th><th class="l" data-sort>Player</th><th class="l" data-sort>Team</th><th class="l">Pos</th><th data-sort>GP</th>
-      ${cols.map(([k, l, tip], i) => `<th class="${k.startsWith('mom') ? 'pc-o' : ''}" data-sort${i === 0 ? ' data-dir="desc"' : ''} title="${tip}">${l}</th>`).join('')}<th data-sort title="Season total">MOM</th>${tiers ? '<th class="pc-o" data-sort title="Share of games well above average for the position (momentum plus finishing)">Above avg</th><th class="pc-o" data-sort title="Share of games well below average for the position">Below avg</th>' : ''}</tr></thead>
+      ${cols.map(([k, l, tip]) => `<th class="${k.startsWith('mom') || k === 'ratingAvg' ? 'pc-o' : ''}" data-sort${k === 'momPerGame' ? ' data-dir="desc"' : ''} title="${tip}">${l}</th>`).join('')}<th data-sort title="Season total">MOM</th>${tiers ? '<th class="pc-o" data-sort title="Share of games well above average for the position (momentum plus finishing)">Above avg</th><th class="pc-o" data-sort title="Share of games well below average for the position">Below avg</th>' : ''}</tr></thead>
       <tbody>${rows}</tbody></table></div>
     ${board.length > shown.length ? `<button type="button" class="ms-more" data-more>Show all ${board.length}</button>` : ''}
     ${board.length ? '' : '<p class="pq-note">No skaters on this team have played enough games yet.</p>'}
