@@ -213,7 +213,15 @@ if (stintAll.length) {
 if (stintGamesAll.length) {
   const zs = await getDZoneStarts(season).catch((err) => { console.warn(`Zone starts failed: ${err.message}`); return {}; });
   const df = join(outDir, 'seasons', `${season}-dimpact.json`);
-  const body = `${JSON.stringify({ season, games: stintGamesAll.length, ...dImpact(stintGamesAll, zs) })}\n`;
+  // Past five seasons' files (seasons-data, else the copies shipped in seed/dimpact/) pool endurance and break-even.
+  const pastDi = [];
+  for (let k = 1, x = season; k <= 5; k++) {
+    x -= 10001;
+    const name = `${x}-dimpact.json`;
+    const f = JSON.parse(await readFile(join(opt('seasons', 'seasons/seasons'), name), 'utf8').catch(() => readFile(new URL(`../seed/dimpact/${name}`, import.meta.url), 'utf8')).catch(() => 'null'));
+    if (f) pastDi.push(f);
+  }
+  const body = `${JSON.stringify({ season, games: stintGamesAll.length, ...dImpact(stintGamesAll, zs, pastDi) })}\n`;
   if ((await readFile(df, 'utf8').catch(() => null)) !== body) {
     await writeFile(df, body);
     changed++;
