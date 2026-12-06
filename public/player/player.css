@@ -342,3 +342,6 @@ body.pc-page { --page: #0a0e17; --ink: #e8edf5; --mute: #8b95a7; --line: #1f2937
 .di-charts { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .di-charts svg text, #sk-dimp .sk-tw svg text { fill: #8b95a7; font-size: 11px; }
 @media (max-width: 720px) { .di-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .di-charts { grid-template-columns: 1fr; } }
+.di-grid.di-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.di-grid .di-t:first-child .pq-v { font-size: 30px; }
+@media (max-width: 720px) { .di-grid.di-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .di-grid.di-5 .di-t:first-child { grid-column: 1 / -1; } }

@@ -45,3 +45,16 @@ test('dImpact: shift-time curves and break-even exist, empty input is safe', () 
   assert.ok(Number.isFinite(r.players[1].be));
   assert.deepEqual(dImpact([]).players, {});
 });
+
+test('defenseRatings: average D is 7.0, better suppression rates higher', async () => {
+  const { defenseRatings } = await import('../src/dImpact.js');
+  const players = {}, def = { players: {} };
+  for (let i = 0; i < 40; i++) {
+    players[i] = { t: 20000, min5: 18, hdG: (i - 20) / 10, end: 0 };
+    def.players[i] = { d: (20 - i) / 5 };
+  }
+  const r = defenseRatings([{ di: { players }, def }]);
+  const vals = Object.values(r);
+  assert.ok(Math.abs(vals.reduce((a, b) => a + b, 0) / vals.length - 7) < 0.05);
+  assert.ok(r[39] > r[0]);
+});

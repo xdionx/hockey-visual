@@ -211,3 +211,45 @@ export function dImpact(games, zs = {}, past = []) {
     players,
   };
 }
+
+// Defense rating for defensemen: 7.0 + 0.75 x z of a blend that best predicted next season's attempt suppression
+// (617 D season pairs, 2021-22 to 2025-26, leave-one-season-out): adjusted attempts against (the Defending model) 60%,
+// 5v5 minutes per game 17%, holds opponents down per game 15%, endurance 8%. Each season's blend is mixed 50 / 30 / 20
+// with the two before it (same prediction, much steadier: repeats r .74-.88). Predicts next season r .505.
+export const DRT_WEIGHTS = { negd: 0.38, min5: 0.11, hdG: 0.09, end: 0.05 };
+const DRT_BLEND = [0.5, 0.3, 0.2];
+
+function seasonComposite(di, def) {
+  const rows = Object.entries(di?.players ?? {}).filter(([id, p]) => p.t >= MIN_SECS && def?.players?.[id]?.d != null)
+    .map(([id, p]) => ({ id, negd: -def.players[id].d, min5: p.min5, hdG: p.hdG, end: p.endS ?? p.end }));
+  if (rows.length < 20) return new Map();
+  const z = {};
+  for (const k of Object.keys(DRT_WEIGHTS)) {
+    const a = rows.map((r) => r[k]).filter((v) => v != null), m = mean(a), sd = Math.sqrt(mean(a.map((v) => (v - m) ** 2))) || 1;
+    z[k] = (v) => (v == null ? 0 : (v - m) / sd);
+  }
+  return new Map(rows.map((r) => [r.id, Object.entries(DRT_WEIGHTS).reduce((s, [k, w]) => s + w * z[k](r[k]), 0)]));
+}
+
+/** seasons: [{ di, def }] newest first (this season, last, the one before). Returns { [id]: rating } for this season's ranked D. */
+export function defenseRatings(seasons) {
+  const comps = seasons.slice(0, 3).map((s) => seasonComposite(s?.di, s?.def));
+  const blended = [...comps[0]].map(([id]) => {
+    let num = 0, den = 0;
+    comps.forEach((c, i) => { if (c.has(id)) { num += DRT_BLEND[i] * c.get(id); den += DRT_BLEND[i]; } });
+    return [id, num / den];
+  });
+  if (!blended.length) return {};
+  const vals = blended.map(([, v]) => v), m = mean(vals), sd = Math.sqrt(mean(vals.map((v) => (v - m) ** 2))) || 1;
+  return Object.fromEntries(blended.map(([id, v]) => [id, Math.round((7 + 0.75 * ((v - m) / sd)) * 10) / 10]));
+}
+
+/** Adds drt (defense rating) and its rank to a dimpact file in place. */
+export function addDefenseRatings(file, seasons) {
+  const r = defenseRatings(seasons);
+  for (const [id, v] of Object.entries(r)) if (file.players[id]) file.players[id].drt = v;
+  const s = Object.entries(file.players).filter(([, p]) => p.drt != null).sort((a, b) => b[1].drt - a[1].drt);
+  s.forEach(([, p], i) => { p.rk = p.rk ?? {}; p.rk.drt = i + 1; });
+  file.league.nDrt = s.length;
+  return file;
+}
