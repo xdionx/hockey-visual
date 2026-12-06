@@ -32,10 +32,6 @@ export const GAME_SCORE_WEIGHTS = {
   // the go-ahead goal that turns out to be the game winner earns the second instead of it. Assists get a share.
   keyGoal: 0.25, gameWinner: 0.35, keyGoalAssist1: 0.4, keyGoalAssist2: 0.2,
   momentum: 0.05, // per point of momentum impact (see momentum.js); our addition to the public model
-  // Position: every defenseman game adds this, so an average D night rates like an average forward night (both ~7.2).
-  // Without it D rated 0.62 lower than forwards with the same on-ice results (2026-27): the model's offense parts and
-  // on-ice part (forwards are on for more power-play and extra-attacker attempts) favor forwards. Order among D is unchanged.
-  defenseman: 0.37,
 };
 
 /** Skater game score, split into groups the scorecard can chart. */
@@ -57,8 +53,6 @@ export function skaterGameScore(s) {
         + (s.onIce.pkCredit ?? 0)
       : s.plusMinus * w.plusMinus,
     momentum: (s.momentum ?? 0) * w.momentum,
-    // Defensemen only (forwards leave the part out, so their breakdowns are unchanged).
-    ...(s.position === 'D' ? { position: w.defenseman } : {}),
   };
   const total = Object.values(parts).reduce((a, b) => a + b, 0);
   return { total: round(total), parts: Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, round(v)])) };
@@ -123,26 +117,6 @@ export function refreshGoalies(detail, lines) {
       next.gameScore = goalieGameScore(next);
       next.rating = goalieRating(next.gameScore);
       for (const [k, v] of Object.entries(next)) if (g[k] !== v) { g[k] = v; changed = true; }
-    }
-  }
-  return changed;
-}
-
-/**
- * Add the defenseman position part (GAME_SCORE_WEIGHTS.defenseman) to a saved box score's D that were rated before it
- * existed. Only that part is added to the saved game score; the other parts keep their game-night weights.
- * Returns true when anything changed.
- */
-export function refreshSkaters(detail) {
-  let changed = false;
-  for (const side of ['away', 'home']) {
-    for (const s of detail?.players?.[side]?.defense ?? []) {
-      if (s.position !== 'D' || s.gameScore == null || !s.gameScoreParts || s.gameScoreParts.position != null) continue;
-      const add = GAME_SCORE_WEIGHTS.defenseman;
-      s.gameScoreParts.position = add;
-      s.gameScore = round(s.gameScore + add);
-      s.rating = rating(s.gameScore);
-      changed = true;
     }
   }
   return changed;
