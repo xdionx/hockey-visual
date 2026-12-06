@@ -1,3 +1,4 @@
+import { dImpactSection } from './dimpact.js';
 import '../horn.js'; // goal horns for games with a horn on, on every page
 // Full player card: profile, this season in depth, SAT and momentum for every season, season-by-season
 // table and the last five games. player.html?id=<playerId>
@@ -311,9 +312,14 @@ async function load() {
     sk.v = v; sk.key = key; sk.type = type;
     const isD = p.position === 'D';
     if (!tabOrder(isD).includes(main.dataset.tab)) main.dataset.tab = 'ov';
-    main.innerHTML = `${hero(p)}${statLine(v)}<div id="sk-head"></div><div class="gc-bar">${typeToggle(type, 'pc-type-main')}${v.playoffs ? '' : skRange(rng)}</div>${tabsHtml(isD, main.dataset.tab)}<div class="pc-cols" id="sk-body"></div><div class="pc-cols" id="sk-edge" data-tab="ov"></div><div class="pc-cols" id="sk-hist" data-tab="hist">${trend(v.rows, false, v.playoffs)}${seasonsTable(p, v.rows, v)}</div><div id="sk-last" class="pc-cols" data-tab="games"></div><div id="pc-last5" data-tab="games"></div>`;
+    main.innerHTML = `${hero(p)}${statLine(v)}<div id="sk-head"></div><div class="gc-bar">${typeToggle(type, 'pc-type-main')}${v.playoffs ? '' : skRange(rng)}</div>${tabsHtml(isD, main.dataset.tab)}<div class="pc-cols" id="sk-body"></div><div class="pc-cols" id="sk-dimp" data-tab="def"></div><div class="pc-cols" id="sk-edge" data-tab="ov"></div><div class="pc-cols" id="sk-hist" data-tab="hist">${trend(v.rows, false, v.playoffs)}${seasonsTable(p, v.rows, v)}</div><div id="sk-last" class="pc-cols" data-tab="games"></div><div id="pc-last5" data-tab="games"></div>`;
     document.querySelectorAll('.pt-scroll').forEach((el) => { el.scrollLeft = el.scrollWidth; });
     paint();
+    // Defensive impact (defensemen, regular season) arrives on its own too.
+    if (isD && !v.playoffs) getStatic(`seasons/${v.season}-dimpact.json`).then((f) => {
+      const host = main.querySelector('#sk-dimp');
+      if (host && getStatsType() === type) host.innerHTML = dImpactSection(f, p.id, Object.fromEntries(Object.entries(v.file?.players ?? {}).map(([k, x]) => [k, x.n])));
+    }).catch(() => {});
     // EDGE tracking arrives on its own so a slow call never holds up the card (regular season only: EDGE is season to date).
     if (!v.playoffs) loadEdge(p.id).then((e) => { const host = main.querySelector('#sk-edge'); if (host && getStatsType() === type) host.innerHTML = athleticSection(e); });
     if (!(key in sk.games)) {

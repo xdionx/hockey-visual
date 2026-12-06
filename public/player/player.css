@@ -332,3 +332,13 @@ body.pc-page { --page: #0a0e17; --ink: #e8edf5; --mute: #8b95a7; --line: #1f2937
 #player[data-tab="rank"] [data-tab]:not([data-tab="rank"]) { display: none; }
 @media (max-width: 600px) { .pc-line > div { flex-basis: 25%; margin-top: 4px; } .pc-line > div:nth-of-type(4n + 1) { border-left: 0; } }
 .hv-has-nav .sk-tabs { top: 54px; }
+
+/* Defensive impact (D card) */
+.di-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.di-t { text-align: left; align-items: flex-start; }
+.di-t .pq-s i { display: block; font-style: normal; margin-top: 4px; }
+.di-ctx { margin: 10px 0 4px; font-size: 13px; color: #aab4c5; }
+.di-ctx b { color: #e5e7eb; }
+.di-charts { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.di-charts svg text, #sk-dimp .sk-tw svg text { fill: #8b95a7; font-size: 11px; }
+@media (max-width: 720px) { .di-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .di-charts { grid-template-columns: 1fr; } }
