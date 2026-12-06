@@ -26,7 +26,7 @@ import { stintData } from '../src/stints.js';
 import { fitDefense, pkTotals } from '../src/rapm.js';
 import { defFile } from '../src/defending.js';
 import { getShifts, getDZoneStarts } from '../src/nhlApi.js';
-import { dImpact } from '../src/dImpact.js';
+import { dImpact, addDefenseRatings } from '../src/dImpact.js';
 import { emptyRecent, addRecent, recentFile, emptySeason, addGame, fromPbp, linesFromDetail, seasonOf, seasonFile, SEASON_VERSION } from '../src/seasonStats.js';
 import { getPlayByPlay } from '../src/nhlApi.js';
 import { parsePartner, mergeOdds } from '../src/odds.js';
@@ -221,7 +221,13 @@ if (stintGamesAll.length) {
     const f = JSON.parse(await readFile(join(opt('seasons', 'seasons/seasons'), name), 'utf8').catch(() => readFile(new URL(`../seed/dimpact/${name}`, import.meta.url), 'utf8')).catch(() => 'null'));
     if (f) pastDi.push(f);
   }
-  const body = `${JSON.stringify({ season, games: stintGamesAll.length, ...dImpact(stintGamesAll, zs, pastDi) })}\n`;
+  const di = { season, games: stintGamesAll.length, ...dImpact(stintGamesAll, zs, pastDi) };
+  // Defense rating: needs this season's and the two before's Defending model files too.
+  const readDef = async (x) => JSON.parse(await readFile(join(outDir, 'seasons', `${x}-def.json`), 'utf8')
+    .catch(() => readFile(join(opt('seasons', 'seasons/seasons'), `${x}-def.json`), 'utf8'))
+    .catch(() => readFile(new URL(`../seed/defense/${x}-def.json`, import.meta.url), 'utf8')).catch(() => 'null'));
+  addDefenseRatings(di, [{ di, def: await readDef(season) }, { di: pastDi.find((f) => f.season === season - 10001), def: await readDef(season - 10001) }, { di: pastDi.find((f) => f.season === season - 20002), def: await readDef(season - 20002) }]);
+  const body = `${JSON.stringify(di)}\n`;
   if ((await readFile(df, 'utf8').catch(() => null)) !== body) {
     await writeFile(df, body);
     changed++;

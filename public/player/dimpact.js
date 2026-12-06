@@ -60,7 +60,9 @@ export function dImpactSection(file, id, names = {}) {
   const lg = file.league, n = lg.n;
   const last = p.lateMin < 60 ? ' (few long shifts yet, close to average)' : '';
   const pooled = (p.seasonsPooled ?? 1) > 1 ? `last ${p.seasonsPooled} seasons` : 'this season';
-  const tiles = `<div class="pq-grid pc-grid di-grid">
+  const drt = p.drt == null ? '' : tile('Defense rating', p.drt.toFixed(1), null, `${p.rk?.drt ? `<span class="rkb">${fmt.ord(p.rk.drt)} of ${lg.nDrt} NHL D</span>` : ''} <i>7.0 = average D</i>`, 'Defense rating: 7.0 is an average NHL defenseman, about 6.0 to 8.0 covers most. Built from what best predicted next season\'s shot suppression: adjusted attempts against (the Defending model) 60%, 5v5 minutes per game 17%, holds opponents down 15%, endurance 8%. Each season is blended with the two before (50 / 30 / 20). Not part of RTG.');
+  const tiles = `<div class="pq-grid pc-grid di-grid${drt ? ' di-5' : ''}">
+    ${drt}
     ${tile('Creates for his forwards', p.crG == null ? '-' : sg(p.crG, 1), p.crG, `${rk(p, 'crG', n)} <i>shot attempts per game vs his team's other D · ${p.cr == null ? '' : `${sg(p.cr)} per 60`}</i>`, "His forwards' 5v5 shot attempts with him on the ice minus with the team's other D, after taking out how leaky the opponents were and his zone starts. Per game = per 60 rate x his 5v5 minutes.")}
     ${tile('Holds opponents down', sg(p.hdG, 1), p.hdG, `${rk(p, 'hdG', n)} <i>fewer opponent attempts per game · ${sg(p.hd)} per 60</i>`, "Opponents' 5v5 shot attempts per 60 against his team with him off the ice minus with him on, after taking out how dangerous the opponents were and his zone starts.")}
     ${tile('Endurance', `${sg(p.end, 0)}%`, p.end, `${rk(p, 'end', n)} <i>less drop-off late in shifts than the average D${last} · ${pooled}${p.endS != null ? `; this season ${sg(p.endS, 0)}%` : ''}</i>`, 'How much less his attempts against (vs expected) rise after 40 seconds of a shift than they do for the average defenseman. Pulled toward average until he has 300 minutes of late-shift time.')}
