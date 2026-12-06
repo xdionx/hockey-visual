@@ -384,11 +384,12 @@ test('goalie xG: power plays, rebounds and slap shots are harder than the base m
   assert.ok(p0 > 0 && p0 < 1);
 });
 
-test('goalie rating: a league-average start is 7.5, +2.5 per goal saved above expected, softened past 10', async () => {
+test('goalie rating: a league-average start is 7.0, +1.2 per goal saved above expected, softened past 9', async () => {
   const { goalieRating, rating } = await import('../src/gameDetail.js');
-  assert.equal(goalieRating(0), 7.5);
-  assert.equal(goalieRating(1), 10);
-  assert.equal(goalieRating(2), 11); // 12.5 raw, 0.4 per point past 10
+  assert.equal(goalieRating(0), 7);
+  assert.equal(goalieRating(0.78), 7.9); // Vejmelka 31/35 in a loss, 2026-12-05 (was 9.5)
+  assert.equal(goalieRating(1), 8.2);
+  assert.equal(goalieRating(2), 9.2); // 9.4 raw, 0.4 per point past 9
   assert.ok(goalieRating(2.5) > rating(2.5));
   assert.ok(goalieRating(-3) < 4); // a disaster still falls below 4
 });
