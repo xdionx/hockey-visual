@@ -505,3 +505,25 @@ test('power-play chances and goals are discounted; a shorthanded goal against on
   const pp = skaterGameScore({ ...base, goals: 1, ppG: 1 }).parts.scoring;
   assert.ok(Math.abs(pp - ev * PP_GOAL_MULT) < 0.01);
 });
+
+test('defensemen get the position part; forwards do not', async () => {
+  const { skaterGameScore, GAME_SCORE_WEIGHTS } = await import('../src/gameDetail.js');
+  const base = { goals: 0, a1: 0, a2: 0, sog: 1, blocks: 0, penaltiesDrawn: 0, penaltiesTaken: 0, fow: 0, fol: 0, plusMinus: 0 };
+  const f = skaterGameScore({ ...base, position: 'C' });
+  const d = skaterGameScore({ ...base, position: 'D' });
+  assert.equal(f.parts.position, undefined);
+  assert.equal(d.parts.position, GAME_SCORE_WEIGHTS.defenseman);
+  assert.equal(Math.round((d.total - f.total) * 100) / 100, GAME_SCORE_WEIGHTS.defenseman);
+});
+
+test('refreshSkaters adds the position part to old saved defensemen once', async () => {
+  const { refreshSkaters, rating, GAME_SCORE_WEIGHTS } = await import('../src/gameDetail.js');
+  const detail = { players: { away: { forwards: [{ id: 1, position: 'C', gameScore: 1, gameScoreParts: { scoring: 1 }, rating: 7.5 }], defense: [{ id: 2, position: 'D', gameScore: 1.02, gameScoreParts: { scoring: 1.02 }, rating: 7.5 }] }, home: {} } };
+  assert.equal(refreshSkaters(detail), true);
+  const d = detail.players.away.defense[0];
+  assert.equal(d.gameScore, Math.round((1.02 + GAME_SCORE_WEIGHTS.defenseman) * 100) / 100);
+  assert.equal(d.rating, rating(d.gameScore));
+  assert.equal(detail.players.away.forwards[0].rating, 7.5);
+  assert.equal(refreshSkaters(detail), false); // idempotent
+  assert.equal(d.rating, rating(1.02 + GAME_SCORE_WEIGHTS.defenseman));
+});
