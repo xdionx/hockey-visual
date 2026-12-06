@@ -84,14 +84,14 @@ export function rating(gameScore) {
 }
 
 /**
- * Goalie rating: 2.5 points per goal saved above expected, centered at 7.5, softened (0.4 per point) past 10 and below 4.
- * Goalie games swing far more than skater games (GSAx spread about 1.8 goals a start), so a 2.0 slope at 7.0 left even
- * the best goalies' season averages near 8 while the top skaters average 9 to 9.4. On 2026-27 starts this puts the top 5
- * goalies at 8.7 to 9.4 and the league-average start at about 7.5. Rank order is unchanged (same GSAx, steeper line).
+ * Goalie game rating: 1.2 points per goal saved above expected, centered at 7.0 like skaters, softened (0.4 per point)
+ * past 9 and below 4, the same shape as skaters. On 2026-27 starts about 14% of goalie games rate 9+ (skaters 12%).
+ * The steeper 7.5 + 2.5 line (2026-12-04) put 40% of starts at 9+ and a 4-goal loss with +0.8 GSAx at 9.5.
+ * Goalie season averages use their own line (src/seasonStats.js GOALIE_SEASON_*) so elite seasons still read 8.5+.
  */
-export const GOALIE_BASE = 7.5;
-export const GOALIE_SLOPE = 2.5;
-export const GOALIE_SOFT_AT = 10;
+export const GOALIE_BASE = 7.0;
+export const GOALIE_SLOPE = 1.2;
+export const GOALIE_SOFT_AT = 9;
 export function goalieRating(gameScore) {
   const raw = GOALIE_BASE + GOALIE_SLOPE * gameScore;
   return round(raw > GOALIE_SOFT_AT ? GOALIE_SOFT_AT + RATING_SOFT_SLOPE * (raw - GOALIE_SOFT_AT) : raw < 4 ? 4 + RATING_SOFT_SLOPE * (raw - 4) : raw, 1);
