@@ -20,14 +20,18 @@ const FMT = {
   signed: (v) => sg(v, 1), signed2: (v) => sg(v, 2), dec: (v) => v.toFixed(1), dec1: (v) => v.toFixed(1), dec2: (v) => v.toFixed(2), pct: (v) => fmt.pct(v, 1),
 };
 const fv = (x) => FMT[x.kind] ?? FMT.dec;
-const sec = (id, title, sub, html) => `<section class="pc-card gc-sec" id="${id}"><h2>${title}${sub ? ` <small>${sub}</small>` : ''}</h2>${html}</section>`;
+const sec = (id, title, sub, html) => `<section class="pc-card gc-sec" id="${id}" data-tab="${TAB_OF[id] ?? 'ov'}"><h2>${title}${sub ? ` <small>${sub}</small>` : ''}</h2>${html}</section>`;
 const fig = (inner) => `<div class="gc-fig">${inner}</div>`;
 const none = () => '<p class="pq-note">No game-by-game data for this view.</p>';
 const rkb = (t) => (t ? `<span class="rkb">${t}</span>` : '');
 const wait = () => '<p class="pq-note gc-wait">Loading every game…</p>';
 
-export const NAV = [['sk-sum', 'Summary'], ['sk-rate', 'Ratings'], ['sk-sco', 'Scoring'], ['sk-drv', 'Driving play'], ['sk-sho', 'Shooting'], ['sk-def', 'Defense'], ['sk-dis', 'Discipline'], ['sk-lg', 'NHL rank'], ['sk-ath', 'Athletic'], ['sk-hist', 'History'], ['sk-last', 'Last 10 games']];
-export const navHtml = () => `<nav class="gc-nav" aria-label="Sections">${NAV.map(([id, l]) => `<a href="#${id}">${l}</a>`).join('')}</nav>`;
+// The card is split into tabs. Every section carries data-tab; the page shows one tab at a time (player.css).
+// Defensemen see Defense before Offense.
+export const TABS = { ov: 'Overview', def: 'Defense', off: 'Offense', games: 'Games', hist: 'History', rank: 'NHL rank' };
+export const TAB_OF = { 'sk-sum': 'ov', 'sk-top': 'ov', 'sk-str': 'ov', 'sk-ath': 'ov', 'sk-rate': 'games', 'sk-last': 'games', 'pc-last5': 'games', 'sk-sco': 'off', 'sk-drv': 'off', 'sk-sho': 'off', 'sk-clp': 'off', 'sk-def': 'def', 'sk-dis': 'def', 'sk-hist': 'hist', 'sk-lg': 'rank' };
+export const tabOrder = (isD) => (isD ? ['ov', 'def', 'off', 'games', 'hist', 'rank'] : ['ov', 'off', 'def', 'games', 'hist', 'rank']);
+export const tabsHtml = (isD, cur = 'ov') => `<nav class="sk-tabs" role="tablist" aria-label="Player card sections">${tabOrder(isD).map((k) => `<button type="button" role="tab" data-sk-tabbar="${k}" aria-selected="${k === cur}">${TABS[k]}</button>`).join('')}</nav>`;
 
 /** A ranked tile: value, label, "15th NHL" line, tinted in the top / bottom 10%, hover explains. */
 function rtile(x, value, label, sub = '') {
@@ -260,11 +264,11 @@ export function skaterSections({ card, now: nowIn, games, clips, tab, all, playo
   const spiderHtml = spider(card.spider);
   const defHtml = card.defBars.length ? `<figure class="gc-defbars"><figcaption>${card.split ? 'Defending and puck control' : 'Defense'}: percentile vs NHL ${card.group === 'D' ? 'defensemen' : 'forwards'}, 100 = best</figcaption>${bars(card.defBars)}</figure>` : '<p class="pq-note">Defense numbers need more ice time.</p>';
   const gs = m.rating, mo = m.play;
-  out.push(headlineStrip([
+  const head = headlineStrip([
     hlCell('Game score', gs ? gs.value.toFixed(1) : '-', gs ? `${rkb(ofN(gs.rank))}<em>${card.row.rn} games</em>` : 'builds as games are rated', 'Average game score (0-10) from our scorecards. 6.0 is an average night, 9+ is a huge game.'),
     hlCell('Momentum / GP', mo ? sg(mo.value) : '-', mo ? rkb(ofN(mo.rank)) : '', 'Momentum per game: our play-by-play model of the shifts in pressure the player creates or gives up.'),
-  ]));
-  out.push(summary(card), `<div class="gc-top sm-split"><div>${spiderHtml}</div><div>${defHtml}</div></div>`, stripSection(card));
+  ]);
+  out.push(`<div class="sk-ov" data-tab="ov">${summary(card)}<div class="gc-top sm-split" id="sk-top"><div>${spiderHtml}</div><div>${defHtml}</div></div>${stripSection(card)}</div>`);
   const seasonWord = playoffs ? 'playoff run' : 'season';
   const rated = (gl ?? []).filter((g) => g.rating != null);
   const best = rated.length ? rated.reduce((a, b) => (b.rating > a.rating ? b : a)) : null;
@@ -282,8 +286,8 @@ export function skaterSections({ card, now: nowIn, games, clips, tab, all, playo
     ${plain('G', now?.goals ?? row.g ?? '-', pr.g)}${plain('A', now?.assists ?? '-', pr.a)}${plain('P', now?.points ?? '-', pr.p)}
     ${rtile(m.scoring, sg(pg.scoringVsAvg), 'Scoring vs avg', 'per game rank')}${rtile(m.fin, sg(pg.gaa), 'Goals vs avg', 'finishing')}
     ${plain('Playmaking', sg(pg.playVsAvg), 'assists vs avg', 'Three quarters of the assists above an average player at the position.')}${plain('PIM', now?.pim ?? row.pim ?? '-', pr.pim)}</div>
-    <div class="sk-two">${fig(`<h4 class="sk-h">Points by game</h4>${pointsBars(gl)}`)}${fig(`<h4 class="sk-h">Running scoring vs average</h4>${runningChart(gl, card.rate, card.sbase?.[card.group] ?? 0)}`)}</div>
-    <h3 class="pc-sub">Clips <small>goals and assists, last 5 first</small></h3><div id="sk-clips">${clipsHtml(clips, tab, all, seasonWord, seasons, clipSeason)}</div>`));
+    <div class="sk-two">${fig(`<h4 class="sk-h">Points by game</h4>${pointsBars(gl)}`)}${fig(`<h4 class="sk-h">Running scoring vs average</h4>${runningChart(gl, card.rate, card.sbase?.[card.group] ?? 0)}`)}</div>`));
+  const clipSec = sec('sk-clp', 'Clips', 'goals and assists, last 5 first', `<div id="sk-clips">${clipsHtml(clips, tab, all, seasonWord, seasons, clipSeason)}</div>`);
   out.push(sec('sk-drv', 'Driving play', 'shot attempts and momentum', `<div class="pq-grid pc-grid">
     ${rtile(m.sat, fmt.dec(pg.satPerGame), 'SAT/GP')}${rtile(m.play, sg(pg.momPerGame), 'MOM/GP')}
     ${plain('MOM +/GP', sg(pg.momPosPerGame), 'created')}${plain('MOM −/GP', sg(pg.momNegPerGame), 'given up')}
@@ -293,7 +297,7 @@ export function skaterSections({ card, now: nowIn, games, clips, tab, all, playo
     ${plain('Shots', pg.sogPerGame != null ? (pg.sogPerGame * pg.gp).toFixed(0) : '-')}${plain('S%', fmt.pct(pg.shPct), `avg shooter ${fmt.pct(pg.xShPct)}`)}
     ${rtile(m.xg, fmt.dec(row.xg ?? 0, 1), 'xG', `${(m.xg?.value ?? 0).toFixed(2)}/game`)}${rtile(m.vol, fmt.pct(card.areas.vol?.share, 0), 'Shot volume', 'attempts on net')}
     ${plain('Attempts', row.sat)}</div>
-    <h3 class="pc-sub">Shot map <small>${range ? `last ${range} games` : 'every attempt this season'}</small></h3>${fig(shotMap(shots))}`));
+    <h3 class="pc-sub">Shot map <small>${range ? `last ${range} games` : 'every attempt this season'}</small></h3>${fig(shotMap(shots))}`), clipSec);
   const att60 = row.oto ? ((row.oca ?? 0) * 3600) / row.oto : null;
   const grpName = card.group === 'D' ? 'defensemen' : 'forwards';
   const WHEN = ['This season', 'Last season', 'Two seasons ago'];
@@ -308,7 +312,7 @@ export function skaterSections({ card, now: nowIn, games, clips, tab, all, playo
     ${card.adj ? plain('Attempts against /60 (5v5, adjusted)', sg(card.adj.d, 1), 'vs average skater, lower is better', 'Shot attempts per 60 the other team takes at 5v5 while he is on the ice, after adjusting for teammates and opponents, compared with the average skater. Negative is good.') : att60 != null ? plain('Attempts against /60', att60.toFixed(1), 'on ice, all strengths') : ''}
     ${card.adj ? plain('5v5 time', `${card.adj.h.toFixed(1)} h`, 'this season') : ''}
     ${row.oto ? plain('On-ice shot share', fmt.pct((row.ocf ?? 0) / Math.max(1, (row.ocf ?? 0) + (row.oca ?? 0)), 0)) : ''}
-    ${m.blk ? rtile(m.blk, m.blk.value.toFixed(2), 'Blocks /GP', 'context') : ''}${plain('Takeaways', row.tk ?? '-', 'context')}${row.toi ? plain('TOI/GP', fmt.toi(row.toi / row.gp)) : ''}</div>
+    ${m.blk ? rtile(m.blk, m.blk.value.toFixed(2), 'Blocks /GP', 'context') : ''}</div>
     ${hist}
     ${m.def && m.puck ? `<h3 class="pc-sub">Two-way map <small>points per game against Defending, ${grpName}</small></h3><div class="sk-tw">${fig(twoWay(card))}</div>` : m.def ? `<h3 class="pc-sub">Two-way map <small>points per game against goals prevented, ${grpName}</small></h3><div class="sk-tw">${fig(twoWay(card))}</div>` : ''}
     <p class="pq-note">${defNote}</p>`));
@@ -322,7 +326,7 @@ export function skaterSections({ card, now: nowIn, games, clips, tab, all, playo
     const pos = (v) => Math.max(1, Math.min(99, ((v - lo) / span) * 100)), flip = (p) => (x.hi ? p : 100 - p);
     return `<div class="sk-dot" title="${esc(hoverText(x, fv(x)))}" tabindex="0"><span>${esc(x.label)}</span><i>${x.vals.map((v) => `<u style="left:${flip(pos(v)).toFixed(1)}%"></u>`).join('')}<s style="left:${flip(pos(x.mean)).toFixed(1)}%" title="NHL AVG"></s><b style="left:${flip(pos(x.value)).toFixed(1)}%;background:${x.pct >= 0.5 ? UP : DOWN}"></b></i><em>${fv(x)(x.value)} · ${ofN(x.rank)}</em></div>`;
   }).join('')));
-  return out.join('');
+  return { head, body: out.join('') };
 }
 
 /** Last 10 games: his line in each, with tier color. */

@@ -310,3 +310,25 @@ body.pc-page { --page: #0a0e17; --ink: #e8edf5; --mute: #8b95a7; --line: #1f2937
 .ath-chip i.ath-hi { color: #34d399; }
 .ath-chip i.ath-mid { color: #38bdf8; }
 .ath-chip i.ath-lo { color: #94a3b8; }
+
+/* ── Skater card tabs (Overview / Defense / Offense / Games / History / NHL rank) ── */
+.pc-line { display: flex; flex-wrap: wrap; margin: 12px 0 0; background: #0b1220; border: 1px solid #1f2937; border-radius: 12px; padding: 8px 4px; }
+.pc-line-h { width: 100%; padding: 0 10px 4px; color: #8b95a7; font: 600 11px Inter, sans-serif; text-transform: uppercase; letter-spacing: .04em; }
+.pc-line > div { flex: 1 0 auto; min-width: 52px; text-align: center; padding: 0 6px; border-left: 1px solid #1f2937; }
+.pc-line > div:nth-of-type(1) { border-left: 0; }
+.pc-line span { display: block; color: #8b95a7; font: 600 11px Inter, sans-serif; }
+.pc-line b { font: 700 18px Inter, sans-serif; color: #f1f5f9; }
+#sk-head .hl-strip { margin-top: 12px; }
+.sk-tabs { position: sticky; top: 0; z-index: 20; display: flex; gap: 4px; overflow-x: auto; margin: 12px 0 4px; padding: 8px 0; background: var(--bg, #0b0f17); border-bottom: 1px solid #1f2937; scrollbar-width: none; }
+.sk-tabs::-webkit-scrollbar { display: none; }
+.sk-tabs button { flex: none; background: none; border: 0; color: #cbd5e1; font: 600 14px Inter, sans-serif; padding: 8px 14px; border-radius: 99px; cursor: pointer; }
+.sk-tabs button:hover { color: #f1f5f9; background: #111827; }
+.sk-tabs button[aria-selected="true"] { background: #1d4ed8; color: #fff; }
+#player[data-tab="ov"] [data-tab]:not([data-tab="ov"]),
+#player[data-tab="def"] [data-tab]:not([data-tab="def"]),
+#player[data-tab="off"] [data-tab]:not([data-tab="off"]),
+#player[data-tab="games"] [data-tab]:not([data-tab="games"]),
+#player[data-tab="hist"] [data-tab]:not([data-tab="hist"]),
+#player[data-tab="rank"] [data-tab]:not([data-tab="rank"]) { display: none; }
+@media (max-width: 600px) { .pc-line > div { flex-basis: 25%; margin-top: 4px; } .pc-line > div:nth-of-type(4n + 1) { border-left: 0; } }
+.hv-has-nav .sk-tabs { top: 54px; }

@@ -11,7 +11,7 @@ import { leagueGoalies, teamGameIds, startFromGame } from '../src/goalieCard.js'
 import { installTips } from './tips.js';
 import { skaterCard } from '../src/skaterCard.js';
 import { athleticSection } from './athletic.js';
-import { skaterSections, loadPlayerLog, loadSkaterGames, loadClips, loadSeasonClips, clipsHtml, lastGamesSection, rangeToggle as skRange, navHtml as skNav } from './skater.js';
+import { skaterSections, loadPlayerLog, loadSkaterGames, loadClips, loadSeasonClips, clipsHtml, lastGamesSection, rangeToggle as skRange, tabsHtml, tabOrder, TAB_OF } from './skater.js';
 import { goalieSections, lastStartsSection, navHtml, rangeToggle } from './goalie.js';
 import { combineSeasons } from '../src/player.js';
 import { goalieRating, W } from '../src/predict.js';
@@ -47,6 +47,15 @@ function hero(p) {
     </div>
     ${p.teamLogo ? `<img class="pc-logo" src="${esc(p.teamLogo)}" alt="${esc(p.teamName ?? '')}" onerror="this.remove()">` : ''}
   </section>`;
+}
+
+/** The basic NHL line for the season, right under the name (skaters). */
+function statLine(v) {
+  const n = v.now;
+  if (!n) return '';
+  const cells = [['GP', n.gp ?? 0], ['G', n.goals ?? '-'], ['A', n.assists ?? '-'], ['P', n.points ?? '-'], ['+/-', fmt.signed(n.plusMinus ?? 0, 0)], ['PIM', n.pim ?? '-'],
+    ['SOG', n.shots ?? '-'], ['S%', n.shootingPct != null ? fmt.pct(n.shootingPct) : '-'], ['PPP', n.ppp ?? '-'], ['TOI/GP', fmt.toi(n.toiPerGame)], ...(n.foPct ? [['FO%', fmt.pct(n.foPct)]] : [])];
+  return `<section class="pc-line" aria-label="NHL stats"><span class="pc-line-h">${fmt.season(v.season)} · ${v.playoffs ? 'playoffs' : 'regular season'} · NHL</span>${cells.map(([k, x]) => `<div><span>${k}</span><b>${x}</b></div>`).join('')}</section>`;
 }
 
 function card(title, sub, html, cls = '') {
@@ -293,12 +302,16 @@ async function load() {
     const cur = sk.season ?? v.season;
     const paint = () => {
       const clips = cur === v.season || v.playoffs ? sk.clips[key] : sk.past[cur];
-      main.querySelector('#sk-body').innerHTML = winNote + skaterSections({ card, now: v.now, games: sk.games[key], clips: clips ? Object.assign(clips, { shots: sk.clips[key]?.shots }) : clips, tab: sk.tab, all: sk.all, playoffs: v.playoffs, range: card.isWin ? rng : 0, seasons, clipSeason: cur });
+      const out = skaterSections({ card, now: v.now, games: sk.games[key], clips: clips ? Object.assign(clips, { shots: sk.clips[key]?.shots }) : clips, tab: sk.tab, all: sk.all, playoffs: v.playoffs, range: card.isWin ? rng : 0, seasons, clipSeason: cur });
+      main.querySelector('#sk-head').innerHTML = out.head;
+      main.querySelector('#sk-body').innerHTML = winNote + out.body;
       main.querySelector('#sk-last').innerHTML = lastGamesSection(sk.games[key], v.playoffs);
     };
     sk.repaint = paint;
     sk.v = v; sk.key = key; sk.type = type;
-    main.innerHTML = `${hero(p)}<div class="gc-bar">${typeToggle(type, 'pc-type-main')}${v.playoffs ? '' : skRange(rng)}</div>${skNav()}<div class="pc-cols" id="sk-body"></div><div class="pc-cols" id="sk-edge"></div><div class="pc-cols" id="sk-hist">${trend(v.rows, false, v.playoffs)}${seasonsTable(p, v.rows, v)}</div><div id="sk-last" class="pc-cols"></div><div id="pc-last5"></div>`;
+    const isD = p.position === 'D';
+    if (!tabOrder(isD).includes(main.dataset.tab)) main.dataset.tab = 'ov';
+    main.innerHTML = `${hero(p)}${statLine(v)}<div id="sk-head"></div><div class="gc-bar">${typeToggle(type, 'pc-type-main')}${v.playoffs ? '' : skRange(rng)}</div>${tabsHtml(isD, main.dataset.tab)}<div class="pc-cols" id="sk-body"></div><div class="pc-cols" id="sk-edge" data-tab="ov"></div><div class="pc-cols" id="sk-hist" data-tab="hist">${trend(v.rows, false, v.playoffs)}${seasonsTable(p, v.rows, v)}</div><div id="sk-last" class="pc-cols" data-tab="games"></div><div id="pc-last5" data-tab="games"></div>`;
     document.querySelectorAll('.pt-scroll').forEach((el) => { el.scrollLeft = el.scrollWidth; });
     paint();
     // EDGE tracking arrives on its own so a slow call never holds up the card (regular season only: EDGE is season to date).
@@ -312,8 +325,27 @@ async function load() {
         if (getStatsType() === type) paint();
       }).catch(() => { sk.games[key] = []; sk.clips[key] = []; if (getStatsType() === type) paint(); });
     }
-    document.querySelector('#pc-last5').outerHTML = await last5 || '';
+    const l5 = await last5;
+    document.querySelector('#pc-last5').outerHTML = l5 ? `<div id="pc-last5" data-tab="games">${l5}</div>` : '';
   };
+  // Tabs: one group of sections at a time; the URL hash keeps the tab (or an old #section link opens its tab).
+  const setTab = (k, push = true) => {
+    main.dataset.tab = k;
+    main.querySelectorAll('[data-sk-tabbar]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.skTabbar === k)));
+    if (push) history.replaceState(null, '', `${location.search}#${k}`);
+  };
+  const fromHash = () => {
+    const h = location.hash.slice(1);
+    if (!h) return;
+    const k = TAB_OF[h] ?? (h in { ov: 1, def: 1, off: 1, games: 1, hist: 1, rank: 1 } ? h : null);
+    if (k) setTab(k, false);
+  };
+  fromHash();
+  window.addEventListener('hashchange', fromHash);
+  main.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-sk-tabbar]');
+    if (b) setTab(b.dataset.skTabbar);
+  });
   main.addEventListener('click', (e) => {
     const t = e.target.closest('[data-sk-tab]');
     const a = e.target.closest('[data-sk-all]');
@@ -350,7 +382,7 @@ async function load() {
     setStatsType(b.dataset.statsType);
     const q = new URLSearchParams(location.search);
     if (getStatsType() === 'playoffs') q.set('type', 'playoffs'); else q.delete('type');
-    history.replaceState(null, '', `?${q}`);
+    history.replaceState(null, '', `?${q}${location.hash}`);
     show(getStatsType());
   });
   await show(getStatsType());
