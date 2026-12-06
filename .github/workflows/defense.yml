@@ -37,7 +37,7 @@ jobs:
             git -C seasons remote add origin "$REMOTE"
           fi
           mkdir -p seasons/seasons
-          for f in prod/seed/defense/*-def.json; do
+          for f in prod/seed/defense/*-def.json prod/seed/dimpact/*-dimpact.json; do
             [ -e "seasons/seasons/$(basename "$f")" ] || cp "$f" seasons/seasons/
           done
       - name: Build defense files from shift charts

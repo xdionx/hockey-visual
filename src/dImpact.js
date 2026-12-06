@@ -33,11 +33,44 @@ function fitLine(xs, ys, ws) {
   return { a: (sy - b * sx) / sw, b };
 }
 
+const MIDS = Array.from({ length: NET_BINS }, (_, i) => (i < NET_BINS - 1 ? 5 + 10 * i : 100));
+const rate = (v) => (v[0] ? ((v[1] - v[2]) / v[0]) * H : null);
+const sum3 = (a, c) => [a[0] + c[0], a[1] + c[1], a[2] + c[2]];
+const bins3 = (e) => [0, 1, 2, 3].map((i) => e.slice(i * 3, i * 3 + 3));
+
+/** League shift curves from raw sums { e: 4 x [t, ca, exp], n: 10 x [t, net] }. */
+function leagueShift(raw) {
+  const eb = bins3(raw.e);
+  const drop = rate(sum3(eb[2], eb[3])) - rate(sum3(eb[0], eb[1]));
+  const curve = eb.map(rate);
+  const net = MIDS.map((_, i) => (raw.n[i * 2] ? (raw.n[i * 2 + 1] / raw.n[i * 2]) * H : 0));
+  const line = fitLine(MIDS, net, MIDS.map((_, i) => Math.sqrt(raw.n[i * 2] / H)));
+  return { drop, curve, net, line, out: { drop: r1(drop), curve: curve.map(r1), net: net.map(r1), be: Math.round(line.a / -line.b) } };
+}
+
+/** One D's endurance, break-even and chart curves from his raw sums, shrunk toward the league. */
+function shiftStats(raw, lg) {
+  const eb = bins3(raw.e), n = raw.n;
+  const early = rate(sum3(eb[0], eb[1])), late = rate(sum3(eb[2], eb[3])), lateT = eb[2][0] + eb[3][0];
+  const drop = early != null && late != null ? late - early : null;
+  const w = lateT / (lateT + END_K), dropS = drop == null ? lg.drop : w * drop + (1 - w) * lg.drop;
+  const net = MIDS.map((_, i) => (n[i * 2] ? (n[i * 2 + 1] / n[i * 2]) * H : 0));
+  const xs = [...MIDS, ...MIDS], ys = [...net, ...MIDS.map((m) => lg.line.a + lg.line.b * m)];
+  const ws = [...MIDS.map((_, i) => Math.sqrt(n[i * 2] / H)), ...MIDS.map(() => Math.sqrt(NET_PRIOR / H))];
+  const fl = fitLine(xs, ys, ws), be = fl.b < 0 ? Math.min(150, fl.a / -fl.b) : 150;
+  return {
+    end: r1((1 - dropS / lg.drop) * 100), drop: r1(drop), lateMin: Math.round(lateT / 60),
+    curve: eb.map((v, i) => ((v[1] - v[2] + (lg.curve[i] * BIN_K) / H) / (v[0] + BIN_K)) * H).map(r1),
+    be: Math.round(be), net: MIDS.map((_, i) => ((n[i * 2 + 1] + (lg.net[i] * BIN_K) / H) / (n[i * 2] + BIN_K)) * H).map(r1),
+  };
+}
+
 /**
- * games: [{ home, away, rows, pos }] (rows in game order, as saved); zs: { [D id]: offensive-zone start % } (optional).
+ * games: [{ home, away, rows, pos }] (rows in game order, as saved); zs: { [D id]: offensive-zone start % } (optional);
+ * past: earlier seasons' dimpact files, to pool endurance and break-even (optional).
  * Returns { v, league: {...}, players: { [id]: {...} } } for defensemen.
  */
-export function dImpact(games, zs = {}) {
+export function dImpact(games, zs = {}, past = []) {
   const POS = {};
   let T = 0, A = 0;
   const on = new Map(); // id -> [t, for, against]
@@ -110,14 +143,8 @@ export function dImpact(games, zs = {}) {
     for (const p of prev) if (isD(p)) acc(shifts, p, 0).push(streak.get(p) ?? 0);
   }
 
-  // League curves
-  const rate = (v) => (v[0] ? ((v[1] - v[2]) / v[0]) * H : null);
-  const sum3 = (a, c) => [a[0] + c[0], a[1] + c[1], a[2] + c[2]];
-  const lEarly = rate(sum3(endL[0], endL[1])), lLate = rate(sum3(endL[2], endL[3]));
-  const lDrop = lLate - lEarly;
-  const mids = Array.from({ length: NET_BINS }, (_, i) => (i < NET_BINS - 1 ? 5 + 10 * i : 100));
-  const lNet = netL.map(([t, n]) => (t ? (n / t) * H : 0));
-  const lLine = fitLine(mids, lNet, netL.map(([t]) => Math.sqrt(t / H)));
+  const lRaw = { e: endL.flat(), n: netL.flat() };
+  const lg = leagueShift(lRaw);
 
   const players = {};
   const best = new Map(); // D -> [key, row] for the team he played most for
@@ -143,18 +170,8 @@ export function dImpact(games, zs = {}) {
     const tz = teamOz.get(tm), ozRel = zs[x] != null && tz?.[0] ? zs[x] - tz[1] / tz[0] : null;
     const cr = crRaw == null ? null : crRaw - (ozRel ?? 0) * OZ_CREATE;
     const hd = heldRaw - (ozRel ?? 0) * OZ_HELD;
-    const e = endP.get(x) ?? new Array(12).fill(0), eb = [0, 1, 2, 3].map((i) => e.slice(i * 3, i * 3 + 3));
-    const early = rate(sum3(eb[0], eb[1])), late = rate(sum3(eb[2], eb[3])), lateT = eb[2][0] + eb[3][0];
-    const drop = early != null && late != null ? late - early : null;
-    const w = lateT / (lateT + END_K), dropS = drop == null ? lDrop : w * drop + (1 - w) * lDrop;
-    const n = netP.get(x) ?? new Array(NET_BINS * 2).fill(0);
-    const net = mids.map((_, i) => (n[i * 2] ? (n[i * 2 + 1] / n[i * 2]) * H : 0));
-    const netShown = mids.map((_, i) => ((n[i * 2 + 1] + (lNet[i] * BIN_K) / H) / (n[i * 2] + BIN_K)) * H);
-    const lCurve = endL.map(rate);
-    const curveShown = eb.map((v, i) => ((v[1] - v[2] + (lCurve[i] * BIN_K) / H) / (v[0] + BIN_K)) * H);
-    const xs = [...mids, ...mids], ys = [...net, ...mids.map((m) => lLine.a + lLine.b * m)];
-    const ws = [...mids.map((_, i) => Math.sqrt(n[i * 2] / H)), ...mids.map(() => Math.sqrt(NET_PRIOR / H))];
-    const fl = fitLine(xs, ys, ws), be = fl.b < 0 ? Math.min(150, fl.a / -fl.b) : 150;
+    const raw = { e: endP.get(x) ?? new Array(12).fill(0), n: netP.get(x) ?? new Array(NET_BINS * 2).fill(0) };
+    const sx = shiftStats(raw, lg);
     const sl = shifts.get(x) ?? [];
     const min5 = gp ? secs / gp / 60 : 0;
     players[x] = {
@@ -162,9 +179,23 @@ export function dImpact(games, zs = {}) {
       cr: r1(cr), crG: cr == null ? null : Math.round(cr * min5 / 60 * 100) / 100, crRaw: r1(crRaw), fmin: c ? Math.round(c[0] / 60) : 0,
       hd: r1(hd), hdG: Math.round(hd * min5 / 60 * 100) / 100, hdRaw: r1(heldRaw),
       oz: r1(zs[x]), ozRel: r1(ozRel),
-      end: r1((1 - dropS / lDrop) * 100), drop: r1(drop), lateMin: Math.round(lateT / 60), curve: curveShown.map(r1),
-      be: Math.round(be), net: netShown.map(r1), sh: sl.length ? Math.round(mean(sl)) : null, long: sl.length ? Math.round((sl.filter((s) => s >= 60).length / sl.length) * 100) : null,
+      ...sx, raw: { e: raw.e.map(r1), n: raw.n.map(r1) }, sh: sl.length ? Math.round(mean(sl)) : null, long: sl.length ? Math.round((sl.filter((s) => s >= 60).length / sl.length) * 100) : null,
     };
+  }
+  let league = { ...lg.out, seasons: 1 };
+  // Endurance and break-even are noisy in one season: pool them with past seasons' files (same players, raw sums).
+  if (past.length) {
+    const sumArr = (a, b) => a.map((v, i) => v + (b?.[i] ?? 0));
+    const pl = { e: lRaw.e.slice(), n: lRaw.n.slice() };
+    for (const f of past) if (f?.lraw) { pl.e = sumArr(pl.e, f.lraw.e); pl.n = sumArr(pl.n, f.lraw.n); }
+    const plg = leagueShift(pl);
+    for (const [x, p] of Object.entries(players)) {
+      const r = { e: p.raw.e.slice(), n: p.raw.n.slice() };
+      let n = 1;
+      for (const f of past) { const q = f?.players?.[x]?.raw; if (q) { r.e = sumArr(r.e, q.e); r.n = sumArr(r.n, q.n); n++; } }
+      Object.assign(p, { ...shiftStats(r, plg), seasonsPooled: n, endS: p.end, beS: p.be });
+    }
+    league = { ...league, ...plg.out, seasons: 1 + past.filter((f) => f?.lraw).length };
   }
   // Ranks among D with enough 5v5 time (1 = best)
   const ranked = Object.entries(players).filter(([, p]) => p.t >= MIN_SECS);
@@ -175,7 +206,8 @@ export function dImpact(games, zs = {}) {
   for (const k of ['cr', 'crG', 'hd', 'hdG', 'end', 'be', 'min5']) rank(k);
   return {
     v: DIMPACT_VERSION,
-    league: { L: r1(L), b: Math.round(b * 1000) / 1000, b2: Math.round(b2 * 1000) / 1000, drop: r1(lDrop), curve: endL.map(rate).map(r1), net: lNet.map(r1), be: Math.round(lLine.a / -lLine.b), n: ranked.length },
+    league: { L: r1(L), b: Math.round(b * 1000) / 1000, b2: Math.round(b2 * 1000) / 1000, ...league, n: ranked.length },
+    lraw: { e: lRaw.e.map(r1), n: lRaw.n.map(r1) },
     players,
   };
 }
