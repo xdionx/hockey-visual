@@ -7,7 +7,7 @@ import '../horn.js'; // goal horns for games with a horn on, on every page
 import { loadSeason, currentSeason, fmt, typeToggle, getStatsType, setStatsType, GAME_TYPES } from '../player/store.js';
 import { installPlayerLinks, playerLink } from '../player/link.js';
 import { esc, makeSortable, teamColor, teamLink } from '../game/core.js';
-import { leaderboard, minGames, qsBoard, teamQualityStarts, QS_LOW_SHOTS, QS_MAX_GA, QS_MIN_SV, FIRST_FULL_SEASON, recentFile, recentAll } from '../src/seasonStats.js';
+import { leaderboard, minGames, minOfAvg, qsBoard, teamQualityStarts, QS_LOW_SHOTS, QS_MAX_GA, QS_MIN_SV, FIRST_FULL_SEASON, recentFile, recentAll } from '../src/seasonStats.js';
 import { goalieTable } from '../src/goalieCard.js';
 import { seasonModel } from '../src/momentumModel.js';
 import { compare, BOOK_NAMES, EDGE_MIN } from '../src/odds.js';
@@ -33,11 +33,12 @@ const r2 = (v) => (v == null ? '-' : v.toFixed(2));
 // Team filter shared by the Players and Finishing tables. Ranks stay league ranks, so a filtered
 // table shows where each player sits in the whole NHL.
 const teamsOf = (total) => [...new Set(Object.values(total?.players ?? {}).filter((r) => r.p !== 'G' && r.t).map((r) => r.t))].sort();
-function filterBar(total, attr, pos, team) {
+function filterBar(total, attr, pos, team, gp = null) {
   const btns = [[null, 'All skaters'], ['F', 'Forwards'], ['D', 'Defense']].map(([p, l]) => `<button type="button" data-${attr}pos="${p ?? ''}" aria-pressed="${p === pos}">${l}</button>`).join('');
   const opts = teamsOf(total).map((t) => `<option value="${esc(t)}"${t === team ? ' selected' : ''}>${esc(t)}</option>`).join('');
   return `<div class="ms-filters"><div class="ms-toggle" role="group" aria-label="Position">${btns}</div>
-    <label class="ms-select${team ? ' ms-on' : ''}"${team ? ` style="--team:${teamColor(team)}"` : ''}><span>Team</span><select data-${attr}team aria-label="Team"><option value="">All teams</option>${opts}</select></label></div>`;
+    <label class="ms-select${team ? ' ms-on' : ''}"${team ? ` style="--team:${teamColor(team)}"` : ''}><span>Team</span><select data-${attr}team aria-label="Team"><option value="">All teams</option>${opts}</select></label>${gp ? `
+    <label class="ms-select ms-gp${gp.min !== gp.def ? ' ms-on' : ''}" title="Minimum games played. Starts at ${gp.why} (${gp.def})."><span>${gp.label ?? 'Min GP'}</span><input type="number" inputmode="numeric" data-${attr}mingp min="1" max="${gp.max}" value="${gp.min}" aria-label="Minimum games played"></label>` : ''}</div>`;
 }
 const byTeam = (board, team) => (team ? board.filter((r) => r.t === team) : board);
 
@@ -220,7 +221,7 @@ function teamsCard(m, total) {
 }
 
 const PLAYER_COLS = [
-  ['ratingAvg', 'Scorecard', 'Scorecard: average game rating from our scorecards, the same number as the player card (6.0 is an average night). Current season only; players need 5 rated games.'],
+  ['ratingAvg', 'RTG', 'Average game rating from our scorecards, the same number as the player card (6.0 is an average night). Current season only; players need 5 rated games.'],
   ['momPerGame', 'MOM/GP', 'Momentum impact per game'],
   ['momPosPerGame', 'MOM+/GP', 'Momentum created per game'],
   ['momNegPerGame', 'MOM−/GP', 'Momentum given up per game (penalties taken)'],
@@ -230,13 +231,22 @@ const PLAYER_COLS = [
   ['satPer60', 'SAT/60', 'Shot attempts per 60 minutes on ice'],
 ];
 
-function playersCard(total, pos, showAll, team) {
-  const minGp = minGames(total);
+function playersCard(total, pos, showAll, team, askedGp = null) {
+  const defGp = minOfAvg(total, 1 / 4);
+  const maxGp = Math.max(1, ...Object.values(total?.players ?? {}).map((p) => p.gp ?? 0));
+  const minGp = askedGp ? Math.min(Math.max(1, askedGp), maxGp) : defGp;
   const league = leaderboard(total, 'momPerGame', { pos, minGp });
+  // Default order: our scorecard rating (RTG), players without 5 rated games last; MOM/GP when no ratings.
+  const rtg = (r) => (r.ratingAvg != null && r.ratingGames >= 5 ? r.ratingAvg : null);
+  const hasRtg = league.some((r) => rtg(r) != null);
+  if (hasRtg) {
+    league.sort((a, b) => (rtg(b) ?? -Infinity) - (rtg(a) ?? -Infinity) || b.momPerGame - a.momPerGame);
+    league.forEach((r, i) => { r.rank = rtg(r) == null ? null : i && rtg(league[i - 1]) === rtg(r) ? league[i - 1].rank : i + 1; });
+  }
+  const sortKey = hasRtg ? 'ratingAvg' : 'momPerGame';
   const board = byTeam(league, team);
   const has60 = board.some((r) => r.momPer60 != null);
   const tiers = board.some((r) => r.abovePct != null);
-  const hasRtg = board.some((r) => r.ratingAvg != null && r.ratingGames >= 5);
   const cols = PLAYER_COLS.filter(([k]) => (has60 || !k.endsWith('60')) && (k !== 'ratingAvg' || hasRtg));
   const shown = showAll ? board : board.slice(0, 50);
   const val = (r, k) => {
@@ -247,15 +257,15 @@ function playersCard(total, pos, showAll, team) {
     const cls = k === 'momPerGame' ? ` pc-o ${v >= 0 ? 'up' : 'down'}` : signed ? ' pc-o' : '';
     return `<td class="${cls.trim()}" data-v="${v}">${signed ? fmt.signed(v, 2) : fmt.dec(v, 2)}</td>`;
   };
-  const rows = shown.map((r) => `<tr><td data-v="${r.rank}">${r.rank}</td><td class="l">${playerLink(r.id, r.n)}</td><td class="l">${esc(r.t)}</td><td class="l">${esc(r.p)}</td><td>${r.gp}</td>${cols.map(([k]) => val(r, k)).join('')}<td data-v="${r.mom}">${fmt.signed(r.mom, 1)}</td>${tiers ? `<td class="pc-o up" data-v="${r.abovePct ?? ''}">${pct(r.abovePct, 0)}</td><td class="pc-o down" data-v="${r.belowPct ?? ''}">${pct(r.belowPct, 0)}</td>` : ''}</tr>`).join('');
+  const rows = shown.map((r) => `<tr><td data-v="${r.rank ?? ''}">${r.rank ?? '-'}</td><td class="l">${playerLink(r.id, r.n)}</td><td class="l">${esc(r.t)}</td><td class="l">${esc(r.p)}</td><td>${r.gp}</td>${cols.map(([k]) => val(r, k)).join('')}<td data-v="${r.mom}">${fmt.signed(r.mom, 1)}</td>${tiers ? `<td class="pc-o up" data-v="${r.abovePct ?? ''}">${pct(r.abovePct, 0)}</td><td class="pc-o down" data-v="${r.belowPct ?? ''}">${pct(r.belowPct, 0)}</td>` : ''}</tr>`).join('');
   return card('Players', `${team ? `${board.length} ${esc(team)} of ${league.length}` : board.length} skaters with ${minGp}+ games`, `
-    ${filterBar(total, '', pos, team)}
+    ${filterBar(total, '', pos, team, { min: minGp, def: defGp, max: maxGp, why: 'a quarter of the average team\'s games played' })}
     <div class="pc-scroll"><table class="pc-table sortable ms-players ms-pin ms-pin2"><thead><tr><th data-sort>#</th><th class="l" data-sort>Player</th><th class="l" data-sort>Team</th><th class="l">Pos</th><th data-sort>GP</th>
-      ${cols.map(([k, l, tip]) => `<th class="${k.startsWith('mom') || k === 'ratingAvg' ? 'pc-o' : ''}" data-sort${k === 'momPerGame' ? ' data-dir="desc"' : ''} title="${tip}">${l}</th>`).join('')}<th data-sort title="Season total">MOM</th>${tiers ? '<th class="pc-o" data-sort title="Share of games well above average for the position (momentum plus finishing)">Above avg</th><th class="pc-o" data-sort title="Share of games well below average for the position">Below avg</th>' : ''}</tr></thead>
+      ${cols.map(([k, l, tip]) => `<th class="${k.startsWith('mom') || k === 'ratingAvg' ? 'pc-o' : ''}" data-sort${k === sortKey ? ' data-dir="desc"' : ''} title="${tip}">${l}</th>`).join('')}<th data-sort title="Season total">MOM</th>${tiers ? '<th class="pc-o" data-sort title="Share of games well above average for the position (momentum plus finishing)">Above avg</th><th class="pc-o" data-sort title="Share of games well below average for the position">Below avg</th>' : ''}</tr></thead>
       <tbody>${rows}</tbody></table></div>
     ${board.length > shown.length ? `<button type="button" class="ms-more" data-more>Show all ${board.length}</button>` : ''}
     ${board.length ? '' : '<p class="pq-note">No skaters on this team have played enough games yet.</p>'}
-    <p class="pq-note">Click a name for the player card.${team ? ' # is the rank across the whole league.' : ''} Minimum games is a quarter of the most games anyone has played this season.${tiers ? ' Above avg / Below avg: how often a player\'s game (momentum plus finishing) was well above or below a typical game at that position; most games land in between.' : ''}${has60 ? '' : ' Per-60 numbers need time on ice, which seasons rebuilt from the play-by-play don\'t have.'}</p>`, 'ms-players-card');
+    <p class="pq-note">Click a name for the player card.${team ? ' # is the rank across the whole league.' : ''} ${hasRtg ? ' Sorted by RTG, the average game rating from our scorecards (# is that rank; players with fewer than 5 rated games show -).' : ''} Min GP starts at a quarter of the average team's games played (${defGp}); change it to see more or fewer players.${tiers ? ' Above avg / Below avg: how often a player\'s game (momentum plus finishing) was well above or below a typical game at that position; most games land in between.' : ''}${has60 ? '' : ' Per-60 numbers need time on ice, which seasons rebuilt from the play-by-play don\'t have.'}</p>`, 'ms-players-card');
 }
 
 // Finishing: goals scored against what an average NHL shooter would score from the same shots (our xG,
@@ -461,10 +471,16 @@ const GOALIE_FMT = {
 };
 function goalieCard(total, st) {
   const win = st.gLast && st.recentTotal ? st.recentTotal : null;
-  const t = goalieTable(total, { win });
+  const defGs = win ? 2 : minOfAvg(total, 1 / 5);
+  const maxGs = Math.max(1, ...Object.values((win ?? total)?.players ?? {}).filter((r) => r.p === 'G').map((r) => r.gs ?? 0));
+  const minGs = st.minGs ? Math.min(Math.max(1, st.minGs), maxGs) : defGs;
+  const t = goalieTable(total, { win, minStarts: minGs });
   if (!t?.rows.length) return card('Goalies', 'our scorecard and saves vs expected', '<p class="pq-note">No goalie numbers in this season file yet. They fill in as the season is rebuilt.</p>', 'ms-goalie-card');
   const po = total.gameType === 3;
-  const all = t.rows.slice().sort((a, b) => b.gsax - a.gsax);
+  // Default order: our scorecard rating (Game score), unrated goalies last; GSAx when no ratings.
+  const byRtg = t.rows.some((r) => r.rating != null);
+  const rk = byRtg ? 'rating' : 'gsax';
+  const all = t.rows.slice().sort((a, b) => (b[rk] ?? -Infinity) - (a[rk] ?? -Infinity) || b.gsax - a.gsax);
   const list = st.gTeam ? all.filter((r) => r.team === st.gTeam) : all;
   const shown = st.gAll || st.gTeam ? list : list.slice(0, 30);
   const cell = (r, key, rankKey = key, cls = '') => {
@@ -473,7 +489,7 @@ function goalieCard(total, st) {
     const sign = key === 'gsax' || key === 'svx' ? (v > 0 ? 'up' : v < 0 ? 'down' : '') : '';
     return `<td class="${cls} ${sign}" data-v="${v}" title="${esc(nhlRank(r.rank[rankKey]))}">${GOALIE_FMT[key](v)}<small class="gt-rk">${nhlRank(r.rank[rankKey])}</small></td>`;
   };
-  const rows = shown.map((r) => `<tr style="--team:${teamColor(r.team)}"><td data-v="${r.rank.gsax.rank}">${r.rank.gsax.tied ? 'T' : ''}${r.rank.gsax.rank}</td><td class="l">${playerLink(r.id, r.name)}</td><td class="l">${esc(r.team)}</td><td title="${r.gp} games played">${r.gs}</td>
+  const rows = shown.map((r) => `<tr style="--team:${teamColor(r.team)}">${r.rank[rk] ? `<td data-v="${r.rank[rk].rank}">${r.rank[rk].tied ? 'T' : ''}${r.rank[rk].rank}</td>` : '<td data-v="">-</td>'}<td class="l">${playerLink(r.id, r.name)}</td><td class="l">${esc(r.team)}</td><td title="${r.gp} games played">${r.gs}</td>
     ${cell(r, 'rating', 'rating', 'pc-o')}${cell(r, 'sv')}${cell(r, 'gsax', 'gsax', 'pc-o')}${cell(r, 'svx', 'svx', 'pc-o')}${cell(r, 'inSv', 'inSv', 'pc-o')}${cell(r, 'outSv', 'outSv', 'pc-o')}${cell(r, 'sf', 'sfPer', 'pc-o')}
     ${r.qs == null ? '<td class="pc-na">-</td>' : `<td data-v="${r.qs}">${r.qs}<small class="gt-rk">of ${r.qsStarts}</small></td>`}${cell(r, 'qsPct', 'qsPct', 'pc-o')}</tr>`).join('');
   const a = t.avg;
@@ -481,16 +497,17 @@ function goalieCard(total, st) {
   const avgRow = `<tfoot><tr class="gt-avg"><td></td><td class="l" colspan="3">NHL AVG</td><td>${f('rating')}</td><td>${f('sv')}</td><td>${fmt.signed(0, 1)}</td><td>${svx(0)}</td><td>${f('inSv')}</td><td>${f('outSv')}</td><td title="Perimeter goals per start">${a.sfPer == null ? '-' : `${a.sfPer.toFixed(2)}/start`}</td><td></td><td>${f('qsPct')}</td></tr></tfoot>`;
   const teams = [...new Set(all.map((r) => r.team))].sort();
   const filters = `<div class="ms-filters">${po ? '' : `<div class="ms-toggle" role="group" aria-label="Games">${[[false, 'All games'], [true, 'Last 10']].map(([v, l]) => `<button type="button" data-glast="${v ? 1 : 0}" aria-pressed="${!!st.gLast === v}">${l}</button>`).join('')}</div>`}
-    <label class="ms-select${st.gTeam ? ' ms-on' : ''}"${st.gTeam ? ` style="--team:${teamColor(st.gTeam)}"` : ''}><span>Team</span><select data-gteam aria-label="Team"><option value="">All teams</option>${teams.map((x) => `<option value="${esc(x)}"${x === st.gTeam ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label></div>`;
+    <label class="ms-select${st.gTeam ? ' ms-on' : ''}"${st.gTeam ? ` style="--team:${teamColor(st.gTeam)}"` : ''}><span>Team</span><select data-gteam aria-label="Team"><option value="">All teams</option>${teams.map((x) => `<option value="${esc(x)}"${x === st.gTeam ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
+    <label class="ms-select ms-gp${minGs !== defGs ? ' ms-on' : ''}" title="Minimum games started. Starts at ${win ? '2 in the last 10' : 'a fifth of the average team\'s games played'} (${defGs})."><span>Min GS</span><input type="number" inputmode="numeric" data-gmings min="1" max="${maxGs}" value="${minGs}" aria-label="Minimum games started"></label></div>`;
   const qsHead = qsTip(t.lgSv);
   return card('Goalies', `${all.length} goalies with ${t.min}+ starts${win ? ", each team's last 10 games" : ''}`, `
     <p class="ms-lede">Ranks are among all NHL goalies shown (filtering by team keeps the NHL rank). <b>Game score</b> is the average rating from our scorecard. <b>GSAx</b> is goals saved above expected and <b>SV% vs exp</b> the same in save % points, both against an average goalie on the same shots. <b>Home plate</b> and <b>Perimeter</b> SV% split the shots by where they came from; <b>Perimeter goals</b> are goals from outside the home plate on shots worth under 6%.</p>
     ${filters}
-    <div class="pc-scroll"><table class="pc-table sortable ms-gtable ms-pin ms-pin2"><thead><tr><th data-sort title="NHL rank by goals saved above expected">#</th><th class="l" data-sort>Goalie</th><th class="l" data-sort>Team</th><th data-sort title="Games started">GS</th>
-      <th class="pc-o" data-sort data-dir="desc" title="Average game rating from our scorecards (6.0 is an average night)${win ? '; 3+ rated games' : '; 5+ rated games'}">Game score</th><th data-sort data-dir="desc" title="Save %, shootouts and empty nets left out">SV%</th>
-      <th class="pc-o" data-sort data-dir="desc" title="Goals saved above expected">GSAx</th><th class="pc-o" data-sort data-dir="desc" title="Save % above expected, in points: GSAx divided by shots faced">SV% vs exp</th>
-      <th class="pc-o" data-sort data-dir="desc" title="Save % on shots from inside the home plate">Home plate SV%</th><th class="pc-o" data-sort data-dir="desc" title="Save % on shots from outside the home plate">Perimeter SV%</th>
-      <th class="pc-o" data-sort title="Goals from outside the home plate on shots worth under 6%. Rank is per start, fewest best.">Perimeter goals</th><th data-sort title="${esc(qsHead)}">QS</th><th class="pc-o" data-sort data-dir="desc" title="${esc(qsHead)}">QS%</th></tr></thead>
+    <div class="pc-scroll"><table class="pc-table sortable ms-gtable ms-pin ms-pin2"><thead><tr><th data-sort title="NHL rank by ${byRtg ? 'game score' : 'goals saved above expected'}">#</th><th class="l" data-sort>Goalie</th><th class="l" data-sort>Team</th><th data-sort title="Games started">GS</th>
+      <th class="pc-o" data-sort${byRtg ? ' data-dir="desc"' : ''} title="Average game rating from our scorecards (6.0 is an average night)${win ? '; 3+ rated games' : '; 5+ rated games'}">Game score</th><th data-sort title="Save %, shootouts and empty nets left out">SV%</th>
+      <th class="pc-o" data-sort${byRtg ? '' : ' data-dir="desc"'} title="Goals saved above expected">GSAx</th><th class="pc-o" data-sort title="Save % above expected, in points: GSAx divided by shots faced">SV% vs exp</th>
+      <th class="pc-o" data-sort title="Save % on shots from inside the home plate">Home plate SV%</th><th class="pc-o" data-sort title="Save % on shots from outside the home plate">Perimeter SV%</th>
+      <th class="pc-o" data-sort title="Goals from outside the home plate on shots worth under 6%. Rank is per start, fewest best.">Perimeter goals</th><th data-sort title="${esc(qsHead)}">QS</th><th class="pc-o" data-sort title="${esc(qsHead)}">QS%</th></tr></thead>
       <tbody>${rows}</tbody>${avgRow}</table></div>
     ${list.length > shown.length ? `<button type="button" class="ms-more" data-gmore>Show all ${list.length}</button>` : ''}
     <p class="pq-note">${qsTip(t.lgSv)}${win ? ' Last 10 is each team\'s last 10 games, so goalies have only a few starts; ranks are against everyone\'s last 10.' : ''}</p>`, 'ms-goalie-card');
@@ -522,7 +539,7 @@ function render() {
       ${modelCard(m, season, sel.state, playoffs)}
       ${m.games ? card('Win % by share of the game', 'does a bigger edge mean more wins?', `${binsChart(m.bins)}<p class="pq-note">Every game counts twice, once from each side. A model that works climbs from left to right; a steeper climb means it separates winners from losers better.</p>${binsTable(m.bins)}`) : ''}
       ${teamsCard(m, total)}
-      ${playersCard(total, pos, showAll, state.team)}
+      ${playersCard(total, pos, showAll, state.team, state.minGp)}
       ${finishingCard(total, m, state.finView, state.finPos, state.finAll, state.finTeam)}
       ${scoringCard(total, state.scoPos, state.scoAll, state.scoTeam)}
       ${goalieCard(total, state)}
@@ -539,7 +556,7 @@ function swapCard(cls, html) {
   main.querySelector(cls).replaceWith(tmp.firstElementChild);
   makeSortable(main.querySelector(cls));
 }
-const redrawPlayers = () => swapCard('.ms-players-card', playersCard(selected().total, state.pos, state.showAll, state.team));
+const redrawPlayers = () => swapCard('.ms-players-card', playersCard(selected().total, state.pos, state.showAll, state.team, state.minGp));
 const redrawSco = () => swapCard('.ms-sco-card', scoringCard(selected().total, state.scoPos, state.scoAll, state.scoTeam));
 const redrawGoalies = () => swapCard('.ms-goalie-card', goalieCard(selected().total, state));
 /** Each team's last 10 games for the goalie table (current season only), loaded the first time it is asked for. */
@@ -555,16 +572,28 @@ function syncUrl() {
   const q = new URLSearchParams({ season: state.season });
   if (state.type === 'playoffs') q.set('type', 'playoffs');
   if (state.team) q.set('team', state.team);
+  if (state.minGp) q.set('gp', String(state.minGp));
   if (state.finTeam) q.set('finteam', state.finTeam);
   if (state.scoTeam) q.set('scoteam', state.scoTeam);
   if (state.gTeam) q.set('gteam', state.gTeam);
   if (state.gLast) q.set('glast', '1');
+  if (state.minGs) q.set('gs', String(state.minGs));
   history.replaceState(null, '', `?${q}`);
 }
 
 main.addEventListener('change', (e) => {
   const t = e.target;
   if (t.matches('[data-team]')) { state.team = t.value || null; state.showAll = false; syncUrl(); redrawPlayers(); main.querySelector('[data-team]')?.focus(); }
+  else if (t.matches('[data-mingp]')) {
+    const n = Math.round(Number(t.value));
+    state.minGp = n >= 1 && n !== minOfAvg(selected().total, 1 / 4) ? n : null;
+    state.showAll = false; syncUrl(); redrawPlayers(); main.querySelector('[data-mingp]')?.focus();
+  }
+  else if (t.matches('[data-gmings]')) {
+    const n = Math.round(Number(t.value));
+    state.minGs = n >= 1 && n !== (state.gLast ? 2 : minOfAvg(selected().total, 1 / 5)) ? n : null;
+    state.gAll = false; syncUrl(); redrawGoalies(); main.querySelector('[data-gmings]')?.focus();
+  }
   else if (t.matches('[data-scoteam]')) { state.scoTeam = t.value || null; state.scoAll = false; syncUrl(); redrawSco(); main.querySelector('[data-scoteam]')?.focus(); }
   else if (t.matches('[data-gteam]')) { state.gTeam = t.value || null; state.gAll = false; syncUrl(); redrawGoalies(); main.querySelector('[data-gteam]')?.focus(); }
   else if (t.matches('[data-finteam]')) { state.finTeam = t.value || null; state.finAll = false; syncUrl(); redrawFin(); main.querySelector('[data-finteam]')?.focus(); }
@@ -589,6 +618,8 @@ main.addEventListener('click', async (e) => {
     state.gAll = false;
     state.gLast = false;
     state.gTeam = null;
+    state.minGs = null;
+    state.minGp = null;
     const teams = teamsOf(selected()?.total);
     if (!teams.includes(state.team)) state.team = null;
     if (!teams.includes(state.finTeam)) state.finTeam = null;
@@ -632,7 +663,7 @@ main.addEventListener('click', async (e) => {
   if (gl) {
     const on = gl.dataset.glast === '1';
     if (on) { state.recentTotal = await loadRecentTotal(state.season); if (!state.recentTotal) return; }
-    state.gLast = on; state.gAll = false; syncUrl(); redrawGoalies();
+    state.gLast = on; state.gAll = false; state.minGs = null; syncUrl(); redrawGoalies();
     return;
   }
   if (e.target.closest('[data-gmore]')) { state.gAll = true; redrawGoalies(); return; }
@@ -650,6 +681,8 @@ main.addEventListener('click', async (e) => {
     state.gAll = false;
     state.gLast = false;
     state.gTeam = null;
+    state.minGs = null;
+    state.minGp = null;
     const teams = teamsOf(selected()?.total);
     if (!teams.includes(state.team)) state.team = null;
     if (!teams.includes(state.finTeam)) state.finTeam = null;
@@ -688,6 +721,8 @@ async function start() {
   const teams = teamsOf(selected()?.total);
   const want = (k) => { const t = (params.get(k) || '').toUpperCase(); return teams.includes(t) ? t : null; };
   state.team = want('team');
+  state.minGp = Math.round(Number(params.get('gp'))) || null;
+  state.minGs = Math.round(Number(params.get('gs'))) || null;
   state.finTeam = want('finteam');
   state.scoTeam = want('scoteam');
   const gteams = new Set(Object.values(selected()?.total?.players ?? {}).filter((r) => r.p === 'G' && r.t).map((r) => r.t));
