@@ -32,9 +32,10 @@ test('phones lock scrolling without turning the page overflow off (iPhone Safari
   assert.match(js, /removeEventListener\('touchmove', blockTouch/);
   // the overflow lock is the desktop branch only
   assert.match(js, /if \(touch\) \{[\s\S]*?\} else \{[\s\S]*?hv-modal-open/);
-  // last guard: a dialog outside the visible screen is moved into it
-  assert.match(js, /export function keepInView/);
-  assert.match(js, /visualViewport/);
+  // nothing moves the dialog or scrolls the page by script on touch screens (iPad Safari drew it cropped)
+  assert.doesNotMatch(js, /style\.setProperty\('top'/);
+  const touchBranch = js.slice(js.indexOf('if (touch) {'), js.indexOf('} else {', js.indexOf('if (touch) {')));
+  assert.doesNotMatch(touchBranch, /scrollTo/);
 });
 
 test('the replay lightbox is a plain dialog opened with showModal, with no positioning of its own', () => {
