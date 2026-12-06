@@ -124,3 +124,12 @@ test('quality starts: league save % or a quiet night with 2 goals or fewer', asy
   assert.equal(qualityStarts(t.players['2'], leagueSavePct(t)).qs, 0);
   assert.equal(t.players['3'].q, undefined); // relief: no start recorded
 });
+
+test('avgTeamGames / minOfAvg: games x 2 over teams, rounded up share', async () => {
+  const { avgTeamGames, minOfAvg } = await import('../src/seasonStats.js');
+  const total = { games: 30, players: { 1: { t: 'AAA' }, 2: { t: 'BBB' }, 3: { t: 'CCC' }, 4: { t: 'AAA' } } };
+  assert.equal(avgTeamGames(total), 20);
+  assert.equal(minOfAvg(total, 1 / 4), 5);
+  assert.equal(minOfAvg(total, 1 / 5), 4);
+  assert.equal(minOfAvg({ games: 0, players: {} }, 1 / 4), 1);
+});

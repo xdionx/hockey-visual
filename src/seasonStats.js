@@ -536,6 +536,17 @@ export function perGame(row, rate = 1, base = null, lgSv = null) {
 }
 
 /** Fewest games to make a leaderboard: a quarter of the most anyone has played, at least 1. */
+/** Average games played per team: every game counts for two teams, over the teams in the file. */
+export function avgTeamGames(total) {
+  const teams = new Set(Object.values(total?.players ?? {}).map((p) => p.t).filter(Boolean));
+  return teams.size && total?.games ? (total.games * 2) / teams.size : 0;
+}
+
+/** Default minimum for the Stats page tables: a share (1/4 skaters, 1/5 goalie starts) of the average team's games. */
+export function minOfAvg(total, share) {
+  return Math.max(1, Math.ceil(avgTeamGames(total) * share));
+}
+
 export function minGames(total) {
   const most = Math.max(0, ...Object.values(total?.players ?? {}).map((p) => p.gp));
   return Math.max(1, Math.ceil(most / 4));
