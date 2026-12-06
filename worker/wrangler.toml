@@ -3,3 +3,8 @@ name = "hockey-visual-live"
 main = "index.js"
 compatibility_date = "2026-11-01"
 workers_dev = true
+
+# Every 10 minutes from 16:00 to 07:59 UTC, the same window as publish.yml's schedule.
+# The Worker starts the publish workflow itself, because GitHub skips most scheduled runs.
+[triggers]
+crons = ["*/10 16-23,0-7 * * *"]

@@ -18,6 +18,7 @@ import { shotAttempts } from '../src/sat.js';
 import { normalizePlayer } from '../src/player.js';
 import { slimSkaterEdge } from '../src/edgeSkater.js';
 import { shareMeta, shareHtml } from '../src/replayShare.js';
+import { dispatchPublish } from '../src/dispatch.js';
 
 // Bump this whenever the shape or wording of what src/ produces changes (labels, new fields):
 // finished games are cached at the edge for 30 days, so old answers must be left behind.
@@ -184,6 +185,13 @@ async function build(path) {
 }
 
 export default {
+  // Cron (wrangler.toml): every 10 minutes in game hours, start the GitHub publish job,
+  // which GitHub's own scheduler runs only a few times a day. See src/dispatch.js.
+  async scheduled(event, env, ctx) {
+    const out = await dispatchPublish(env.GH_DISPATCH_TOKEN);
+    console.log('publish dispatch', JSON.stringify(out));
+  },
+
   async fetch(request, env, ctx) {
     if (request.method === 'OPTIONS') return new Response(null, { headers: CORS });
     if (request.method !== 'GET') return new Response('Method not allowed', { status: 405, headers: CORS });
