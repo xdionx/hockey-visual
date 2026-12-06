@@ -40,7 +40,18 @@ import { tierOf } from './impact.js';
 // (No bump for the goalie rating 7.5 + 2.5 per GSAx: ratings are re-read from the box scores every run, and
 //  scripts/update-data.js re-rates old box score goalies from these lines with refreshGoalies.)
 // 14: power-play shots and goals count less in momentum (ppShotMult 0.55, ppGoalMult 0.35).
-export const SEASON_VERSION = 14;
+// 15: goalie season rating from goals saved above expected per game (GOALIE_SEASON_BASE/SLOPE), not the game ratings.
+export const SEASON_VERSION = 15;
+
+/**
+ * Goalie season rating: 7.3 + 2.0 x goals saved above expected per rated game. A goalie's single games swing far more
+ * than a skater's, so averaging fair game ratings (7.0 + 1.2 per GSAx) would leave every goalie season near 7.5. Rating
+ * the season's GSAx instead keeps the best seasons high (2026-27 top 5: 8.5 to 9.3) without inflating any one night.
+ * Each rated game adds 7.3 + 2.0 x its GSAx to rt, so rt / rn is that season number for any window of games.
+ */
+export const GOALIE_SEASON_BASE = 7.3;
+export const GOALIE_SEASON_SLOPE = 2.0;
+export const goalieSeasonPoints = (l) => GOALIE_SEASON_BASE + GOALIE_SEASON_SLOPE * (l.xga - (l.ga ?? 0));
 
 /** First season we keep on-ice shot attempts for (shift charts; the Team deficiencies tab starts here too). */
 export const FIRST_SHIFT_SEASON = 20202021;
@@ -326,8 +337,10 @@ export function addGame(total, lines, game = null) {
       }
     }
     // Our game rating (the scorecard's 0-10 style score, src/gameDetail.js rating()): total and games rated.
+    // Goalies with expected goals add their season-line points instead (goalieSeasonPoints).
     if (l.rating != null) {
-      p.rt = Math.round(((p.rt ?? 0) + l.rating) * 10) / 10;
+      const pts = l.pos === 'G' && l.xga != null ? goalieSeasonPoints(l) : l.rating;
+      p.rt = Math.round(((p.rt ?? 0) + pts) * 100) / 100;
       p.rn = (p.rn ?? 0) + 1;
     }
     if (l.toi != null) p.toi = (p.toi ?? 0) + l.toi;
