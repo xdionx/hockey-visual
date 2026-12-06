@@ -1,7 +1,7 @@
-// Momentum stats has five views: Compare players (players.js, stats.html?view=players), Stats (page.js, the default), Team deficiencies (deficiencies.js,
+// Momentum stats has six views: Defensemen (defense.js, stats.html?view=defense), Compare players (players.js, stats.html?view=players), Stats (page.js, the default), Team deficiencies (deficiencies.js,
 // stats.html?view=teams) and League deficiencies (league.js, stats.html?view=league). Only the chosen view's module loads, so each view stays its own file.
 const params = new URLSearchParams(location.search);
-const view = ['teams', 'league', 'compare', 'players'].includes(params.get('view')) ? params.get('view') : 'stats';
+const view = ['teams', 'league', 'compare', 'players', 'defense'].includes(params.get('view')) ? params.get('view') : 'stats';
 
 document.querySelectorAll('[data-view]').forEach((a) => {
   const on = a.dataset.view === view;
@@ -16,7 +16,10 @@ document.querySelectorAll('[data-view]').forEach((a) => {
   });
 });
 document.body.dataset.view = view;
-if (view === 'players') {
+if (view === 'defense') {
+  document.title = 'Defensemen · Momentum stats';
+  import('./defense.js');
+} else if (view === 'players') {
   document.title = 'Compare players · Momentum stats';
   import('./players.js');
 } else if (view === 'compare') {

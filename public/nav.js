@@ -9,7 +9,7 @@ const here = {
 }[path] ?? null;
 const statsView = path === 'stats.html' ? (['compare', 'players', 'teams', 'league'].includes(view) ? view : 'stats') : null;
 const cur = (on) => (on ? ' aria-current="page"' : '');
-const STATS = [['stats', 'Stats', 'stats.html'], ['compare', 'Compare', 'stats.html?view=compare'], ['players', 'Compare players', 'stats.html?view=players'], ['teams', 'Team deficiencies', 'stats.html?view=teams'], ['league', 'League deficiencies', 'stats.html?view=league']];
+const STATS = [['stats', 'Stats', 'stats.html'], ['compare', 'Compare', 'stats.html?view=compare'], ['players', 'Compare players', 'stats.html?view=players'], ['defense', 'Defensemen', 'stats.html?view=defense'], ['teams', 'Team deficiencies', 'stats.html?view=teams'], ['league', 'League deficiencies', 'stats.html?view=league']];
 const sub = (cls) => STATS.map(([k, label, href]) => `<a href="${href}"${cur(statsView === k)}>${label}</a>`).join('');
 
 const nav = document.createElement('div');
