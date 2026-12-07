@@ -41,7 +41,8 @@ import { tierOf } from './impact.js';
 //  scripts/update-data.js re-rates old box score goalies from these lines with refreshGoalies.)
 // 14: power-play shots and goals count less in momentum (ppShotMult 0.55, ppGoalMult 0.35).
 // 15: goalie season rating from goals saved above expected per game (GOALIE_SEASON_BASE/SLOPE), not the game ratings.
-export const SEASON_VERSION = 15;
+// 16: empty-net goals and assists (eg, ea1, ea2 on player lines) count less in the rating's Scoring part (refreshEmptyNet).
+export const SEASON_VERSION = 16;
 
 /**
  * Goalie season rating: 7.3 + 2.0 x goals saved above expected per rated game. A goalie's single games swing far more
@@ -189,6 +190,13 @@ export function fromPbp(pbp) {
     if (e.typeDescKey !== 'goal' || e.periodDescriptor?.periodType === 'SO') continue;
     bump(e.details?.scoringPlayerId, 'g'); bump(e.details?.assist1PlayerId, 'a1'); bump(e.details?.assist2PlayerId, 'a2');
   }
+  // Empty-net goals and assists (no goalie in net) per player, kept only when there are any (eg, ea1, ea2).
+  const en = new Map();
+  for (const e of pbp.plays) {
+    const d = e.details ?? {};
+    if (e.typeDescKey !== 'goal' || e.periodDescriptor?.periodType === 'SO' || d.goalieInNetId) continue;
+    for (const [id, k] of [[d.scoringPlayerId, 'eg'], [d.assist1PlayerId, 'ea1'], [d.assist2PlayerId, 'ea2']]) if (id) en.set(id, { ...en.get(id), [k]: (en.get(id)?.[k] ?? 0) + 1 });
+  }
   // Discipline, puck handling and faceoffs per skater, and power-play chances and goals per team (v9).
   const disc = new Map();
   const dd = (id) => { if (!id) return null; let o = disc.get(id); if (!o) disc.set(id, (o = { pen: 0, pd: 0, pim: 0, gv: 0, tk: 0, fw: 0, fl: 0 })); return o; };
@@ -258,7 +266,7 @@ export function fromPbp(pbp) {
     const m = momentum[r.playerId];
     const a = att.get(r.playerId) ?? { sat: 0, sog: 0, xg: 0, xgg: 0 };
     const pt = pts.get(r.playerId) ?? { g: 0, a1: 0, a2: 0 };
-    return { ...base, sat: a.sat, sog: a.sog, xg: Math.round(a.xg * 100) / 100, xgg: a.xgg, g: pt.g, a1: pt.a1, a2: pt.a2, mom: m?.impact ?? 0, mp: m?.pos ?? 0, mn: m?.neg ?? 0, toi: null, ...(disc.get(r.playerId) ?? { pen: 0, pd: 0, pim: 0, gv: 0, tk: 0, fw: 0, fl: 0 }) };
+    return { ...base, sat: a.sat, sog: a.sog, xg: Math.round(a.xg * 100) / 100, xgg: a.xgg, g: pt.g, a1: pt.a1, a2: pt.a2, mom: m?.impact ?? 0, mp: m?.pos ?? 0, mn: m?.neg ?? 0, toi: null, ...(en.get(r.playerId) ?? {}), ...(disc.get(r.playerId) ?? { pen: 0, pd: 0, pim: 0, gv: 0, tk: 0, fw: 0, fl: 0 }) };
   });
   const a = pbp.awayTeam?.abbrev;
   const h = pbp.homeTeam?.abbrev;

@@ -527,3 +527,18 @@ test('refreshSkaters adds the position part to old saved defensemen once', async
   assert.equal(refreshSkaters(detail), false); // idempotent
   assert.equal(d.rating, rating(1.02 + GAME_SCORE_WEIGHTS.defenseman));
 });
+
+test('empty-net goals and assists count less in the Scoring part, and saved box scores are re-rated once', async () => {
+  const { skaterGameScore, refreshEmptyNet, GAME_SCORE_WEIGHTS: w } = await import('../src/gameDetail.js');
+  const base = { goals: 1, a1: 1, a2: 1, sog: 0, blocks: 0, penaltiesDrawn: 0, penaltiesTaken: 0, fow: 0, fol: 0, plusMinus: 0 };
+  const full = skaterGameScore(base).parts.scoring;
+  const en = skaterGameScore({ ...base, enG: 1, enA1: 1, enA2: 1 }).parts.scoring;
+  assert.ok(Math.abs((full - en) - (0.75 * 0.6 + 0.7 * 0.9 + 0.55 * 0.9)) < 0.011);
+  const sk = { id: 7, gameScore: 1, rating: 7.5, gameScoreParts: { scoring: full } };
+  const detail = { players: { away: { forwards: [sk], defense: [] }, home: { forwards: [], defense: [] } } };
+  const lines = [{ id: 7, pos: 'C', sat: 3, eg: 1, ea1: 0, ea2: 0 }];
+  assert.equal(refreshEmptyNet(detail, lines), true);
+  assert.ok(Math.abs(sk.gameScore - (1 - 0.75 * (1 - w.enGoalMult))) < 0.011);
+  assert.equal(sk.enG, 1);
+  assert.equal(refreshEmptyNet(detail, lines), false);
+});
