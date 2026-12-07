@@ -30,6 +30,9 @@ export const GAME_SCORE_WEIGHTS = {
   // so the game score charges the expected cost; momentum still charges the player when the power play does score.
   // Goals that matter: one bonus per goal, never two. A goal that ties the game or takes the lead earns the first;
   // the go-ahead goal that turns out to be the game winner earns the second instead of it. Assists get a share.
+  // Empty-net goals and assists predict future scoring far less than ordinary ones (3,299 player-seasons 2018-26: an empty-net
+  // goal is worth ~0.4 of a goal, an empty-net point ~0.1), so they count EN_GOAL_MULT / EN_ASSIST_MULT in the Scoring part.
+  enGoalMult: 0.4, enAssistMult: 0.1,
   keyGoal: 0.25, gameWinner: 0.35, keyGoalAssist1: 0.4, keyGoalAssist2: 0.2,
   momentum: 0.05, // per point of momentum impact (see momentum.js); our addition to the public model
   // Position: every defenseman game adds this, so an average D night rates like an average forward night (both ~7.2).
@@ -43,7 +46,7 @@ export function skaterGameScore(s) {
   const w = GAME_SCORE_WEIGHTS;
   const parts = {
     // Power-play goals and assists count PP_GOAL_MULT (the man advantage does most of the work); the key-goal bonus is unchanged.
-    scoring: (s.goals - (s.ppG ?? 0) * (1 - PP_GOAL_MULT)) * w.goals + (s.a1 - (s.ppA1 ?? 0) * (1 - PP_GOAL_MULT)) * w.primaryAssists + (s.a2 - (s.ppA2 ?? 0) * (1 - PP_GOAL_MULT)) * w.secondaryAssists + (s.keyGoalBonus ?? 0),
+    scoring: (s.goals - (s.ppG ?? 0) * (1 - PP_GOAL_MULT) - (s.enG ?? 0) * (1 - w.enGoalMult)) * w.goals + (s.a1 - (s.ppA1 ?? 0) * (1 - PP_GOAL_MULT) - (s.enA1 ?? 0) * (1 - w.enAssistMult)) * w.primaryAssists + (s.a2 - (s.ppA2 ?? 0) * (1 - PP_GOAL_MULT) - (s.enA2 ?? 0) * (1 - w.enAssistMult)) * w.secondaryAssists + (s.keyGoalBonus ?? 0),
     shooting: s.sog * w.shots + (s.homePlate ?? 0) * w.homePlate,
     defense: s.blocks * w.blocks + (s.takeaways ?? 0) * w.takeaways + (s.giveaways ?? 0) * w.giveaways,
     discipline: s.penaltiesDrawn * w.penaltiesDrawn + s.penaltiesTaken * w.penaltiesTaken + (s.severity ?? 0),
@@ -141,6 +144,33 @@ export function refreshSkaters(detail) {
       const add = GAME_SCORE_WEIGHTS.defenseman;
       s.gameScoreParts.position = add;
       s.gameScore = round(s.gameScore + add);
+      s.rating = rating(s.gameScore);
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+/**
+ * Re-rate a saved box score's skaters for empty-net goals and assists, from the current player lines (src/seasonStats.js:
+ * eg, ea1, ea2 per player). Only the Scoring part moves, so everything else on the card is left as it was. Safe to run
+ * every time: it only writes when the empty-net counts on the player differ from the lines. Returns true when changed.
+ */
+export function refreshEmptyNet(detail, lines) {
+  const byId = new Map((lines ?? []).filter((l) => l.pos !== 'G' && l.sat != null).map((l) => [l.id, l]));
+  const w = GAME_SCORE_WEIGHTS;
+  let changed = false;
+  for (const side of ['away', 'home']) {
+    for (const s of [...(detail?.players?.[side]?.forwards ?? []), ...(detail?.players?.[side]?.defense ?? [])]) {
+      const l = byId.get(s.id);
+      if (!l || s.gameScoreParts?.scoring == null) continue;
+      const en = { enG: l.eg ?? 0, enA1: l.ea1 ?? 0, enA2: l.ea2 ?? 0 };
+      if ((s.enG ?? 0) === en.enG && (s.enA1 ?? 0) === en.enA1 && (s.enA2 ?? 0) === en.enA2 && s.enG != null) continue;
+      const cut = (g, a1, a2) => g * (1 - w.enGoalMult) * w.goals + a1 * (1 - w.enAssistMult) * w.primaryAssists + a2 * (1 - w.enAssistMult) * w.secondaryAssists;
+      const delta = cut(s.enG ?? 0, s.enA1 ?? 0, s.enA2 ?? 0) - cut(en.enG, en.enA1, en.enA2); // positive: gives back what was cut before
+      Object.assign(s, en);
+      s.gameScoreParts = { ...s.gameScoreParts, scoring: round(s.gameScoreParts.scoring + delta) };
+      s.gameScore = round(s.gameScore + delta);
       s.rating = rating(s.gameScore);
       changed = true;
     }
@@ -298,7 +328,7 @@ export function classifyGoals(pbp) {
 function eventCounts(pbp) {
   const counts = new Map();
   const get = (id) => {
-    if (!counts.has(id)) counts.set(id, { a1: 0, a2: 0, fow: 0, fol: 0, penaltiesDrawn: 0, penaltiesTaken: 0, severity: 0, discipline: [], missed: 0, blockedAgainst: 0, homePlate: 0, keyGoalBonus: 0, ppG: 0, ppA1: 0, ppA2: 0 });
+    if (!counts.has(id)) counts.set(id, { a1: 0, a2: 0, fow: 0, fol: 0, penaltiesDrawn: 0, penaltiesTaken: 0, severity: 0, discipline: [], missed: 0, blockedAgainst: 0, homePlate: 0, keyGoalBonus: 0, ppG: 0, ppA1: 0, ppA2: 0, enG: 0, enA1: 0, enA2: 0 });
     return counts.get(id);
   };
   const keyGoals = classifyGoals(pbp);
@@ -325,6 +355,12 @@ function eventCounts(pbp) {
           if (d.scoringPlayerId) get(d.scoringPlayerId).ppG++;
           if (d.assist1PlayerId) get(d.assist1PlayerId).ppA1++;
           if (d.assist2PlayerId) get(d.assist2PlayerId).ppA2++;
+        }
+        // Empty-net goals (no goalie in net) are priced lower too; a shootout never gets here.
+        if (!d.goalieInNetId) {
+          if (d.scoringPlayerId) get(d.scoringPlayerId).enG++;
+          if (d.assist1PlayerId) get(d.assist1PlayerId).enA1++;
+          if (d.assist2PlayerId) get(d.assist2PlayerId).enA2++;
         }
         break;
       }
@@ -426,7 +462,7 @@ export function rosterMap(pbp) {
 }
 
 function skater(raw, counts, roster, momentum, onIce, finish) {
-  const c = counts.get(raw.playerId) ?? { a1: 0, a2: 0, fow: 0, fol: 0, penaltiesDrawn: 0, penaltiesTaken: 0, severity: 0, discipline: [], missed: 0, blockedAgainst: 0, homePlate: 0, keyGoalBonus: 0, ppG: 0, ppA1: 0, ppA2: 0 };
+  const c = counts.get(raw.playerId) ?? { a1: 0, a2: 0, fow: 0, fol: 0, penaltiesDrawn: 0, penaltiesTaken: 0, severity: 0, discipline: [], missed: 0, blockedAgainst: 0, homePlate: 0, keyGoalBonus: 0, ppG: 0, ppA1: 0, ppA2: 0, enG: 0, enA1: 0, enA2: 0 };
   const r = roster.get(raw.playerId);
   const s = {
     id: raw.playerId,
@@ -455,6 +491,9 @@ function skater(raw, counts, roster, momentum, onIce, finish) {
     ppG: c.ppG,
     ppA1: c.ppA1,
     ppA2: c.ppA2,
+    enG: c.enG,
+    enA1: c.enA1,
+    enA2: c.enA2,
     keyGoalBonus: round(c.keyGoalBonus),
     fow: c.fow,
     fol: c.fol,
