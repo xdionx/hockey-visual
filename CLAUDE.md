@@ -1,0 +1,45 @@
+# CLAUDE.md
+
+Per-player NHL game scorecards that roll up into season and career numbers.
+Zero-dependency Node (>= 18), no `npm install`. `npm start` runs the local server, `npm test` runs `node --test`.
+
+## Where each feature lives
+
+Pages are static HTML in `public/`; pure logic (no DOM, no fetching unless noted) lives in `src/` and has a test in `test/<name>.test.js`.
+Browser code imports `../src/...` directly, so keep `src/` modules browser-safe (no Node built-ins).
+
+| Feature | Page / UI | Logic (`src/`) |
+|---|---|---|
+| Scores page, live clock, strength | `public/index.html`, `app.js`, `clock.js`, `styles.css` | `normalize.js`, `liveClock.js`, `strength.js` |
+| Game page (box score, Game Story) | `public/game.html`, `public/game/` (`game.js` shell, `d0`..`d6-*` views, `core.js` helpers, `rink.js`) | `gameDetail.js`, `momentum.js`, `sat.js`, `xg.js`, `impact.js`, `penalties.js`, `lineupAlert.js` |
+| Pregame, prediction, odds, spread | `public/game/d0-pregame.js`, `d6-pregame.js` | `predict.js`, `matchup.js`, `modelContext.js`, `odds.js`, `spread.js` |
+| Skater card | `public/player.html`, `public/player/skater.js`, `page.js`, `summary.js`, `athletic.js`, `dimpact.js`, `quick.js` | `skaterCard.js`, `player.js`, `playerLog.js`, `playerSummary.js`, `edgeSkater.js`, `dImpact.js` |
+| Goalie card | `public/player/goalie.js` | `goalieCard.js`, `goalieXg.js` |
+| Momentum stats page (6 views) | `public/stats.html`, `public/stats/` (`views.js` lists them) | `seasonStats.js`, `modelLab.js`, `momentumModel.js`, `compare.js`, `comparePlayers.js`, `deficiencies.js`, `areas.js` |
+| Defense rating | `public/stats/defense.js`, `public/player/dimpact.js` | `rapm.js`, `defending.js`, `stints.js`, `dImpact.js` |
+| Team pages | `public/team.html`, `public/team/page.js` | `teamPage.js`, `edge.js`, `deficiencies.js` |
+| Standings | `public/standings.html`, `public/standings/` | `standings.js` |
+| Goal replay, simulator | `public/replay.html` + `replay/page.js`, `public/game/replay.js`, `public/sim.html` + `sim/picker.js`, `public/game/sim.js` | `replay.js`, `replayShare.js` |
+| Horns, radio, data delay | `public/horn.js`, `goalSeen.js`, `delay.js`, `audio/horns/` | `delayBuffer.js` |
+| Shared UI | `nav.js`/`nav.css` (menu), `modal.js` (all lightboxes), `teamPicker.js`, `player/tips.js` (hover cards), `player/link.js` | |
+| Data access | `public/data.js`, `config.js`, `player/store.js` | `nhlApi.js`, `pbpSlim.js` |
+
+## Data and hosting
+
+- GitHub Pages: `main` = production (site root), `develop` = test site (`/test/`). Both deploy from one run of `.github/workflows/publish.yml` on `main` (a push to `develop` just dispatches it).
+- `scripts/update-data.js` saves scores and games as JSON on the `scores-data` branch. Season files (`seasons/<season>*.json`) live on `seasons-data`, built by `seasons.yml` / `defense.yml` and `scripts/backfill-*.js`; `seed/` holds pre-built past seasons.
+- Live games come from the Cloudflare Worker in `worker/` (5 s cache for live games), deployed by `worker.yml`.
+- `src/seasonStats.js` `SEASON_VERSION`: bump it when the season file shape or rating math changes, so saved files rebuild.
+- `scripts/stamp-assets.js` adds `?v=<commit>` to imports at deploy. Offline research scripts are in `scripts/*-lab/`.
+- NHL API: no CORS (browser goes through the Worker or saved files); 429 on bursts (back off); in cloud sessions Node fetch needs `NODE_USE_ENV_PROXY=1`.
+
+## House rules (from Dion)
+
+- Labels: "S%" (not SH%), "NHL AVG" (not lg avg), ranks like "15th NHL" / "T1st NHL". Results: W/L, OTW/OTL, SOW/SOL.
+- Metrics and spider charts use model-validated stats only (no giveaways, takeaways, hits, faceoffs). Defense = 5v5 adjusted shot attempts against, not goals against.
+- Contrast: never fade to white; white text on a team color goes through `deepen()` / `onColor()` in `public/game/core.js`.
+- Views on a page should not repeat the same info. Big redesigns start with a mockup for review, not code.
+- Lightboxes are `<dialog>` via `public/modal.js` (keeps scroll position on iPhone Safari).
+- Work on a branch, PR into `develop` (test site), then ship to `main`.
+
+Design mockups, research findings and screenshots are not in this repo: they live in the project files folder, organized by feature (see its `INDEX.md`).
