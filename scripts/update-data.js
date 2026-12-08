@@ -19,7 +19,7 @@
 import { mkdir, readFile, writeFile, access, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { getScoreboard, getGameDetailRaw } from '../src/nhlApi.js';
-import { normalizeGameDetail, refreshGoalies, refreshSkaters, refreshEmptyNet } from '../src/gameDetail.js';
+import { normalizeGameDetail, refreshGoalies, refreshSkaters, refreshEmptyNet, refreshBlocks } from '../src/gameDetail.js';
 import { normalizeScoreboard } from '../src/normalize.js';
 import { shotAttempts } from '../src/sat.js';
 import { stintData } from '../src/stints.js';
@@ -151,7 +151,9 @@ for (const f of (await readdir(join(outDir, 'games'))).filter((x) => x.endsWith(
   // Empty-net goals and assists count less in the Scoring part; saved box scores get that from the lines.
   const reRated = refreshGoalies(g, saved.lines);
   const enRated = refreshEmptyNet(g, saved.lines);
-  if ((refreshSkaters(g) || reRated || enRated) && (await writeIfChanged(join(outDir, 'games', f), g))) changed++;
+  // Blocked shots: forwards and defensemen get their measured block credit (blockWeight) instead of the old flat 0.05.
+  const blkRated = refreshBlocks(g);
+  if ((refreshSkaters(g) || reRated || enRated || blkRated) && (await writeIfChanged(join(outDir, 'games', f), g))) changed++;
   // 5v5 stints for the adjusted defense model (regular season only), saved once per finished game.
   if (g.gameType === 2 && g.hasShifts) {
     let st = JSON.parse(await readFile(join(outDir, 'stints', `${g.id}.json`), 'utf8').catch(() => 'null'));
