@@ -542,3 +542,38 @@ test('empty-net goals and assists count less in the Scoring part, and saved box 
   assert.equal(sk.enG, 1);
   assert.equal(refreshEmptyNet(detail, lines), false);
 });
+
+test('pulled-goalie play: no on-ice attempt credit or charge, empty-net goals against cost 0.2, saved box scores re-rated once', async () => {
+  const { skaterGameScore, refreshPulledGoalie, GAME_SCORE_WEIGHTS: w } = await import('../src/gameDetail.js');
+  const { onIceAttempts } = await import('../src/momentum.js');
+  const base = { goals: 0, a1: 0, a2: 0, sog: 0, blocks: 0, penaltiesDrawn: 0, penaltiesTaken: 0, fow: 0, fol: 0, plusMinus: 0 };
+  const plain = { cf: 10, ca: 5, gf: 1, ga: 1 };
+  const onIce = (extra) => skaterGameScore({ ...base, onIce: { ...plain, ...extra } }).parts.onIce;
+  // Pulled team skater: 4 extra attempts for, 1 empty-net goal against: the attempts come out, the goal costs 0.2 of 0.15.
+  const gap = onIce({}) - onIce({ pullCf: 4, pullCa: 0, enGa: 1 });
+  assert.ok(Math.abs(gap - (4 * w.onIceAttempts - (1 - 0.2) * w.plusMinus)) < 0.011, `gap ${gap}`);
+  // Leading team skater: facing 3 attempts, scoring 1 empty-net goal that counts enGoalMult of a goal.
+  const lead = onIce({}) - onIce({ pullCf: 0.5, pullCa: 3, enGf: 1 });
+  assert.ok(Math.abs(lead - ((0.5 - 3) * w.onIceAttempts + (1 - w.enGoalMult) * w.plusMinus)) < 0.011, `lead ${lead}`);
+  // Re-rating a saved box score from onIceAttempts' fresh counts.
+  const sk = { id: 7, onIce: { ...plain }, gameScore: 1, rating: 7.5, gameScoreParts: { onIce: onIce({}) } };
+  const detail = { players: { away: { forwards: [sk], defense: [] }, home: { forwards: [], defense: [] } } };
+  const fresh = new Map([[7, { pullCf: 4, pullCa: 0, enGf: 0, enGa: 1 }]]);
+  assert.equal(refreshPulledGoalie(detail, fresh), true);
+  assert.ok(Math.abs(sk.gameScore - (1 + onIce({ pullCf: 4, pullCa: 0, enGa: 1 }) - onIce({}))) < 0.011);
+  assert.equal(sk.onIce.enGa, 1);
+  assert.equal(refreshPulledGoalie(detail, fresh), false);
+  // onIceAttempts splits a pull from normal play by the situation code (away goalie, away skaters, home skaters, home goalie).
+  const play = (type, team, code, id, extra = {}) => ({ typeDescKey: type, periodDescriptor: { number: 3, periodType: 'REG' }, timeInPeriod: '19:00', situationCode: code, details: { eventOwnerTeamId: team, shootingPlayerId: id, scoringPlayerId: type === 'goal' ? id : undefined, ...extra } });
+  const pbp = { awayTeam: { id: 1 }, homeTeam: { id: 2 }, rosterSpots: [{ playerId: 11, teamId: 1 }, { playerId: 22, teamId: 2 }], plays: [
+    play('shot-on-goal', 1, '0651', 11), // away goalie out (6 skaters) shoots at the home goalie
+    play('goal', 2, '0651', 22),         // home scores into the empty away net
+    play('shot-on-goal', 2, '1551', 22), // normal play
+  ] };
+  const shifts = { data: [11, 22].map((playerId) => ({ playerId, teamId: playerId === 11 ? 1 : 2, period: 3, startTime: '18:00', endTime: '20:00', typeCode: 517 })) };
+  const out = onIceAttempts(pbp, shifts, new Set());
+  assert.equal(out.get(11).pullCf > 0, true);
+  assert.equal(out.get(11).enGa, 1);
+  assert.equal(out.get(22).enGf, 1);
+  assert.equal(out.get(22).pullCa > 0, true);
+});

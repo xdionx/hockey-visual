@@ -33,6 +33,12 @@ export const GAME_SCORE_WEIGHTS = {
   // Empty-net goals and assists predict future scoring far less than ordinary ones (3,299 player-seasons 2018-26: an empty-net
   // goal is worth ~0.4 of a goal, an empty-net point ~0.1), so they count EN_GOAL_MULT / EN_ASSIST_MULT in the Scoring part.
   enGoalMult: 0.4, enAssistMult: 0.1,
+  // Pulled-goalie play in the On-ice part (2026-27, 485 games): the pulled team scores 1 goal per 1.9 empty-net goals it
+  // allows (9.6 vs 18.6 goals per 60) and the extra attacker doubles its attempts, which would out-earn the goal charge, and
+  // whether a skater is out there for it does not repeat from game to game (r .03). So no on-ice attempt credit or charge
+  // while a goalie is pulled, the pulled team's own goals count in full, an empty-net goal against costs enGoalAgainstMult
+  // of a goal, and an empty-net goal for the leading team is worth enGoalMult of a goal.
+  enGoalAgainstMult: 0.2,
   keyGoal: 0.25, gameWinner: 0.35, keyGoalAssist1: 0.4, keyGoalAssist2: 0.2,
   momentum: 0.05, // per point of momentum impact (see momentum.js); our addition to the public model
   // Position: every defenseman game adds this, so an average D night rates like an average forward night (both ~7.2).
@@ -40,6 +46,13 @@ export const GAME_SCORE_WEIGHTS = {
   // on-ice part (forwards are on for more power-play and extra-attacker attempts) favor forwards. Order among D is unchanged.
   defenseman: 0.37,
 };
+
+/** On-ice part of the game score from a skater's shift-based counts (see the comments at skaterGameScore). */
+function onIcePart(oi, w = GAME_SCORE_WEIGHTS) {
+  return (oi.cf - (oi.ppCf ?? 0) * (1 - PP_ATTEMPT_MULT) - (oi.pullCf ?? 0) - (oi.ca - (oi.pkCa ?? 0) - (oi.pullCa ?? 0))) * w.onIceAttempts
+    + (oi.gf - (oi.ppGf ?? 0) * (1 - PP_GOAL_MULT) - (oi.enGf ?? 0) * (1 - w.enGoalMult) - (oi.ga - (oi.pkGa ?? 0) - (oi.enGa ?? 0) * (1 - w.enGoalAgainstMult)) - (oi.ppGa ?? 0) * SH_GOAL_AGAINST_EXTRA) * w.plusMinus
+    + (oi.pkCredit ?? 0);
+}
 
 /** Skater game score, split into groups the scorecard can chart. */
 export function skaterGameScore(s) {
@@ -54,11 +67,7 @@ export function skaterGameScore(s) {
     // With shift data: weighted on-ice attempts and goals for minus against. Without: plus/minus.
     // Penalty killing is a role, so shifts shorthanded are never charged: those attempts and goals against come out,
     // and a kill better than the league-average one adds a plus instead (pkCredit, never below 0).
-    onIce: s.onIce
-      ? (s.onIce.cf - (s.onIce.ppCf ?? 0) * (1 - PP_ATTEMPT_MULT) - (s.onIce.ca - (s.onIce.pkCa ?? 0))) * w.onIceAttempts
-        + (s.onIce.gf - (s.onIce.ppGf ?? 0) * (1 - PP_GOAL_MULT) - (s.onIce.ga - (s.onIce.pkGa ?? 0)) - (s.onIce.ppGa ?? 0) * SH_GOAL_AGAINST_EXTRA) * w.plusMinus
-        + (s.onIce.pkCredit ?? 0)
-      : s.plusMinus * w.plusMinus,
+    onIce: s.onIce ? onIcePart(s.onIce, w) : s.plusMinus * w.plusMinus,
     momentum: (s.momentum ?? 0) * w.momentum,
     // Defensemen only (forwards leave the part out, so their breakdowns are unchanged).
     ...(s.position === 'D' ? { position: w.defenseman } : {}),
@@ -170,6 +179,32 @@ export function refreshEmptyNet(detail, lines) {
       const delta = cut(s.enG ?? 0, s.enA1 ?? 0, s.enA2 ?? 0) - cut(en.enG, en.enA1, en.enA2); // positive: gives back what was cut before
       Object.assign(s, en);
       s.gameScoreParts = { ...s.gameScoreParts, scoring: round(s.gameScoreParts.scoring + delta) };
+      s.gameScore = round(s.gameScore + delta);
+      s.rating = rating(s.gameScore);
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+/**
+ * Re-rate a saved box score's skaters for pulled-goalie play in the On-ice part (GAME_SCORE_WEIGHTS.enGoalAgainstMult).
+ * `onIce` is onIceAttempts() for that game (needs the play-by-play and shift charts); box scores saved before the change
+ * lack the pull fields (pullCf, pullCa, enGf, enGa). Only the On-ice part moves, the rest stays as saved. Safe to run
+ * again: players whose on-ice counts already carry the fields are skipped. Returns true when anything changed.
+ */
+export function refreshPulledGoalie(detail, onIce) {
+  if (!onIce) return false;
+  let changed = false;
+  for (const side of ['away', 'home']) {
+    for (const s of [...(detail?.players?.[side]?.forwards ?? []), ...(detail?.players?.[side]?.defense ?? [])]) {
+      if (!s.onIce || s.onIce.pullCf != null || s.gameScoreParts?.onIce == null) continue;
+      const fresh = onIce.get(s.id);
+      if (!fresh) continue;
+      const before = onIcePart(s.onIce);
+      s.onIce = { ...s.onIce, pullCf: fresh.pullCf ?? 0, pullCa: fresh.pullCa ?? 0, enGf: fresh.enGf ?? 0, enGa: fresh.enGa ?? 0 };
+      const delta = onIcePart(s.onIce) - before;
+      s.gameScoreParts = { ...s.gameScoreParts, onIce: round(s.gameScoreParts.onIce + delta) };
       s.gameScore = round(s.gameScore + delta);
       s.rating = rating(s.gameScore);
       changed = true;

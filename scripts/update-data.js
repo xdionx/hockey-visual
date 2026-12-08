@@ -19,7 +19,8 @@
 import { mkdir, readFile, writeFile, access, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { getScoreboard, getGameDetailRaw } from '../src/nhlApi.js';
-import { normalizeGameDetail, refreshGoalies, refreshSkaters, refreshEmptyNet } from '../src/gameDetail.js';
+import { normalizeGameDetail, refreshGoalies, refreshSkaters, refreshEmptyNet, refreshPulledGoalie } from '../src/gameDetail.js';
+import { onIceAttempts } from '../src/momentum.js';
 import { normalizeScoreboard } from '../src/normalize.js';
 import { shotAttempts } from '../src/sat.js';
 import { stintData } from '../src/stints.js';
@@ -126,6 +127,8 @@ const totals = { 2: emptySeason(season, 2), 3: emptySeason(season, 3) };
 const recent = emptyRecent(season);
 let linesFetched = 0;
 let stintsFetched = 0;
+const PULLED_PER_RUN = 60; // saved box scores re-rated for pulled-goalie play per run (needs play-by-play + shifts)
+let pulledFetched = 0;
 const STINTS_PER_RUN = 120; // new games per run; the rest catch up on the next runs
 const stintAll = [], pkAll = [], posAll = {}, blkAll = {}, stintGamesAll = [];
 const plogs = new Map();
@@ -151,7 +154,24 @@ for (const f of (await readdir(join(outDir, 'games'))).filter((x) => x.endsWith(
   // Empty-net goals and assists count less in the Scoring part; saved box scores get that from the lines.
   const reRated = refreshGoalies(g, saved.lines);
   const enRated = refreshEmptyNet(g, saved.lines);
-  if ((refreshSkaters(g) || reRated || enRated) && (await writeIfChanged(join(outDir, 'games', f), g))) changed++;
+  // Pulled-goalie play in the On-ice part: games saved before it need the play-by-play and shifts once (pullV marks them done).
+  let pullRated = false;
+  if (g.gameType === 2 && g.hasShifts && g.pullV !== 1) {
+    const done = ['away', 'home'].some((side) => (g.players?.[side]?.forwards ?? []).some((x) => x.onIce?.pullCf != null));
+    if (!done && pulledFetched < PULLED_PER_RUN) {
+      pulledFetched++;
+      await new Promise((r) => setTimeout(r, 300));
+      try {
+        const goalieIds = new Set(['away', 'home'].flatMap((side) => (g.players?.[side]?.goalies ?? []).map((x) => x.id)));
+        pullRated = refreshPulledGoalie(g, onIceAttempts(await getPlayByPlay(g.id), await getShifts(g.id), goalieIds));
+        g.pullV = 1;
+        pullRated = true;
+      } catch (err) {
+        console.warn(`Pulled-goalie re-rate ${g.id} failed: ${err.message}`);
+      }
+    } else if (done) { g.pullV = 1; pullRated = true; }
+  }
+  if ((refreshSkaters(g) || reRated || enRated || pullRated) && (await writeIfChanged(join(outDir, 'games', f), g))) changed++;
   // 5v5 stints for the adjusted defense model (regular season only), saved once per finished game.
   if (g.gameType === 2 && g.hasShifts) {
     let st = JSON.parse(await readFile(join(outDir, 'stints', `${g.id}.json`), 'utf8').catch(() => 'null'));
