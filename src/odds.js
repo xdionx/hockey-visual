@@ -57,6 +57,7 @@ export function mergeOdds(saved, snapshots, picks, nowMs, dateOf = {}) {
   for (const s of snapshots) {
     if (Date.parse(s.start) <= nowMs) continue; // started: keep the closing line already saved
     const g = games[s.gameId] ?? (games[s.gameId] = { date: dateOf[s.gameId] ?? s.start.slice(0, 10), start: s.start, books: {}, pick: null, result: null });
+    if (dateOf[s.gameId]) g.date = dateOf[s.gameId]; // saved before its day was on the board: the UTC guess can be a day late
     g.books[s.book] = { a: s.a, h: s.h, ...(s.pl ? { pl: s.pl } : {}), ...(s.tl ? { tl: s.tl } : {}), t: new Date(nowMs).toISOString() };
   }
   for (const [id, p] of picks) {

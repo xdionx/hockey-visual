@@ -281,8 +281,15 @@ try {
   }
   for (const [id, g] of Object.entries(odds.games)) {
     if (g.result && g.margin != null) continue;
-    if (!finals.has(g.date)) finals.set(g.date, JSON.parse(await readFile(join(outDir, 'scores', `${g.date}.json`), 'utf8').catch(() => 'null')));
-    const f = finals.get(g.date)?.games?.find((x) => String(x.id) === id);
+    // A game saved before its own day was on the board got its UTC start date, which is a day late
+    // for evening games in North America, so look in the day before too and fix the date.
+    let f;
+    for (const date of [g.date, shift(g.date, -1)]) {
+      if (date > today) continue;
+      if (!finals.has(date)) finals.set(date, JSON.parse(await readFile(join(outDir, 'scores', `${date}.json`), 'utf8').catch(() => 'null')));
+      f = finals.get(date)?.games?.find((x) => String(x.id) === id);
+      if (f) { g.date = date; break; }
+    }
     if (f?.status.state === 'final') {
       const { away, home } = f.linescore.totals; // the shootout goal counts, so a shootout game is a one-goal margin
       g.result = away > home ? 'away' : 'home';

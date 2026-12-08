@@ -53,3 +53,18 @@ test('projection: odds are probabilities, finish shares add to 1, a runaway lead
   assert.ok(Math.abs(total - 8) < 0.001); // 8 spots per conference... 3+3+2
   assert.ok(out.teams.find((t) => t.a === 'AAA').po > 0.99);
 });
+
+test('projection tiebreak: points, then regulation wins (RW), then ROW', () => {
+  // Season over (no games left). Wild card race: XXX and YYY tie on points; YYY has more ROW but XXX has more RW, so XXX gets the last spot.
+  const rows = [['A1', 'A', 50], ['A2', 'A', 48], ['A3', 'A', 46], ['M1', 'M', 50], ['M2', 'M', 48], ['M3', 'M', 46], ['WC1', 'A', 44], ['XXX', 'M', 40], ['YYY', 'A', 40]];
+  const standings = { standings: rows.map(([a, d, p], i) => mk(a, 'E', d, p, 30, i + 1)) };
+  const x = standings.standings.find((t) => t.teamAbbrev.default === 'XXX');
+  const y = standings.standings.find((t) => t.teamAbbrev.default === 'YYY');
+  x.regulationWins = 16; x.regulationPlusOtWins = 17;
+  y.regulationWins = 15; y.regulationPlusOtWins = 19;
+  const sched = Object.fromEntries(rows.map(([a]) => [a, []]));
+  const out = buildStandings({ standings, sched, total: { season: 20262027, g: [], players: {} }, today: '2027-04-20', sims: 50, seed: 1 });
+  assert.equal(out.teams.find((t) => t.a === 'XXX').po, 1);
+  assert.equal(out.teams.find((t) => t.a === 'YYY').po, 0);
+  assert.equal(normalizeStandings(standings).find((t) => t.a === 'XXX').rw, 16);
+});

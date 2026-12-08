@@ -53,3 +53,12 @@ test('an edge needs a 7-point gap and names the side we like more', () => {
   assert.deepEqual([h.side, h.pts], ['home', 18]);
   assert.equal(edge(0.7, {}), null);
 });
+
+test('a game saved before its day was on the board gets its NHL date once it is', () => {
+  const s = { gameId: 7, book: 'dk', a: -120, h: 100, start: '2026-12-07T01:00:00Z' };
+  const now = Date.parse('2026-12-05T20:00:00Z');
+  let o = mergeOdds(null, [s], new Map(), now);
+  assert.equal(o.games[7].date, '2026-12-07'); // UTC guess
+  o = mergeOdds(o, [s], new Map(), now + 864e5, { 7: '2026-12-06' });
+  assert.equal(o.games[7].date, '2026-12-06');
+});
