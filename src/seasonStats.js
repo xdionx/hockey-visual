@@ -42,6 +42,8 @@ import { tierOf } from './impact.js';
 // 14: power-play shots and goals count less in momentum (ppShotMult 0.55, ppGoalMult 0.35).
 // 15: goalie season rating from goals saved above expected per game (GOALIE_SEASON_BASE/SLOPE), not the game ratings.
 // 16: empty-net goals and assists (eg, ea1, ea2 on player lines) count less in the rating's Scoring part (refreshEmptyNet).
+// (No bump for the measured block credit, forwards 0.037 / defensemen 0.047 (2026-12-08): the lines don't change, ratings are
+//  re-read from the box scores every run, and scripts/update-data.js re-rates old box scores with refreshBlocks.)
 export const SEASON_VERSION = 16;
 
 /**
