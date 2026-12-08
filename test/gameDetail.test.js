@@ -543,6 +543,24 @@ test('empty-net goals and assists count less in the Scoring part, and saved box 
   assert.equal(refreshEmptyNet(detail, lines), false);
 });
 
+test('blocks use the measured credit per position, and refreshBlocks re-rates saved box scores once', async () => {
+  const { skaterGameScore, refreshBlocks, blockWeight } = await import('../src/gameDetail.js');
+  const base = { goals: 0, a1: 0, a2: 0, sog: 0, blocks: 4, penaltiesDrawn: 0, penaltiesTaken: 0, fow: 0, fol: 0, plusMinus: 0 };
+  assert.equal(skaterGameScore({ ...base, position: 'C' }).parts.defense, 0.15);
+  assert.equal(skaterGameScore({ ...base, position: 'D' }).parts.defense, 0.19);
+  assert.equal(blockWeight('L'), 0.037);
+  const f = { id: 1, position: 'C', blocks: 4, gameScore: 1, rating: 7.5, gameScoreParts: { defense: 0.2 } };
+  const d = { id: 2, position: 'D', blocks: 10, gameScore: 2, rating: 9, gameScoreParts: { defense: 0.5 } };
+  const detail = { players: { away: { forwards: [f], defense: [d] }, home: { forwards: [], defense: [] } } };
+  assert.equal(refreshBlocks(detail), true);
+  assert.equal(f.gameScoreParts.defense, 0.15);
+  assert.equal(f.gameScore, 0.95);
+  assert.equal(d.gameScore, 1.97);
+  assert.equal(d.blockW, 0.047);
+  assert.equal(refreshBlocks(detail), false);
+  assert.equal(f.gameScore, 0.95);
+});
+
 test('pulled-goalie play: no on-ice attempt credit or charge, empty-net goals against cost 0.2, saved box scores re-rated once', async () => {
   const { skaterGameScore, refreshPulledGoalie, GAME_SCORE_WEIGHTS: w } = await import('../src/gameDetail.js');
   const { onIceAttempts } = await import('../src/momentum.js');

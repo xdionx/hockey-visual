@@ -21,10 +21,14 @@ const humanize = (key) => String(key ?? '').replace(/-/g, ' ').replace(/\b\w/, (
 // Game Score weights (Dom Luszczyszyn's public model). On-ice shot attempts come from
 // shift charts, weighted by result; when shifts are missing, on-ice goals use plus/minus.
 export const GAME_SCORE_WEIGHTS = {
-  goals: 0.75, primaryAssists: 0.7, secondaryAssists: 0.55, shots: 0.075, blocks: 0.05,
+  goals: 0.75, primaryAssists: 0.7, secondaryAssists: 0.55, shots: 0.075,
   penaltiesDrawn: 0.15, penaltiesTaken: -0.15, faceoffWins: 0.01, faceoffLosses: -0.01, plusMinus: 0.15, onIceAttempts: 0.05,
   // Takeaways and giveaways are scored by hand, differently from rink to rink, so they count only a little.
   takeaways: 0.03, giveaways: -0.03,
+  // Blocked shots: the measured goal chance each block takes away, on the goal scale (0.75 per goal). 485 games of 2026-27
+  // 5v5 play-by-play (11,930 blocks): a forward's block (mostly point shots) ~0.049 goals, a defenseman's (mostly forwards'
+  // shots) ~0.063. Was 0.05 for everyone (public model). Saved box scores are re-rated by refreshBlocks.
+  blocksF: 0.037, blocksD: 0.047,
   homePlate: 0.04, // per shot attempt from the home plate area; our addition
   // Penalties: ±0.15 like the public model, the same for every penalty. Whether the power play scores is mostly luck,
   // so the game score charges the expected cost; momentum still charges the player when the power play does score.
@@ -47,6 +51,11 @@ export const GAME_SCORE_WEIGHTS = {
   defenseman: 0.37,
 };
 
+/** Game score credit per blocked shot for a skater at this position ('D' or a forward position). */
+export const blockWeight = (position) => (position === 'D' ? GAME_SCORE_WEIGHTS.blocksD : GAME_SCORE_WEIGHTS.blocksF);
+/** The flat block credit every box score saved before 2026-12-08 was rated with (no blockW on the skater). */
+const OLD_BLOCK_WEIGHT = 0.05;
+
 /** On-ice part of the game score from a skater's shift-based counts (see the comments at skaterGameScore). */
 function onIcePart(oi, w = GAME_SCORE_WEIGHTS) {
   return (oi.cf - (oi.ppCf ?? 0) * (1 - PP_ATTEMPT_MULT) - (oi.pullCf ?? 0) - (oi.ca - (oi.pkCa ?? 0) - (oi.pullCa ?? 0))) * w.onIceAttempts
@@ -61,7 +70,7 @@ export function skaterGameScore(s) {
     // Power-play goals and assists count PP_GOAL_MULT (the man advantage does most of the work); the key-goal bonus is unchanged.
     scoring: (s.goals - (s.ppG ?? 0) * (1 - PP_GOAL_MULT) - (s.enG ?? 0) * (1 - w.enGoalMult)) * w.goals + (s.a1 - (s.ppA1 ?? 0) * (1 - PP_GOAL_MULT) - (s.enA1 ?? 0) * (1 - w.enAssistMult)) * w.primaryAssists + (s.a2 - (s.ppA2 ?? 0) * (1 - PP_GOAL_MULT) - (s.enA2 ?? 0) * (1 - w.enAssistMult)) * w.secondaryAssists + (s.keyGoalBonus ?? 0),
     shooting: s.sog * w.shots + (s.homePlate ?? 0) * w.homePlate,
-    defense: s.blocks * w.blocks + (s.takeaways ?? 0) * w.takeaways + (s.giveaways ?? 0) * w.giveaways,
+    defense: s.blocks * blockWeight(s.position) + (s.takeaways ?? 0) * w.takeaways + (s.giveaways ?? 0) * w.giveaways,
     discipline: s.penaltiesDrawn * w.penaltiesDrawn + s.penaltiesTaken * w.penaltiesTaken + (s.severity ?? 0),
     faceoffs: s.fow * w.faceoffWins + s.fol * w.faceoffLosses,
     // With shift data: weighted on-ice attempts and goals for minus against. Without: plus/minus.
@@ -181,6 +190,31 @@ export function refreshEmptyNet(detail, lines) {
       s.gameScoreParts = { ...s.gameScoreParts, scoring: round(s.gameScoreParts.scoring + delta) };
       s.gameScore = round(s.gameScore + delta);
       s.rating = rating(s.gameScore);
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+/**
+ * Re-rate a saved box score's skaters for the current block credit (blockWeight). Each skater keeps the weight it was
+ * rated with in blockW (missing = the old flat 0.05); only the Defense part moves by blocks x the difference. Safe to run
+ * every time: skaters already on the current weight are skipped. Returns true when changed.
+ */
+export function refreshBlocks(detail) {
+  let changed = false;
+  for (const side of ['away', 'home']) {
+    for (const s of [...(detail?.players?.[side]?.forwards ?? []), ...(detail?.players?.[side]?.defense ?? [])]) {
+      if (s.gameScore == null || s.gameScoreParts?.defense == null) continue;
+      const w = blockWeight(s.position);
+      if (s.blockW === w) continue;
+      const delta = (s.blocks ?? 0) * (w - (s.blockW ?? OLD_BLOCK_WEIGHT));
+      s.blockW = w;
+      if (delta) {
+        s.gameScoreParts = { ...s.gameScoreParts, defense: round(s.gameScoreParts.defense + delta) };
+        s.gameScore = round(s.gameScore + delta);
+        s.rating = rating(s.gameScore);
+      }
       changed = true;
     }
   }
@@ -553,6 +587,7 @@ function skater(raw, counts, roster, momentum, onIce, finish) {
   s.onIce = onIce?.get(raw.playerId) ?? null;
   s.swingPlays = mom.swingPlays;
   const gs = skaterGameScore(s);
+  s.blockW = blockWeight(s.position);
   s.gameScore = gs.total;
   s.gameScoreParts = gs.parts;
   s.rating = rating(gs.total);

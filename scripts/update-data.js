@@ -19,7 +19,7 @@
 import { mkdir, readFile, writeFile, access, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { getScoreboard, getGameDetailRaw } from '../src/nhlApi.js';
-import { normalizeGameDetail, refreshGoalies, refreshSkaters, refreshEmptyNet, refreshPulledGoalie } from '../src/gameDetail.js';
+import { normalizeGameDetail, refreshGoalies, refreshSkaters, refreshEmptyNet, refreshBlocks, refreshPulledGoalie } from '../src/gameDetail.js';
 import { onIceAttempts } from '../src/momentum.js';
 import { normalizeScoreboard } from '../src/normalize.js';
 import { shotAttempts } from '../src/sat.js';
@@ -154,6 +154,8 @@ for (const f of (await readdir(join(outDir, 'games'))).filter((x) => x.endsWith(
   // Empty-net goals and assists count less in the Scoring part; saved box scores get that from the lines.
   const reRated = refreshGoalies(g, saved.lines);
   const enRated = refreshEmptyNet(g, saved.lines);
+  // Blocked shots: forwards and defensemen get their measured block credit (blockWeight) instead of the old flat 0.05.
+  const blkRated = refreshBlocks(g);
   // Pulled-goalie play in the On-ice part: games saved before it need the play-by-play and shifts once (pullV marks them done).
   let pullRated = false;
   if (g.gameType === 2 && g.hasShifts && g.pullV !== 1) {
@@ -163,7 +165,7 @@ for (const f of (await readdir(join(outDir, 'games'))).filter((x) => x.endsWith(
       await new Promise((r) => setTimeout(r, 300));
       try {
         const goalieIds = new Set(['away', 'home'].flatMap((side) => (g.players?.[side]?.goalies ?? []).map((x) => x.id)));
-        pullRated = refreshPulledGoalie(g, onIceAttempts(await getPlayByPlay(g.id), await getShifts(g.id), goalieIds));
+        refreshPulledGoalie(g, onIceAttempts(await getPlayByPlay(g.id), await getShifts(g.id), goalieIds));
         g.pullV = 1;
         pullRated = true;
       } catch (err) {
@@ -171,7 +173,7 @@ for (const f of (await readdir(join(outDir, 'games'))).filter((x) => x.endsWith(
       }
     } else if (done) { g.pullV = 1; pullRated = true; }
   }
-  if ((refreshSkaters(g) || reRated || enRated || pullRated) && (await writeIfChanged(join(outDir, 'games', f), g))) changed++;
+  if ((refreshSkaters(g) || reRated || enRated || blkRated || pullRated) && (await writeIfChanged(join(outDir, 'games', f), g))) changed++;
   // 5v5 stints for the adjusted defense model (regular season only), saved once per finished game.
   if (g.gameType === 2 && g.hasShifts) {
     let st = JSON.parse(await readFile(join(outDir, 'stints', `${g.id}.json`), 'utf8').catch(() => 'null'));
