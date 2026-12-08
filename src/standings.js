@@ -71,11 +71,14 @@ export function buildStandings({ standings, sched, total, prev = null, today, si
   const teams = normalizeStandings(standings);
   const by = Object.fromEntries(teams.map((t) => [t.a, t]));
   const rand = rng(seed);
-  // League rates from the standings: share of losses that reach overtime, share of wins that are regulation or OT.
+  // League rates from the standings: share of losses that reach overtime, share of wins in regulation, and in regulation or OT.
   const losses = teams.reduce((n, t) => n + t.l + t.otl, 0) || 1;
   const OTL = teams.reduce((n, t) => n + t.otl, 0) / losses;
   const wins = teams.reduce((n, t) => n + t.w, 0) || 1;
+  const RW = teams.reduce((n, t) => n + (t.rw ?? 0), 0) / wins;
   const ROW = teams.reduce((n, t) => n + t.row, 0) / wins;
+  // NHL tiebreakers: points, then regulation wins (RW), then regulation + OT wins (ROW).
+  const tieKey = (a) => pts[a] + rw[a] / 1e3 + row[a] / 1e6 + jit[a];
 
   // Games each team still has to play: its schedule minus the games it has played (standings GP).
   const remainingFor = {};
@@ -120,26 +123,28 @@ export function buildStandings({ standings, sched, total, prev = null, today, si
   const cnt = {};
   for (const t of teams) cnt[t.a] = { po: 0, pos: [0, 0, 0, 0, 0], pts: [], opp: {} };
   const pair = (x, y) => { cnt[x].opp[y] = (cnt[x].opp[y] ?? 0) + 1; cnt[y].opp[x] = (cnt[y].opp[x] ?? 0) + 1; };
-  const pts = {}; const row = {}; const jit = {};
+  const pts = {}; const rw = {}; const row = {}; const jit = {};
   for (let i = 0; i < sims; i++) {
-    for (const t of teams) { pts[t.a] = t.pts; row[t.a] = t.row; }
+    for (const t of teams) { pts[t.a] = t.pts; rw[t.a] = t.rw ?? 0; row[t.a] = t.row; }
     for (const g of games) {
       const homeWins = rand() < g.pHome;
       const w = homeWins ? g.home : g.away;
       const l = homeWins ? g.away : g.home;
       pts[w] += 2;
-      if (rand() < ROW) row[w]++;
+      const how = rand();
+      if (how < RW) rw[w]++;
+      if (how < ROW) row[w]++;
       if (rand() < OTL) pts[l]++;
     }
-    for (const t of teams) jit[t.a] = rand() / 1e6;
-    const f = playoffField(teams, (t) => pts[t.a] + row[t.a] / 1000 + jit[t.a]);
+    for (const t of teams) jit[t.a] = rand() / 1e9;
+    const f = playoffField(teams, (t) => tieKey(t.a));
     for (const [d, order] of Object.entries(f.division)) order.slice(0, 3).forEach((a, k) => cnt[a].pos[k]++);
     for (const order of Object.values(f.wildcard)) order.slice(0, 2).forEach((a, k) => cnt[a].pos[3 + k]++);
     for (const a of f.field) cnt[a].po++;
     for (const t of teams) cnt[t.a].pts.push(pts[t.a]);
     // Round 1: better division winner v 2nd wild card, other winner v 1st wild card, 2nd v 3rd in each division.
     for (const c of Object.keys(f.wildcard)) {
-      const winners = Object.entries(f.division).filter(([d]) => by[f.division[d][0]].conf === c).map(([, o]) => o[0]).sort((x, y) => (pts[y] + row[y] / 1000 + jit[y]) - (pts[x] + row[x] / 1000 + jit[x]));
+      const winners = Object.entries(f.division).filter(([d]) => by[f.division[d][0]].conf === c).map(([, o]) => o[0]).sort((x, y) => tieKey(y) - tieKey(x));
       const wc = f.wildcard[c];
       if (winners.length === 2 && wc.length >= 2) { pair(winners[0], wc[1]); pair(winners[1], wc[0]); }
       for (const [d, o] of Object.entries(f.division)) if (by[o[0]].conf === c && o.length >= 3) pair(o[1], o[2]);

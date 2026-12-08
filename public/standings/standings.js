@@ -20,12 +20,12 @@ const team = (t) => ({ abbrev: t.a, logo: t.logo, darkLogo: t.darkLogo });
 const teamCell = (t) => `<div class="sd-team">${logo(team(t), 'sd-logo', true)}<b>${teamLink(t.a, esc(t.name))}</b></div>`;
 const status = (t) => (t.divSeq <= 3 ? `${t.div}${t.divSeq}` : t.wcSeq >= 1 && t.wcSeq <= 2 ? `WC${t.wcSeq}` : 'out');
 
-const HEAD = `<thead><tr><th></th><th class="tm"></th><th>GP</th><th>W</th><th>L</th><th>OTL</th><th>PTS</th><th>P%</th><th>ROW</th><th class="x">GF</th><th class="x">GA</th><th>DIFF</th><th class="x">HOME</th><th class="x">ROAD</th><th>L10</th><th class="x">STRK</th><th class="mdl s">PROJ PTS</th><th class="mdl">PLAYOFFS</th><th class="mdl">SOS LEFT</th></tr></thead>`;
-const COLS = 19;
+const HEAD = `<thead><tr><th></th><th class="tm"></th><th>GP</th><th>W</th><th>L</th><th>OTL</th><th>PTS</th><th>P%</th><th>RW</th><th>ROW</th><th class="x">GF</th><th class="x">GA</th><th>DIFF</th><th class="x">HOME</th><th class="x">ROAD</th><th>L10</th><th class="x">STRK</th><th class="mdl s">PROJ PTS</th><th class="mdl">PLAYOFFS</th><th class="mdl">SOS LEFT</th></tr></thead>`;
+const COLS = 20;
 
 function row(t, pos, cls = '') {
   return `<tr class="${cls}"><td class="pos">${pos}</td><td class="tm">${teamCell(t)}</td>
-  <td>${t.gp}</td><td>${t.w}</td><td>${t.l}</td><td>${t.otl}</td><td class="pts">${t.pts}</td><td>${pctP(t.pct)}</td><td>${t.row}</td>
+  <td>${t.gp}</td><td>${t.w}</td><td>${t.l}</td><td>${t.otl}</td><td class="pts">${t.pts}</td><td>${pctP(t.pct)}</td><td>${t.rw ?? ''}</td><td>${t.row}</td>
   <td class="x">${t.gf}</td><td class="x">${t.ga}</td><td class="${t.diff < 0 ? 'neg' : t.diff > 0 ? 'up' : ''}">${sgn(t.diff)}</td>
   <td class="x">${t.home}</td><td class="x">${t.road}</td><td>${t.l10}</td><td class="x">${t.strk}</td>
   <td class="mdl s">${t.med}<small>${t.p10}&ndash;${t.p90}</small></td><td class="mdl">${oddsPill(t.po)}</td>
@@ -72,7 +72,7 @@ function scenarios(teams, c) {
 
 const LEGEND = {
   model: (d) => `<p class="sd-legend"><span class="k">Model columns</span> <b>PROJ PTS</b> is expected final points from our pre-game pick model (momentum, goalie, back-to-back) played out over the rest of the season, with the 10th&ndash;90th percentile range of ${d.sims.toLocaleString()} simulated seasons. <b>PLAYOFFS</b> is the share of those seasons in which the team finishes top 3 in its division or takes a wild card. <b>SOS LEFT</b> ranks the average momentum share of remaining opponents (1st = hardest). See <a href="stats.html">Momentum stats</a> for how the model works.</p>`,
-  scen: (d) => `<p class="sd-legend"><b>${d.sims.toLocaleString()} simulated seasons</b> from today. Each cell is the share of seasons in which the team finishes in that spot; the six cells add to 100%. Wild card teams are listed by their division. Round 1 pairs the better division winner with the 2nd wild card, the other winner with the 1st, and 2nd v 3rd in each division. Tiebreakers: points, then regulation + OT wins.</p>`,
+  scen: (d) => `<p class="sd-legend"><b>${d.sims.toLocaleString()} simulated seasons</b> from today. Each cell is the share of seasons in which the team finishes in that spot; the six cells add to 100%. Wild card teams are listed by their division. Round 1 pairs the better division winner with the 2nd wild card, the other winner with the 1st, and 2nd v 3rd in each division. Tiebreakers: points, then regulation wins (RW), then regulation + OT wins (ROW).</p>`,
 };
 
 function render(d) {
