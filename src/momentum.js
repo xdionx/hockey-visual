@@ -411,7 +411,7 @@ export function onIceAttempts(pbp, shiftsRaw, goalieIds = new Set()) {
   const rosterTeam = new Map((pbp?.rosterSpots ?? []).map((r) => [r.playerId, r.teamId]));
   const out = new Map();
   const get = (id) => {
-    if (!out.has(id)) out.set(id, { cf: 0, ca: 0, gf: 0, ga: 0, pkSec: 0, pkCa: 0, pkGa: 0, pkExpCa: 0, pkExpGa: 0, ppCf: 0, ppGf: 0, ppGa: 0 });
+    if (!out.has(id)) out.set(id, { cf: 0, ca: 0, gf: 0, ga: 0, pkSec: 0, pkCa: 0, pkGa: 0, pkExpCa: 0, pkExpGa: 0, ppCf: 0, ppGf: 0, ppGa: 0, pullCf: 0, pullCa: 0, enGf: 0, enGa: 0 });
     return out.get(id);
   };
   // Penalty-kill state by second for each side: the situation code of the latest event at or before that second.
@@ -441,9 +441,18 @@ export function onIceAttempts(pbp, shiftsRaw, goalieIds = new Set()) {
     const t = toSeconds(p.timeInPeriod);
     // Goals already count in full; other attempts from home plate count 1.5x.
     const w = ON_ICE_WEIGHTS[kind] * (kind === 'goal' ? 1 : plateMult(p.details ?? {}));
+    // A goalie is pulled (situation code: away goalie, away skaters, home skaters, home goalie): either the shooting team has
+    // the extra attacker or the shot comes at an empty net. The game score prices these separately (see GAME_SCORE_WEIGHTS).
+    const sc = String(p.situationCode ?? '');
+    const shooterAway = team === awayId;
+    const shooterGoalie = sc.length === 4 ? (shooterAway ? sc[0] : sc[3]) === '1' : true;
+    const oppGoalie = sc.length === 4 ? (shooterAway ? sc[3] : sc[0]) === '1' : true;
+    const pull = !shooterGoalie || !oppGoalie;
+    const atEmptyNet = !oppGoalie;
     for (const s of byPeriod.get(p.periodDescriptor.number) ?? []) {
       if (!(s.start < t && t <= s.end) && !(t === 0 && s.start === 0)) continue;
       const row = get(s.id);
+      if (pull) { if (s.team === team) { row.pullCf += w; if (kind === 'goal' && atEmptyNet) row.enGf++; } else { row.pullCa += w; if (kind === 'goal' && atEmptyNet) row.enGa++; } }
       if (s.team === team) {
         row.cf += w; if (kind === 'goal') row.gf++;
         // Chances on his own power play (counted at a discount in the game score).
@@ -464,6 +473,7 @@ export function onIceAttempts(pbp, shiftsRaw, goalieIds = new Set()) {
     r.cf = round(r.cf, 2);
     r.ppCf = round(r.ppCf, 2);
     r.ca = round(r.ca, 2);
+    r.pullCf = round(r.pullCf, 2); r.pullCa = round(r.pullCa, 2);
     r.pct = r.cf + r.ca ? round((100 * r.cf) / (r.cf + r.ca), 1) : null;
   }
   return out;
