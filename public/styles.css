@@ -296,7 +296,7 @@ a.gc:hover { background: #2a3850; }
 .cd .gh { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
 .cd .gh h3 { margin: 0; font: 700 12px "Barlow Condensed", sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #aab4c5; }
 .cd .gh .more { display: inline-block; width: auto; margin: 0; padding: 2px 8px; }
-.cd .gh + .gts, .cd .gh + .gstrip { margin-top: 6px; }
+.cd .gh + .gts, .cd .gh + .gwrap { margin-top: 6px; }
 .cd .more:hover { color: #fff; background: var(--chip); }
 .gc .cnt { color: #aab4c5; font-weight: 500; }
 .gc { flex-basis: 170px; }
@@ -392,8 +392,14 @@ a.gc:hover .gc-play, a.gc:focus-visible .gc-play { transform: scale(1.08); filte
 @media (max-width: 520px) { .cd .status .gtype + .venue { display: none; } }
 .cd .status .live-clock { text-transform: none; }
 /* Goal strip: no fade over the last goal; scroll all the way to the right edge with a gap after the last tile. */
-.gstrip.at-end { mask-image: none; -webkit-mask-image: none; } /* fade only while more goals are off to the right */
+/* The fade is an overlay on a wrapper, not a mask on the scroller: iOS Safari could freeze a strip whose mask
+   changed at the end, so it stayed stuck on the last goal. The last goal snaps flush to the right edge (no dead zone). */
+.gwrap { position: relative; margin-top: 10px; }
+.gwrap .gstrip { margin-top: 0; mask-image: none; -webkit-mask-image: none; scroll-padding-inline: 0 14px; -webkit-overflow-scrolling: touch; }
+.gwrap::after { content: ""; position: absolute; top: 0; right: 0; bottom: 6px; width: 44px; pointer-events: none; background: linear-gradient(90deg, rgba(24, 34, 54, 0), #182236); transition: opacity .2s; }
+.gwrap.at-end::after { opacity: 0; } /* fade only while more goals are off to the right */
 .gstrip::after { content: ""; flex: 0 0 14px; }
+.gstrip > .gc:last-child { scroll-snap-align: end; }
 .status.live .label::before { display: none; } /* no live dot before the period and clock */
 
 /* Goal chips: scorer headshot ringed in the team color, team logo badge on a white disc. */
