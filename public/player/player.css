@@ -347,6 +347,7 @@ body.pc-page { --page: #0a0e17; --ink: #e8edf5; --mute: #8b95a7; --line: #1f2937
 @media (max-width: 720px) { .di-grid.di-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .di-grid.di-5 .di-t:first-child { grid-column: 1 / -1; } }
 
 /* Aging curve (History tab) */
+.ag-tabs { margin-bottom: 12px; }
 .ag-fig { margin-top: 8px; }
 .ag-fig svg { display: block; width: 100%; min-width: 640px; height: auto; overflow: visible; }
 .ag-ax { fill: #64748b; font: 600 10px Inter, sans-serif; }

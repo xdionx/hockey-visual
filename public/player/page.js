@@ -12,7 +12,7 @@ import { leagueGoalies, teamGameIds, startFromGame } from '../src/goalieCard.js'
 import { installTips } from './tips.js';
 import { skaterCard } from '../src/skaterCard.js';
 import { athleticSection } from './athletic.js';
-import { agingSection } from './aging.js';
+import { agingSection, installAging } from './aging.js';
 import { skaterSections, loadPlayerLog, loadSkaterGames, loadClips, loadSeasonClips, clipsHtml, lastGamesSection, rangeToggle as skRange, tabsHtml, tabOrder, TAB_OF } from './skater.js';
 import { goalieSections, lastStartsSection, navHtml, rangeToggle } from './goalie.js';
 import { combineSeasons } from '../src/player.js';
@@ -21,6 +21,7 @@ import { goalieRating, W } from '../src/predict.js';
 const id = new URLSearchParams(location.search).get('id');
 const main = document.querySelector('#player');
 installPlayerLinks();
+installAging();
 initVideo(main);
 
 const initials = (n) => String(n ?? '?').split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
@@ -313,7 +314,7 @@ async function load() {
     sk.v = v; sk.key = key; sk.type = type;
     const isD = p.position === 'D';
     if (!tabOrder(isD).includes(main.dataset.tab)) main.dataset.tab = 'ov';
-    main.innerHTML = `${hero(p)}${statLine(v)}<div id="sk-head"></div><div class="gc-bar">${typeToggle(type, 'pc-type-main')}${v.playoffs ? '' : skRange(rng)}</div>${tabsHtml(isD, main.dataset.tab)}<div class="pc-cols" id="sk-body"></div><div class="pc-cols" id="sk-dimp" data-tab="def"></div><div class="pc-cols" id="sk-edge" data-tab="ov"></div><div class="pc-cols" id="sk-hist" data-tab="hist">${v.playoffs ? '' : agingSection(p)}${trend(v.rows, false, v.playoffs)}${seasonsTable(p, v.rows, v)}</div><div id="sk-last" class="pc-cols" data-tab="games"></div><div id="pc-last5" data-tab="games"></div>`;
+    main.innerHTML = `${hero(p)}${statLine(v)}<div id="sk-head"></div><div class="gc-bar">${typeToggle(type, 'pc-type-main')}${v.playoffs ? '' : skRange(rng)}</div>${tabsHtml(isD, main.dataset.tab)}<div class="pc-cols" id="sk-body"></div><div class="pc-cols" id="sk-dimp" data-tab="def"></div><div class="pc-cols" id="sk-edge" data-tab="ov"></div><div class="pc-cols" id="sk-hist" data-tab="hist">${v.playoffs ? '' : agingSection(p, v.rows)}${trend(v.rows, false, v.playoffs)}${seasonsTable(p, v.rows, v)}</div><div id="sk-last" class="pc-cols" data-tab="games"></div><div id="pc-last5" data-tab="games"></div>`;
     document.querySelectorAll('.pt-scroll').forEach((el) => { el.scrollLeft = el.scrollWidth; });
     paint();
     // Defensive impact (defensemen, regular season) arrives on its own too.
