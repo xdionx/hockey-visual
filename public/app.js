@@ -373,7 +373,7 @@ function gameHtml(game) {
   const goals = !started(game) ? ''
     : !n ? '<p class="no-goals">No goals yet.</p>'
     : `${head}${open ? `<div class="gts">${game.goals.map((g) => goalTile(game, g, tc)).join('')}</div>
-    <button type="button" class="more more-bottom" aria-expanded="true" data-id="${game.id}">▴ Hide goals</button>` : `<div class="gstrip" tabindex="0" aria-label="Goals, scroll sideways">${game.goals.map((g) => goalChip(game, g, tc)).join('')}</div>`}`;
+    <button type="button" class="more more-bottom" aria-expanded="true" data-id="${game.id}">▴ Hide goals</button>` : `<div class="gwrap"><div class="gstrip" tabindex="0" aria-label="Goals, scroll sideways">${game.goals.map((g) => goalChip(game, g, tc)).join('')}</div></div>`}`;
   const links = [
     game.video?.recap ? videoLink(game.video.recap, game.video.recapId, `${game.away.abbrev} @ ${game.home.abbrev} · Recap`, 'Recap') : '',
     game.video?.condensed ? videoLink(game.video.condensed, game.video.condensedId, `${game.away.abbrev} @ ${game.home.abbrev} · Condensed game`, 'Condensed') : '',
@@ -393,10 +393,29 @@ function gameHtml(game) {
 const stripPos = new Map();
 function saveStrips() { gamesEl.querySelectorAll('.cd').forEach((c) => { const st = c.querySelector('.gstrip'); if (st) stripPos.set(c.dataset.id, st.scrollLeft); }); }
 function restoreStrips() { gamesEl.querySelectorAll('.cd').forEach((c) => { const st = c.querySelector('.gstrip'); if (st && stripPos.has(c.dataset.id)) st.scrollLeft = stripPos.get(c.dataset.id); }); markStripEnds(); }
-/** The right-edge fade means "more goals this way"; at the end the last tile shows crisp. */
-function markStripEnds() { gamesEl.querySelectorAll('.gstrip').forEach((st) => st.classList.toggle('at-end', st.scrollLeft + st.clientWidth >= st.scrollWidth - 2)); }
-gamesEl.addEventListener('scroll', (e) => { if (e.target.classList?.contains('gstrip')) markStripEnds(); }, true);
+/** The right-edge fade means "more goals this way"; at the end the last tile shows crisp.
+ *  The fade is an overlay on the wrapper, never a mask on the scroller itself: iOS Safari can stop
+ *  scrolling a strip whose mask changes mid-scroll, which left it stuck on the last goal. */
+function markStripEnds() { gamesEl.querySelectorAll('.gstrip').forEach((st) => st.parentElement?.classList.toggle('at-end', st.scrollLeft + st.clientWidth >= st.scrollWidth - 2)); }
+gamesEl.addEventListener('scroll', (e) => {
+  if (!e.target.classList?.contains('gstrip')) return;
+  markStripEnds();
+  if (touchHold) settleTouch();
+}, true);
 window.addEventListener('resize', markStripEnds);
+
+// A finger on a strip (or its momentum glide after the finger lifts) also holds off live refreshes:
+// rebuilding the cards mid-swipe swaps the strip out from under the finger.
+let touching = false;
+let touchHold = 0;
+function settleTouch() {
+  clearTimeout(touchHold);
+  touchHold = setTimeout(() => { touchHold = 0; if (!touching) releaseRender(); }, 180);
+}
+gamesEl.addEventListener('touchstart', (e) => { if (e.target.closest('.gstrip')) { touching = true; clearTimeout(touchHold); touchHold = 0; } }, { passive: true });
+const touchDone = () => { if (touching) { touching = false; settleTouch(); } };
+window.addEventListener('touchend', touchDone, { passive: true });
+window.addEventListener('touchcancel', touchDone, { passive: true });
 
 /** Goal scorers and assists in one game, so their names link to player cards. */
 const namesCache = new Map();
@@ -450,7 +469,7 @@ gamesEl.addEventListener('click', (e) => {
 let drag = null;
 let glide = null;
 let heldRender = null;
-const stripBusy = () => !!(drag?.moved || glide);
+const stripBusy = () => !!(drag?.moved || glide || touching || touchHold);
 function releaseRender() {
   if (stripBusy() || !heldRender) return;
   const data = heldRender;
