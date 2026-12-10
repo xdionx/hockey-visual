@@ -384,7 +384,10 @@ export function mountReplay(host, data, opts) {
       ctx.save(); ctx.globalAlpha = 0.9 * fade; ctx.setLineDash([14, 10]); ctx.lineDashOffset = -pos * 6; ctx.strokeStyle = '#e8a600'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       ctx.beginPath();
       let moved = false, last = null, prev = null;
-      for (let i = i0; i <= i1; i++) { const q = pts[i]; if (!q) continue; if (moved) ctx.lineTo(px(q.x), py(q.y)); else { ctx.moveTo(px(q.x), py(q.y)); moved = true; } prev = last; last = q; }
+      const add = (q) => { if (!q) return; if (moved) ctx.lineTo(px(q.x), py(q.y)); else { ctx.moveTo(px(q.x), py(q.y)); moved = true; } prev = last; last = q; };
+      add(at(l.from, l.f0)); // the line starts on the passer and ends on the receiver, with the puck's own path in between
+      for (let i = i0; i <= i1; i++) add(pts[i]);
+      if (pos >= l.f1) add(at(l.to, l.f1));
       ctx.stroke(); ctx.setLineDash([]);
       if (pos >= l.f1 && prev && last) {
         const X1 = px(last.x), Y1 = py(last.y), ang = Math.atan2(py(last.y) - py(prev.y), px(last.x) - px(prev.x));
