@@ -22,7 +22,7 @@ import { getScoreboard, getGameDetailRaw } from '../src/nhlApi.js';
 import { normalizeGameDetail, refreshGoalies, refreshSkaters, refreshEmptyNet, refreshBlocks, refreshPulledGoalie } from '../src/gameDetail.js';
 import { onIceAttempts } from '../src/momentum.js';
 import { normalizeScoreboard } from '../src/normalize.js';
-import { shotAttempts } from '../src/sat.js';
+import { satSummary } from '../src/sat.js';
 import { stintData } from '../src/stints.js';
 import { fitDefense, pkTotals } from '../src/rapm.js';
 import { defFile } from '../src/defending.js';
@@ -110,7 +110,7 @@ for (let date = from; date <= today; date = shift(date, 1)) {
       const raw = await getGameDetailRaw(game.id);
       const detail = normalizeGameDetail(raw);
       boxFetched++;
-      if (raw.pbp) await writeIfChanged(satFile, shotAttempts(raw.pbp));
+      if (raw.pbp) await writeIfChanged(satFile, satSummary(raw.pbp));
       if (raw.pbp && detail.status.state === 'final' && !detail.status.settling && (detail.gameType === 2 || detail.gameType === 3)) await writeLines(game.id, raw.pbp);
       if (await writeIfChanged(file, detail)) changed++;
     } catch (err) {
