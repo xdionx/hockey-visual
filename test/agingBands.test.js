@@ -48,3 +48,12 @@ test('missed games: under 90% of the team games, never the current season', () =
   assert.equal(missedGames(20122013, 43, 20262027), true);
   assert.equal(missedGames(20262027, 10, 20262027), false);
 });
+
+import { eliteDefender } from '../src/agingBands.js';
+test('elite defender = top 10% of ranked D by Defense rating', () => {
+  const file = { league: { nDrt: 200 }, players: { a: { rk: { drt: 20 } }, b: { rk: { drt: 21 } }, c: {} } };
+  assert.equal(eliteDefender(file, 'a').label, '20th of 200 NHL D in Defense rating');
+  assert.equal(eliteDefender(file, 'b'), null);
+  assert.equal(eliteDefender(file, 'c'), null);
+  assert.equal(eliteDefender(null, 'a'), null);
+});
