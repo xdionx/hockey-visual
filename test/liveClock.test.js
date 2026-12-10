@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { periodNumber, goalElapsed, clockElapsed, clockNow, clockLabel, maskRecentGoals, hasRecentGoal, logClock, delayFromClock, progress } from '../src/liveClock.js';
+import { periodNumber, goalElapsed, clockElapsed, clockNow, clockLabel, maskRecentGoals, hasRecentGoal, logClock, delayFromClock, progress, penaltyNow } from '../src/liveClock.js';
 import { timeoutNow } from '../src/gameDetail.js';
 import { gameStatus } from '../src/normalize.js';
 
@@ -87,4 +87,18 @@ test('a timeout shows until play restarts', () => {
   assert.equal(timeoutNow(stop('icing'), box), null);
   assert.equal(timeoutNow(stop('visitor-timeout'), { ...box, clock: { running: true } }), null);
   assert.equal(timeoutNow({ typeDescKey: 'faceoff' }, box), null);
+});
+
+test('penaltyNow: the penalty clock follows the game clock down and stops with it', () => {
+  const pen = { r: 105, s: 600 }; // 1:45 left on the penalty at 10:00 of the period
+  assert.equal(penaltyNow(pen, 600), 105);
+  assert.equal(penaltyNow(pen, 590), 95); // 10 s of game clock ran
+  assert.equal(penaltyNow(pen, 400), 0); // never below 0:00
+  assert.equal(penaltyNow(pen, 605), 105); // a newer reading the other way doesn't add time
+  assert.equal(penaltyNow(pen, null), 105);
+  // Stopped game clock: clockNow holds, so the penalty holds too.
+  const stopped = { n: 2, p: '2nd', s: 600, run: false };
+  assert.equal(penaltyNow(pen, clockNow(stopped, 8000)), 105);
+  const running = { n: 2, p: '2nd', s: 600, run: true };
+  assert.equal(penaltyNow(pen, clockNow(running, 8000)), 97);
 });

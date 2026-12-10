@@ -11,7 +11,7 @@ Browser code imports `../src/...` directly, so keep `src/` modules browser-safe 
 | Feature | Page / UI | Logic (`src/`) |
 |---|---|---|
 | Scores page, live clock, strength | `public/index.html`, `app.js`, `clock.js`, `styles.css` | `normalize.js`, `liveClock.js`, `strength.js` |
-| Game page (box score, Game Story) | `public/game.html`, `public/game/` (`game.js` shell, `d0`..`d6-*` views, `core.js` helpers, `rink.js`) | `gameDetail.js`, `momentum.js`, `sat.js`, `xg.js`, `impact.js`, `penalties.js`, `lineupAlert.js` |
+| Game page (box score, Game Story) | `public/game.html`, `public/game/` (`game.js` shell, `d0`..`d6-*` views, `d4-timeline.js` goals + penalties spine on Game Stats, `goalieMap.js` goalie goal map, `core.js` helpers, `rink.js`) | `gameDetail.js`, `momentum.js`, `sat.js`, `xg.js`, `impact.js`, `penalties.js`, `lineupAlert.js` |
 | Pregame, prediction, odds, spread | `public/game/d0-pregame.js`, `d6-pregame.js` | `predict.js`, `matchup.js`, `modelContext.js`, `odds.js`, `spread.js` |
 | Skater card | `public/player.html`, `public/player/skater.js`, `page.js`, `summary.js`, `athletic.js`, `dimpact.js`, `quick.js` | `skaterCard.js`, `player.js`, `playerLog.js`, `playerSummary.js`, `edgeSkater.js`, `dImpact.js` |
 | Goalie card | `public/player/goalie.js` | `goalieCard.js`, `goalieXg.js` |

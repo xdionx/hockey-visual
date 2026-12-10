@@ -69,7 +69,12 @@ export function flow(game, c) {
 export function scoringCards(game, c) {
   if (!game.scoring.length) return '';
   return `<section class="b-card"><h2>Scoring plays</h2><div class="b-goals">
-    ${game.scoring.map((g) => {
+    ${game.scoring.map((g) => goalCard(game, c, g)).join('')}
+  </div></section>`;
+}
+
+/** One goal: scorer, assists, score after it, and the visualizer / replay and video buttons. */
+export function goalCard(game, c, g) {
       const s = g.team === game.away.abbrev ? 'away' : 'home';
       return `<article class="b-gc" style="--team:${c[s]}">
         ${headshot(g.scorer, 'b-mug')}
@@ -82,8 +87,6 @@ export function scoringCards(game, c) {
         <div class="b-gc-acts">${visualizerButton(g.visualizer, `${g.team} · ${g.scorer.name} · Goal visualizer`, '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="12" r="2" fill="currentColor"/><path d="M11 12h6" stroke="currentColor" stroke-width="2" stroke-dasharray="2 2"/></svg>', 'b-viz', g.replay ? { id: g.replay, scorer: g.scorer.id, title: `${g.team} · ${g.scorer.name} · Goal replay`, head: JSON.stringify(replayHead(game, g)), fallback: g.visualizer ?? '', ice: iceKey(game) ?? '', away: game.away.abbrev, home: game.home.abbrev, 'away-color': c.away, 'home-color': c.home, names: JSON.stringify([[g.scorer.id, g.scorer.name], ...g.assists.map((a) => [a.id, `${a.name} (A)`])]), roster: JSON.stringify([...skaters(game, 'away'), ...skaters(game, 'home'), ...goaliesOf(game, 'away'), ...goaliesOf(game, 'home')].map((p) => [p.id, p.name, p.position, p.headshot ?? null])) } : null)}
         ${videoButton(g.highlightId, `${g.team} · ${g.scorer.name}`, '<span>&#9654;</span>', 'b-play', g.highlight)}</div>
       </article>`;
-    }).join('')}
-  </div></section>`;
 }
 
 export function stars(game) {
@@ -162,11 +165,54 @@ function periodTable(game, c) {
   return `<details class="fold b-pd"><summary>Period by period</summary><div class="fold-body">${table}</div></details>`;
 }
 
+/**
+ * 5v5 shot attempts. Shots saved with their situation code count only '1551'; older saved games fall back
+ * to leaving out the attempts during power plays.
+ */
+export function sat5v5(game) {
+  const shots = game.shots ?? [];
+  const pps = game.momentum?.powerPlays ?? [];
+  const at5 = shots.some((x) => x.sit) ? (x) => x.sit === '1551'
+    : (x) => !pps.some((p) => x.elapsed >= p.start && (p.end == null || x.elapsed < p.end));
+  const n = { away: 0, home: 0 };
+  for (const x of shots) if (x.team in n && at5(x)) n[x.team]++;
+  return n;
+}
+
+/** Team stats rows in the order Dion set (2026-12-10); hits, giveaways and takeaways stay in Period by period. */
+const STAT_ORDER = ['sog', 'sat', 'momentumControl', 'sat5', 'plate', 'xg', 'faceoffWinningPctg', 'ppTime', 'powerPlay', 'pim', 'blockedShots', 'shPct'];
+const DROP = new Set(['momentum', 'xShPct', 'hits', 'giveaways', 'takeaways']);
+export function teamStatRows(game) {
+  const rows = [...(game.teamStats ?? [])];
+  const shots = game.shots ?? [];
+  const pair = (key, label, a, h, txt = String) => ({ key, label, away: txt(a), home: txt(h), awayNum: a, homeNum: h });
+  if (shots.length) {
+    const count = (f) => ({ away: shots.filter((x) => x.team === 'away' && f(x)).length, home: shots.filter((x) => x.team === 'home' && f(x)).length });
+    const sat = count(() => true);
+    const plate = count((x) => x.homePlate);
+    const ev = sat5v5(game);
+    const tot = ev.away + ev.home;
+    if (!rows.some((s) => s.key === 'sat')) rows.push(pair('sat', 'SAT (shot attempts)', sat.away, sat.home));
+    if (tot) rows.push(pair('sat5', '5v5 SAT%', (100 * ev.away) / tot, (100 * ev.home) / tot, (v) => `${v.toFixed(1)}%`));
+    rows.push(pair('plate', 'Home plate attempts', plate.away, plate.home));
+  }
+  // Power play conversion rides along with the time: "2:20 (2/2)".
+  const ppg = rows.find((s) => s.key === 'powerPlay');
+  const hasTime = rows.some((s) => s.key === 'ppTime');
+  const rank = (k) => { const i = STAT_ORDER.indexOf(k); return i < 0 ? STAT_ORDER.length : i; };
+  return rows
+    .filter((s) => !DROP.has(s.key) && !(s.key === 'powerPlay' && hasTime))
+    .map((s) => (s.key === 'ppTime' && ppg ? { ...s, away: `${s.away} (${ppg.away})`, home: `${s.home} (${ppg.home})` } : s))
+    .map((s, i) => ({ s, i }))
+    .sort((x, y) => rank(x.s.key) - rank(y.s.key) || x.i - y.i)
+    .map((x) => x.s);
+}
+
 export function statBars(game, c, { periods = false } = {}) {
   if (!game.teamStats.length) return '';
   return `<section class="b-card"><h2>Team stats</h2>
     <div class="b-legend"><span style="--team:${c.away}">${esc(game.away.abbrev)}</span><span style="--team:${c.home}">${esc(game.home.abbrev)}</span></div>
-    ${game.teamStats.map((s) => {
+    ${teamStatRows(game).map((s) => {
       const sum = s.awayNum + s.homeNum || 1;
       const a = (100 * s.awayNum) / sum;
       return `<div class="b-stat"><div class="b-stat-row"><b>${esc(s.away)}</b><span>${esc(s.label)}</span><b>${esc(s.home)}</b></div>

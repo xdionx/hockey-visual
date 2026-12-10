@@ -22,7 +22,7 @@ import { getScoreboard, getGameDetailRaw } from '../src/nhlApi.js';
 import { normalizeGameDetail, refreshGoalies, refreshSkaters, refreshEmptyNet, refreshBlocks, refreshPulledGoalie } from '../src/gameDetail.js';
 import { onIceAttempts } from '../src/momentum.js';
 import { normalizeScoreboard } from '../src/normalize.js';
-import { shotAttempts } from '../src/sat.js';
+import { satSummary } from '../src/sat.js';
 import { stintData } from '../src/stints.js';
 import { fitDefense, pkTotals } from '../src/rapm.js';
 import { defFile } from '../src/defending.js';
@@ -97,6 +97,8 @@ await mkdir(join(outDir, 'games'), { recursive: true });
 await mkdir(join(outDir, 'sat'), { recursive: true });
 let boxFetched = 0;
 let boxFailed = 0;
+const NO_SHIFT_PER_RUN = 30;
+let rebuilt = 0;
 for (let date = from; date <= today; date = shift(date, 1)) {
   const day = JSON.parse(await readFile(join(outDir, 'scores', `${date}.json`), 'utf8').catch(() => 'null'));
   for (const game of day?.games ?? []) {
@@ -104,13 +106,17 @@ for (let date = from; date <= today; date = shift(date, 1)) {
     const file = join(outDir, 'games', `${game.id}.json`);
     const saved = JSON.parse(await readFile(file, 'utf8').catch(() => 'null'));
     const satFile = join(outDir, 'sat', `${game.id}.json`);
-    if (saved?.status?.state === 'final' && date < refreshFrom && (await exists(satFile))) continue;
+    // Regular-season games saved without shifts get rebuilt once the shift loader can find them (HTML reports fallback), a few per run.
+    const noShifts = saved?.status?.state === 'final' && saved.gameType === 2 && saved.hasShifts === false && saved.shiftsTried !== 1 && rebuilt < NO_SHIFT_PER_RUN;
+    if (saved?.status?.state === 'final' && date < refreshFrom && (await exists(satFile)) && !noShifts) continue;
+    if (noShifts) rebuilt++;
     await new Promise((r) => setTimeout(r, 300));
     try {
       const raw = await getGameDetailRaw(game.id);
       const detail = normalizeGameDetail(raw);
+      if (noShifts && !detail.hasShifts) detail.shiftsTried = 1; // still none: don't retry every run
       boxFetched++;
-      if (raw.pbp) await writeIfChanged(satFile, shotAttempts(raw.pbp));
+      if (raw.pbp) await writeIfChanged(satFile, satSummary(raw.pbp));
       if (raw.pbp && detail.status.state === 'final' && !detail.status.settling && (detail.gameType === 2 || detail.gameType === 3)) await writeLines(game.id, raw.pbp);
       if (await writeIfChanged(file, detail)) changed++;
     } catch (err) {
@@ -156,22 +162,25 @@ for (const f of (await readdir(join(outDir, 'games'))).filter((x) => x.endsWith(
   const enRated = refreshEmptyNet(g, saved.lines);
   // Blocked shots: forwards and defensemen get their measured block credit (blockWeight) instead of the old flat 0.05.
   const blkRated = refreshBlocks(g);
-  // Pulled-goalie play in the On-ice part: games saved before it need the play-by-play and shifts once (pullV marks them done).
+  // Pulled-goalie play in the On-ice part: games saved before it need the play-by-play and shifts once (pullV 2 marks them done; 1 was set by mistake for games whose shifts were gone).
   let pullRated = false;
-  if (g.gameType === 2 && g.hasShifts && g.pullV !== 1) {
+  if (g.gameType === 2 && g.hasShifts && g.pullV !== 2) {
     const done = ['away', 'home'].some((side) => (g.players?.[side]?.forwards ?? []).some((x) => x.onIce?.pullCf != null));
     if (!done && pulledFetched < PULLED_PER_RUN) {
       pulledFetched++;
       await new Promise((r) => setTimeout(r, 300));
       try {
         const goalieIds = new Set(['away', 'home'].flatMap((side) => (g.players?.[side]?.goalies ?? []).map((x) => x.id)));
-        refreshPulledGoalie(g, onIceAttempts(await getPlayByPlay(g.id), await getShifts(g.id), goalieIds));
-        g.pullV = 1;
-        pullRated = true;
+        const fresh = onIceAttempts(await getPlayByPlay(g.id), await getShifts(g.id), goalieIds);
+        if (fresh) { // no shifts (API and HTML reports both empty): leave it for the next run instead of marking it done
+          refreshPulledGoalie(g, fresh);
+          g.pullV = 2;
+          pullRated = true;
+        }
       } catch (err) {
         console.warn(`Pulled-goalie re-rate ${g.id} failed: ${err.message}`);
       }
-    } else if (done) { g.pullV = 1; pullRated = true; }
+    } else if (done) { g.pullV = 2; pullRated = true; }
   }
   if ((refreshSkaters(g) || reRated || enRated || blkRated || pullRated) && (await writeIfChanged(join(outDir, 'games', f), g))) changed++;
   // 5v5 stints for the adjusted defense model (regular season only), saved once per finished game.

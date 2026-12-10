@@ -14,6 +14,7 @@ import { notablePlayers, missingTop } from '../src/lineupAlert.js';
 import { teamTable, goalieLine, teamGoalies, teamSkaters } from '../src/matchup.js';
 import { noVigAway, BOOK_NAMES } from '../src/odds.js';
 import { lineView } from '../src/spread.js';
+import { ppTimeFromSummary, withPpTime } from '../src/ppTime.js';
 import { startSim } from './sim.js';
 import momentum from './d3-momentum.js';
 import analytics from './d4-analytics.js';
@@ -266,21 +267,27 @@ let showing = Promise.resolve();
 function delayed() {
   const s = getDelay(gameId);
   const p = buf ? buf.pick(s) : null;
-  wait = s && p && delayable(p.data) ? p.waitMs : 0;
-  const data = p?.data ?? latest;
-  hold = wait > 0 && spoils(data, wait / 1000);
-  // When this reading reaches the viewer: it arrived at p.t and is shown s seconds later (for the live clock).
-  if (data?.status) data.seenAt = p && !wait ? p.t + s * 1000 : undefined;
+  const boxWait = s && p && delayable(p.data) ? p.waitMs : 0;
+  let data = p?.data ?? latest;
+  if (!s || !data?.status) { wait = 0; hold = false; return data?.status ? { ...data, seenAt: undefined } : data; }
+  // Score, clock, period and strength come from the same delayed scores-feed reading the Scores page shows, so
+  // the two pages agree to the second and the sync carries over in both directions (one shared history).
+  const view = delayScores(data.gameDate, null);
+  const row = view.games.find((g) => String(g.id) === String(gameId));
+  wait = row ? (view.wait.get(row.id) ?? 0) : boxWait;
+  hold = boxWait > 0 && spoils(data, boxWait / 1000, row);
+  data = overlay(data, row);
+  // When this reading reaches the viewer (for the live clock): the Scores page's moment when it has one.
+  data = { ...data, seenAt: row ? view.seenAt.get(row.id) : (p && !boxWait ? p.t + s * 1000 : undefined) };
   return data;
 }
 /**
- * Opened with a delay and no history yet: the newest data is ahead of the video. If the Scores page (or the goal
- * watcher) kept this game's delayed score in this tab, compare goals with it; otherwise hide anything with a goal
- * in the stretch of game time the video may not have reached.
+ * The box score history is shorter than the delay (page just opened): its newest stats are ahead of the video.
+ * Compare goals with this game's delayed scores-feed row; without one, hide anything with a goal in the stretch
+ * of game time the video may not have reached.
  */
-function spoils(data, aheadS) {
+function spoils(data, aheadS, sb) {
   if (!data?.scoring) return false;
-  const sb = delayScores(data.gameDate, null).games.find((g) => String(g.id) === String(gameId));
   const shown = (data.scoring ?? []).filter((g) => g.period !== 'SO').length;
   if (sb?.goals && sb.status?.state === 'live' && !sb.masked) return shown > sb.goals.filter((g) => g.period !== 'SO').length;
   return hasRecentGoal(data, aheadS);
@@ -314,6 +321,8 @@ async function showGame(data) {
     box.innerHTML = `<p class="msg hold">⏱ Syncing with your video… ${Math.ceil(wait / 1000)}s<br><small>The box score is held back so a goal you haven't seen yet doesn't show early.</small></p>`;
     return;
   }
+  // Games saved before power play time existed: rebuild it from the penalty and scoring summaries.
+  if (data.status?.state === 'final' && data.teamStats && !data.teamStats.some((s) => s.key === 'ppTime')) data = { ...data, teamStats: withPpTime(data.teamStats, ppTimeFromSummary(data)) };
   game = withPregame(withTiers(withFinishRate(upgradeShots(data), rate), rate), info);
   lastText = text;
   names = gameNames(game);
@@ -352,6 +361,7 @@ async function fastCheck() {
   cancelLater(timer); timer = null;
   try {
     const day = await getData(`scores/${latest.gameDate}.json`);
+    if (day?.games) delayScores(latest.gameDate, day); // keep the shared scores history going for the Scores page
     const g = day?.games?.find((x) => String(x.id) === String(gameId));
     const same = g && latest && g.status.state === 'live' && latest.status.state === 'live'
       && g.away.score === latest.away.score && g.home.score === latest.home.score
@@ -392,6 +402,7 @@ async function load(quiet = false) {
     let data = await getData(`games/${gameId}.json`);
     if (data?.status?.state === 'live') {
       const day = await getData(`scores/${data.gameDate}.json`).catch(() => null);
+      if (day?.games) delayScores(data.gameDate, day);
       data = overlay(data, day?.games?.find((x) => String(x.id) === String(gameId)));
     }
     if (!data) {

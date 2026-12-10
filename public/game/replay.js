@@ -111,6 +111,7 @@ export function replayHead(game, g) {
     assists: g.assists.map((a) => withTotal(a.name, a.assistsToDate)),
     period: ordinal(g.period), remain: elapsed == null ? null : Math.max(0, len - elapsed),
     onIce: g.onIce ?? null,
+    shotType: g.shotType ?? null,
     drop: g.drop && toSec(g.drop.time) != null ? { remain: Math.max(0, len - toSec(g.drop.time)), x: g.drop.x, y: g.drop.y } : null,
   };
 }
@@ -133,6 +134,44 @@ export function goalFrameOf(frames) {
   }
   return null;
 }
+
+/** Colors for the puck line on the final shot: the shot itself, then one per change of direction (none is yellow or black), repeating after four. */
+export const DEFLECT_COLORS = ['#2f6fed', '#d6336c', '#0ca678', '#7048e8'];
+const RAMP_MIN = 8; // speed (units per frame) below which the puck is just being handled, not shot
+const DEFLECT_DEG = 4, SHOT_SPEED = 30; // minimum turn (a clean leg wobbles under 1 degree; the one real shot checked turns 3.5 as it speeds up) and minimum puck speed (units per frame) of a shot leg
+
+/**
+ * The final shot leg and where the puck changes direction on it. The leg runs from the last slow frame before the goal to the goal frame;
+ * a change is a turn of DEFLECT_DEG or more that the puck keeps for the next step too (one noisy sample is not a change). The last step, into the net, is ignored.
+ * Returns { start, changes: [{ f, deg }] } (frame numbers; f is the frame the puck turns at), or null when there is no clear shot.
+ */
+export function shotChanges(frames, goalFrame, { from = null, minSpeed = SHOT_SPEED } = {}) {
+  if (goalFrame == null) return null;
+  const step = (i) => { const a = puckOf(frames, i - 1), b = puckOf(frames, i); return a && b ? { d: Math.hypot(b[0] - a[0], b[1] - a[1]), h: Math.atan2(b[1] - a[1], b[0] - a[0]) } : null; };
+  let start = from;
+  if (start == null) {
+    start = goalFrame;
+    while (start > 1 && (step(start)?.d ?? 0) >= SHOT_SPEED) start--;
+    // The speed-up into the shot belongs to it: keep walking back while the puck is still gaining speed from a standstill-ish start.
+    while (start > 1 && (step(start)?.d ?? 0) >= RAMP_MIN && step(start)?.d > (step(start - 1)?.d ?? 0)) start--;
+    if (start >= goalFrame - 1) return null;
+  }
+  const turn = (a, b) => Math.abs(((b - a + 3 * Math.PI) % (2 * Math.PI)) - Math.PI) * 180 / Math.PI;
+  const changes = [];
+  let first = start + 1;
+  if (from == null) while (first < goalFrame && (step(first)?.d ?? 0) < SHOT_SPEED) first++; // the shot's own direction starts where it is really moving; the wind-up turn is not a change
+  let ref = step(first)?.h;
+  for (let i = first + 1; i < goalFrame; i++) {
+    const s = step(i), nx = step(i + 1);
+    if (!s || ref == null || s.d < minSpeed) continue;
+    const deg = turn(ref, s.h);
+    if (deg >= DEFLECT_DEG && (i === goalFrame - 1 || !nx || nx.d < minSpeed || turn(s.h, nx.h) < DEFLECT_DEG)) { changes.push({ f: i - 1, deg: Math.round(deg) }); ref = s.h; }
+  }
+  return { start, changes };
+}
+
+/** Goals whose shot type says the puck was redirected: the line then starts at the last assist's pass instead of the shooter. */
+export const isDeflection = (shotType) => /tip|deflect|redirect/i.test(shotType ?? '');
 
 /**
  * The frame of the faceoff puck drop, or null when it isn't in the replay. The play-by-play says the drop came `delta` seconds (give or take
@@ -300,15 +339,26 @@ export function mountReplay(host, data, opts) {
     return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, a: a.a + (b.a - a.a) * t };
   };
 
+  // The puck line on the final shot changes color where the puck changes direction (a deflection, tip or redirect).
+  const gf = goalFrameOf(raw);
+  const deflected = isDeflection(opts.head?.shotType);
+  const lastLeg = legs.length && legs[legs.length - 1].to === scorer ? legs[legs.length - 1] : null;
+  const shot = deflected && lastLeg ? shotChanges(raw, gf, { from: lastLeg.f0, minSpeed: 8 }) : shotChanges(raw, gf);
+  const puckColorAt = (f) => {
+    if (!shot || f < shot.start) return null;
+    return DEFLECT_COLORS[shot.changes.filter((c) => f >= c.f).length % DEFLECT_COLORS.length];
+  };
+
   // A trail is drawn as a few fading strokes (not hundreds of tiny ones) so phones keep up.
   const BUCKETS = 14;
-  const trail = (key, f, len, color, w) => {
+  const trail = (key, f, len, color, w, colorAt) => {
     const pts = track(key), end = Math.floor(f * DENSE), start = Math.max(0, end - len * DENSE);
     if (end - start < 2) return;
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = color;
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     const per = Math.ceil((end - start) / BUCKETS);
     for (let b = 0, i0 = start; i0 < end; b++, i0 += per) {
       const i1 = Math.min(end, i0 + per), k = (i0 - start) / (end - start);
+      ctx.strokeStyle = colorAt?.((i0 + Math.min(end, i0 + per)) / 2 / DENSE) ?? color;
       ctx.globalAlpha = 0.15 + 0.75 * k; ctx.lineWidth = w * (0.3 + 0.7 * k);
       ctx.beginPath();
       let moved = false;
@@ -324,17 +374,25 @@ export function mountReplay(host, data, opts) {
     ctx.fillStyle = '#fff'; ctx.fillRect(PAD, PAD, IW, IH);
     if (img.complete && img.naturalWidth) ctx.drawImage(img, PAD, PAD, IW, IH);
     const fi = Math.min(frames.length - 1, Math.floor(pos));
-    if (trailBox.checked) { if (scorer) trail(scorer, pos, 70, '#ffd23f', 9); trail('1', pos, 14, '#111', 5); }
+    if (trailBox.checked) { if (scorer) trail(scorer, pos, 70, '#ffd23f', 9); trail('1', pos, deflected && shot ? Math.max(14, pos - shot.start + 1) : 14, '#111', 5, puckColorAt); }
     if (passBox?.checked) for (const l of legs) {
-      if (pos < l.f0) continue;
+      if (pos < l.f0 || (deflected && shot && l === lastLeg)) continue; // a tip's last pass is drawn as the colored shot line
       const fade = pos > l.f1 ? Math.max(0, 1 - (pos - l.f1) / (FPS * 1.5)) : 1;
       if (fade <= 0) continue;
-      const k = Math.min(1, (pos - l.f0) / Math.max(1, l.f1 - l.f0)), a = at(l.from, l.f0), b = at(l.to, l.f1);
-      if (!a || !b) continue;
-      const X0 = px(a.x), Y0 = py(a.y), X1 = px(b.x), Y1 = py(b.y), ang = Math.atan2(Y1 - Y0, X1 - X0);
-      ctx.save(); ctx.globalAlpha = 0.9 * fade; ctx.setLineDash([14, 10]); ctx.lineDashOffset = -pos * 6; ctx.strokeStyle = '#e8a600'; ctx.lineWidth = 5; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(X0, Y0); ctx.lineTo(X0 + (X1 - X0) * k, Y0 + (Y1 - Y0) * k); ctx.stroke(); ctx.setLineDash([]);
-      if (k >= 1) { ctx.fillStyle = '#e8a600'; ctx.beginPath(); ctx.moveTo(X1, Y1); ctx.lineTo(X1 - 18 * Math.cos(ang - .45), Y1 - 18 * Math.sin(ang - .45)); ctx.lineTo(X1 - 18 * Math.cos(ang + .45), Y1 - 18 * Math.sin(ang + .45)); ctx.closePath(); ctx.fill(); }
+      // The dashes follow the puck itself from the pass until the next player has it, then stop.
+      const pts = track('1'), i0 = Math.floor(l.f0 * DENSE), i1 = Math.floor(Math.min(pos, l.f1) * DENSE);
+      ctx.save(); ctx.globalAlpha = 0.9 * fade; ctx.setLineDash([14, 10]); ctx.lineDashOffset = -pos * 6; ctx.strokeStyle = '#e8a600'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath();
+      let moved = false, last = null, prev = null;
+      const add = (q) => { if (!q) return; if (moved) ctx.lineTo(px(q.x), py(q.y)); else { ctx.moveTo(px(q.x), py(q.y)); moved = true; } prev = last; last = q; };
+      add(at(l.from, l.f0)); // the line starts on the passer and ends on the receiver, with the puck's own path in between
+      for (let i = i0; i <= i1; i++) add(pts[i]);
+      if (pos >= l.f1) add(at(l.to, l.f1));
+      ctx.stroke(); ctx.setLineDash([]);
+      if (pos >= l.f1 && prev && last) {
+        const X1 = px(last.x), Y1 = py(last.y), ang = Math.atan2(py(last.y) - py(prev.y), px(last.x) - px(prev.x));
+        ctx.fillStyle = '#e8a600'; ctx.beginPath(); ctx.moveTo(X1, Y1); ctx.lineTo(X1 - 18 * Math.cos(ang - .45), Y1 - 18 * Math.sin(ang - .45)); ctx.lineTo(X1 - 18 * Math.cos(ang + .45), Y1 - 18 * Math.sin(ang + .45)); ctx.closePath(); ctx.fill();
+      }
       ctx.restore();
     }
     for (const key of Object.keys(frames[fi])) {
@@ -357,6 +415,12 @@ export function mountReplay(host, data, opts) {
       }
       ctx.globalAlpha = 1;
     }
+    if (trailBox.checked && shot) shot.changes.forEach((c, n) => { // a ring where the puck changes direction, while its trail still shows
+      const age = pos - c.f, p = at('1', c.f);
+      if (!p || age < 0 || age > 14) return;
+      ctx.globalAlpha = 0.25 + 0.75 * (1 - age / 14); ctx.fillStyle = '#fff'; ctx.strokeStyle = DEFLECT_COLORS[(n + 1) % DEFLECT_COLORS.length]; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(px(p.x), py(p.y), 9, 0, 7); ctx.fill(); ctx.stroke(); ctx.globalAlpha = 1;
+    });
     const puck = at('1', pos);
     if (puck) { ctx.fillStyle = '#111'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(px(puck.x), py(puck.y), 10, 0, 7); ctx.fill(); ctx.stroke(); }
     if (clockEl) {
