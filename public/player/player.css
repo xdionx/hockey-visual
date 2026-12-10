@@ -213,10 +213,11 @@ body.pc-page { --page: #0a0e17; --ink: #e8edf5; --mute: #8b95a7; --line: #1f2937
 .gc-radar figcaption b { color: #e8edf5; }
 @media (max-width: 860px) { .gc-top { grid-template-columns: 1fr; } .gc-radar { max-width: 420px; margin: 0 auto; width: 100%; } }
 .gc-bars { display: grid; gap: 6px; margin-top: 14px; padding-top: 12px; border-top: 1px solid #1f2937; }
-.gc-bars div { display: grid; grid-template-columns: 110px 1fr 28px; gap: 10px; align-items: center; font-size: 12px; color: #cbd5e1; }
+.gc-bars div { display: grid; grid-template-columns: 110px 1fr 86px; gap: 10px; align-items: center; font-size: 12px; color: #cbd5e1; }
 .gc-bars i { display: block; height: 8px; border-radius: 4px; background: #1a2740; overflow: hidden; }
 .gc-bars b { display: block; height: 100%; border-radius: 4px; }
-.gc-bars em { font-style: normal; font-weight: 800; text-align: right; color: #e8edf5; }
+.gc-bars em { font-style: normal; font-weight: 800; text-align: right; color: #e8edf5; white-space: nowrap; }
+.gc-bars em small { font-weight: 600; font-size: 11px; color: #8b95a7; margin-right: 6px; }
 
 /* Skater card v2 */
 .rk-top { background: color-mix(in srgb, #4ade80 14%, transparent); box-shadow: inset 0 0 0 1px rgba(74,222,128,.35); }
