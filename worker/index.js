@@ -143,6 +143,20 @@ async function build(path) {
     if (!meta) return null;
     return { html: shareHtml(meta, { target: `${SITE}replay.html?game=${m[1]}&goal=${m[2]}`, image: `${SITE}icons/apple-touch-icon.png` }), ttl: out.ttl };
   }
+  m = path.match(/^\/replay-fields\/(\d{10})\/(\d{1,4})\.json$/);
+  if (m) {
+    // Diagnostic: which fields do NHL's raw tracking frames carry (is there a puck height)? Same request as /replay, nothing is stored.
+    const year = Number(m[1].slice(0, 4));
+    const res = await fetch(`https://wsr.nhle.com/sprites/${year}${year + 1}/${m[1]}/ev${m[2]}.json`, {
+      headers: { accept: 'application/json', referer: 'https://www.nhl.com/', origin: 'https://www.nhl.com', 'user-agent': 'Mozilla/5.0 (compatible; hockey-visual-live/1.0)' },
+    });
+    if (!res.ok) throw Object.assign(new Error(`Tracking ${res.status}`), { status: res.status === 404 || res.status === 403 ? 404 : 502 });
+    const raw = await res.json();
+    const f = Array.isArray(raw) ? raw : [];
+    const keys = (o) => Object.keys(o ?? {});
+    const first = f[Math.floor(f.length / 2)] ?? {};
+    return { body: { frames: f.length, frameKeys: keys(first), onIceKeys: keys(first.onIce).slice(0, 3), puck: first.onIce?.['1'] ?? null, aPlayer: Object.values(first.onIce ?? {}).find((v) => v?.playerId) ?? null, topLevel: Array.isArray(raw) ? 'array' : keys(raw) }, ttl: 60 };
+  }
   m = path.match(/^\/replay\/(\d{10})\/(\d{1,4})\.json$/);
   if (m) {
     // NHL.com's tracking host only answers requests that look like they come from nhl.com (Dion approved sending that Referer, 2026-11-29).
