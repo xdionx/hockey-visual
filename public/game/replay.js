@@ -392,6 +392,12 @@ export function mountReplay(host, data, opts) {
       }
       ctx.globalAlpha = 1;
     }
+    if (trailBox.checked && shot) shot.changes.forEach((c, n) => { // a ring where the puck changes direction, while its trail still shows
+      const age = pos - c.f, p = at('1', c.f);
+      if (!p || age < 0 || age > 14) return;
+      ctx.globalAlpha = 0.25 + 0.75 * (1 - age / 14); ctx.fillStyle = '#fff'; ctx.strokeStyle = DEFLECT_COLORS[(n + 1) % DEFLECT_COLORS.length]; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(px(p.x), py(p.y), 9, 0, 7); ctx.fill(); ctx.stroke(); ctx.globalAlpha = 1;
+    });
     const puck = at('1', pos);
     if (puck) { ctx.fillStyle = '#111'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(px(puck.x), py(puck.y), 10, 0, 7); ctx.fill(); ctx.stroke(); }
     if (clockEl) {
