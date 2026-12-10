@@ -346,6 +346,23 @@ test('shot attempts count shots, misses and blocks per team', async () => {
   assert.deepEqual(shotAttempts(pbp), { away: 3, home: 1 });
 });
 
+test('goal replays: the Scores page learns which goals have tracking from the play-by-play', async () => {
+  const { goalReplays, satSummary } = await import('../src/sat.js');
+  const list = goalReplays(load('pbp'));
+  assert.ok(list.length > 0);
+  assert.deepEqual(list[0], { period: list[0].period, time: list[0].time, replay: '2026020312/76' });
+  assert.match(list[0].time, /^\d{1,2}:\d\d$/);
+  assert.ok(!/^0\d:/.test(list[0].time));
+  const so = { id: 2026020001, plays: [
+    { typeDescKey: 'goal', periodDescriptor: { number: 1, periodType: 'REG' }, timeInPeriod: '04:21', pptReplayUrl: 'https://wsr.nhle.com/sprites/20262027/2026020001/ev9.json' },
+    { typeDescKey: 'goal', periodDescriptor: { number: 2, periodType: 'REG' }, timeInPeriod: '11:00' }, // no tracking yet
+    { typeDescKey: 'goal', periodDescriptor: { number: 5, periodType: 'SO' }, timeInPeriod: '00:00', pptReplayUrl: 'x/ev99.json' },
+  ] };
+  assert.deepEqual(goalReplays(so), [{ period: 1, time: '4:21', replay: '2026020001/9' }]);
+  const sum = satSummary({ ...so, awayTeam: { id: 1 }, rosterSpots: [] });
+  assert.deepEqual(Object.keys(sum), ['away', 'home', 'goals']);
+});
+
 test('How it unfolded lists goals period by period with the running score', async () => {
   const { storyBeats } = await import('../public/game/d6-narrative.js');
   const arc = storyBeats(game)[0];

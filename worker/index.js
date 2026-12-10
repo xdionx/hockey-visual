@@ -9,12 +9,12 @@
 //   finished, from yesterday or today .............. 1 hour
 //   finished, 2 or more days old ................... 30 days (never changes)
 //
-// Routes: /players/<playerId>.json (profile, seasons, last 5 games; 30 minutes), /edge/<playerId>.json (NHL EDGE tracking for skaters; 6 hours), /sat/<gameId>.json (shot attempts per team, for the Scores page), /latest.json, /scores/<YYYY-MM-DD>.json, /games/<gameId>.json, /raw/<gameId>.json (the raw
+// Routes: /players/<playerId>.json (profile, seasons, last 5 games; 30 minutes), /edge/<playerId>.json (NHL EDGE tracking for skaters; 6 hours), /sat/<gameId>.json (shot attempts per team and which goals have a replay, for the Scores page), /latest.json, /scores/<YYYY-MM-DD>.json, /games/<gameId>.json, /raw/<gameId>.json (the raw
 // NHL responses, for the replay simulator), /replay/<gameId>/<eventId>.json (puck and player tracking for one goal, 30 days),
 // /share/<gameId>/<eventId> (HTML link-preview page for a shared goal replay, then on to the standalone replay page)
 import { normalizeScoreboard } from '../src/normalize.js';
 import { normalizeGameDetail } from '../src/gameDetail.js';
-import { shotAttempts } from '../src/sat.js';
+import { satSummary } from '../src/sat.js';
 import { normalizePlayer } from '../src/player.js';
 import { slimSkaterEdge } from '../src/edgeSkater.js';
 import { shareMeta, shareHtml } from '../src/replayShare.js';
@@ -22,7 +22,7 @@ import { dispatchPublish } from '../src/dispatch.js';
 
 // Bump this whenever the shape or wording of what src/ produces changes (labels, new fields):
 // finished games are cached at the edge for 30 days, so old answers must be left behind.
-const CACHE_VERSION = 10;
+const CACHE_VERSION = 11;
 
 // The public site, where shared replay links land (GitHub Pages).
 const SITE = 'https://xdionx.github.io/hockey-visual/';
@@ -160,7 +160,7 @@ async function build(path) {
     const pbp = await nhl(`gamecenter/${m[1]}/play-by-play`);
     const state = ['LIVE', 'CRIT', 'OVER'].includes(pbp.gameState) ? 'live' : ['FINAL', 'OFF'].includes(pbp.gameState) ? 'final' : 'pre';
     const today = new Date(Date.now() - 10 * HOUR * 1000).toISOString().slice(0, 10);
-    return { body: shotAttempts(pbp), ttl: ttlFor(state, pbp.gameDate, today) };
+    return { body: satSummary(pbp), ttl: ttlFor(state, pbp.gameDate, today) };
   }
   m = path.match(/^\/(games|raw)\/(\d{10})\.json$/);
   if (m) {

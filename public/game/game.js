@@ -14,6 +14,7 @@ import { notablePlayers, missingTop } from '../src/lineupAlert.js';
 import { teamTable, goalieLine, teamGoalies, teamSkaters } from '../src/matchup.js';
 import { noVigAway, BOOK_NAMES } from '../src/odds.js';
 import { lineView } from '../src/spread.js';
+import { ppTimeFromSummary, withPpTime } from '../src/ppTime.js';
 import { startSim } from './sim.js';
 import momentum from './d3-momentum.js';
 import analytics from './d4-analytics.js';
@@ -320,6 +321,8 @@ async function showGame(data) {
     box.innerHTML = `<p class="msg hold">⏱ Syncing with your video… ${Math.ceil(wait / 1000)}s<br><small>The box score is held back so a goal you haven't seen yet doesn't show early.</small></p>`;
     return;
   }
+  // Games saved before power play time existed: rebuild it from the penalty and scoring summaries.
+  if (data.status?.state === 'final' && data.teamStats && !data.teamStats.some((s) => s.key === 'ppTime')) data = { ...data, teamStats: withPpTime(data.teamStats, ppTimeFromSummary(data)) };
   game = withPregame(withTiers(withFinishRate(upgradeShots(data), rate), rate), info);
   lastText = text;
   names = gameNames(game);
