@@ -17,6 +17,7 @@ Browser code imports `../src/...` directly, so keep `src/` modules browser-safe 
 | Goalie card | `public/player/goalie.js` | `goalieCard.js`, `goalieXg.js` |
 | Momentum stats page (4 groups: Leaders, Compare, Weak spots, Model) | `public/stats.html`, `public/stats/` (`views.js` builds the tabs; `?sec=` picks a card on the main page) | `statsNav.js` (tab map), `seasonStats.js`, `modelLab.js`, `momentumModel.js`, `compare.js`, `comparePlayers.js`, `deficiencies.js`, `areas.js` |
 | Defense rating | `public/stats/defense.js`, `public/player/dimpact.js` | `rapm.js`, `defending.js`, `stints.js`, `dImpact.js` |
+| Rookies page (class of any season, draft round/pick, aging projection, comparable earlier rookies, goalie rookies) | `public/rookies.html`, `public/rookies/` (`page.js`) | `rookies.js` (data written by `scripts/rookies-data.js` into `seasons/<season>-rookies.json`; draft info/birth dates in `seed/rookie-bio.json`), `aging.js`, `agingBands.js` |
 | Team pages | `public/team.html`, `public/team/page.js` | `teamPage.js`, `edge.js`, `deficiencies.js` |
 | Standings | `public/standings.html`, `public/standings/` | `standings.js` |
 | Goal replay, simulator | `public/replay.html` + `replay/page.js`, `public/game/replay.js`, `public/sim.html` + `sim/picker.js`, `public/game/sim.js` | `replay.js`, `replayShare.js` |
@@ -29,6 +30,7 @@ Browser code imports `../src/...` directly, so keep `src/` modules browser-safe 
 - GitHub Pages: `main` = production (site root), `develop` = test site (`/test/`). Both deploy from one run of `.github/workflows/publish.yml` on `main` (a push to `develop` just dispatches it).
 - `scripts/update-data.js` saves scores and games as JSON on the `scores-data` branch. Season files (`seasons/<season>*.json`) live on `seasons-data`, built by `seasons.yml` / `defense.yml` and `scripts/backfill-*.js`; `seed/` holds pre-built past seasons.
 - Live games come from the Cloudflare Worker in `worker/` (5 s cache for live games), deployed by `worker.yml`.
+- `src/rookies.js` `ROOKIES_VERSION`: bump it when the rookies file shape or comparison rules change, so past seasons' `-rookies.json` rebuild.
 - `src/seasonStats.js` `SEASON_VERSION`: bump it when the season file shape or rating math changes, so saved files rebuild.
 - `scripts/stamp-assets.js` adds `?v=<commit>` to imports at deploy. Offline research scripts are in `scripts/*-lab/`.
 - NHL API: no CORS (browser goes through the Worker or saved files); 429 on bursts (back off); in cloud sessions Node fetch needs `NODE_USE_ENV_PROXY=1`.
