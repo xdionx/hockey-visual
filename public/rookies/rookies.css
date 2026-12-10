@@ -1,0 +1,34 @@
+/* Rookies page. Builds on the stats page and player card styles. */
+.rk-live { display: flex; gap: 10px; align-items: center; margin: 0 0 12px; padding: 9px 12px; background: #1a2438; border: 1px solid #2b3a55; border-radius: 4px; color: #cbd5e1; }
+.rk-live i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #ff4d5e; box-shadow: 0 0 0 3px #ff4d5e33; }
+.rk-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 12px; }
+.rk-tabs button, .rk-sort button { border: 1px solid #1f2937; background: #111827; color: var(--mute); padding: 6px 14px; border-radius: 4px; cursor: pointer; font: 700 15px "Barlow Condensed", sans-serif; letter-spacing: .05em; text-transform: uppercase; }
+.rk-tabs button[aria-pressed="true"], .rk-sort button[aria-pressed="true"] { background: #1e293b; color: #fff; border-color: #38bdf8; }
+.rk-sort { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 0 0 10px; color: var(--mute); font-size: 13px; }
+.rk-sort button { padding: 4px 10px; font-size: 13px; }
+.rk-dr { display: inline-block; border-radius: 4px; padding: 1px 7px; font: 700 13px Inter, sans-serif; white-space: nowrap; }
+.rk-r1 { background: #3b2f0b; color: #fcd34d; } .rk-r2 { background: #1c3350; color: #93c5fd; } .rk-r3 { background: #23304a; color: #a5b4cf; } .rk-r4 { background: #1f2937; color: #94a3b8; } .rk-ru { background: #2a1f2e; color: #c4a5d4; }
+.rk-tag { display: inline-block; border-radius: 4px; padding: 1px 7px; font-size: 12px; background: #17263f; color: #9cc4f5; white-space: nowrap; }
+.rk-tag.s { background: #2a2410; color: #fcd34d; } .rk-tag.n { background: #1f2937; color: var(--mute); }
+.rk-conf { font-size: 11px; color: var(--mute); display: block; }
+.rk-conf.early { color: #f59e0b; } .rk-conf.fair { color: #a3a3a3; } .rk-conf.solid { color: #4ade80; }
+.rk-tm { display: inline-block; min-width: 34px; text-align: center; border-radius: 4px; background: #1e293b; color: #cbd5e1; font-size: 11px; padding: 1px 4px; font-weight: 700; }
+.rk-table tr.rk-row { cursor: pointer; }
+.rk-table tr.rk-row:hover td { background: #141c2c; }
+.rk-table td.l, .rk-table th.l { text-align: left; }
+.rk-table .rk-open td { background: #0f1727; padding: 10px 12px; white-space: normal; text-align: left; }
+.rk-sim { font-size: 11px; border-radius: 4px; padding: 1px 6px; margin-left: 6px; font-weight: 600; }
+.rk-s1 { background: #12301f; color: #6ee7b7; } .rk-s2 { background: #2a2410; color: #fcd34d; } .rk-s3 { background: #2a1a1a; color: #fca5a5; }
+.rk-cmp { width: 100%; max-width: 920px; border-collapse: collapse; }
+.rk-cmp th, .rk-cmp td { text-align: center; padding: 6px 8px; border-bottom: 1px solid #172031; font-size: 14px; }
+.rk-cmp th:first-child, .rk-cmp td:first-child { text-align: left; color: var(--mute); }
+.rk-cmp th { font: 700 14px "Barlow Condensed", sans-serif; letter-spacing: .04em; text-transform: uppercase; color: var(--ink); }
+.rk-note { margin: 8px 0 0; color: var(--mute); font-size: 12px; max-width: 920px; }
+.rk-log { margin: 6px 0 0; color: #cbd5e1; font-size: 13px; }
+.rk-prog { display: inline-block; width: 90px; height: 7px; background: #1b2434; border-radius: 4px; vertical-align: middle; }
+.rk-prog i { display: block; height: 7px; border-radius: 4px; background: #38bdf8; }
+.rk-more { text-align: center; margin: 12px 0 0; }
+.rk-more button { border: 1px solid #1f2937; background: #111827; color: var(--ink); padding: 6px 16px; border-radius: 999px; cursor: pointer; }
+.up { color: #4ade80; } .down { color: #f87171; }
+@media (max-width: 700px) { .rk-hide-m { display: none; } }
+.mut { color: var(--mute); }

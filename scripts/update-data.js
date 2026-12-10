@@ -28,6 +28,7 @@ import { fitDefense, pkTotals } from '../src/rapm.js';
 import { defFile } from '../src/defending.js';
 import { getShifts, getDZoneStarts } from '../src/nhlApi.js';
 import { dImpact, addDefenseRatings } from '../src/dImpact.js';
+import { writeRookies } from './rookies-data.js';
 import { emptyRecent, addRecent, recentFile, emptySeason, addGame, fromPbp, linesFromDetail, seasonOf, seasonFile, SEASON_VERSION } from '../src/seasonStats.js';
 import { getPlayByPlay } from '../src/nhlApi.js';
 import { parsePartner, mergeOdds } from '../src/odds.js';
@@ -267,6 +268,12 @@ if (stintGamesAll.length) {
     await writeFile(df, body);
     changed++;
   }
+}
+// Rookies page data (rookie classes, draft info, projections, comparable players). A failure here must not stop the publish.
+try {
+  changed += await writeRookies({ season, outDir, pastDir: opt('seasons', 'seasons/seasons') });
+} catch (err) {
+  console.warn(`Rookies failed: ${err.message}`);
 }
 // Each team's last 10 games of player lines, for the Team deficiencies "Last 10 games" view.
 if (totals[2].games) {
