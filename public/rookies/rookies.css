@@ -32,3 +32,44 @@
 .up { color: #4ade80; } .down { color: #f87171; }
 @media (max-width: 700px) { .rk-hide-m { display: none; } }
 .mut { color: var(--mute); }
+
+/* No sideways scrolling: cells wrap, secondary numbers sit under the main one, and phones drop the columns the expanded row repeats. */
+.rk-table { width: 100%; table-layout: auto; }
+.rk-table th, .rk-table td { white-space: normal; padding: 8px 6px; vertical-align: middle; }
+.rk-table th { white-space: nowrap; }
+.rk-table td.l, .rk-table th.l { text-align: left; }
+.rk-name { font-weight: 700; color: var(--ink); text-decoration: none; white-space: nowrap; }
+.rk-name:hover { color: #38bdf8; }
+.rk-sub { display: block; margin-top: 2px; font-size: 11px; line-height: 1.3; color: var(--mute); font-weight: 400; }
+.rk-sub.up { color: #4ade80; } .rk-sub.down { color: #f87171; } .rk-sub.early { color: #f59e0b; } .rk-sub.solid { color: #4ade80; } .rk-sub.fair { color: #a3a3a3; }
+.rk-n { color: var(--mute); width: 24px; }
+.rk-arrow { width: 18px; color: var(--mute); text-align: right; }
+.rk-sum { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; margin: 0 0 10px; color: #cbd5e1; }
+.rk-path { line-height: 0; }
+.rk-sum .rk-tag { margin-left: 4px; }
+.rk-table .rk-open td { padding: 10px 8px; }
+@media (max-width: 700px) {
+  .rk-table th, .rk-table td { padding: 8px 4px; font-size: 13px; }
+  .rk-dr { font-size: 12px; padding: 1px 5px; }
+  .rk-cmp th, .rk-cmp td { padding: 5px 3px; font-size: 12px; }
+  .rk-cmp th { font-size: 12px; }
+}
+@media (max-width: 700px) {
+  .rk-open td { overflow: hidden; }
+  .rk-cmp { width: 100%; table-layout: fixed; }
+  .rk-cmp th:first-child, .rk-cmp td:first-child { width: 28%; }
+}
+@media (max-width: 700px) {
+  .rk-cmp th { font-size: 10.5px; overflow-wrap: anywhere; letter-spacing: 0; }
+  .rk-cmp th .rk-sim { font-size: 9px; padding: 1px 3px; }
+  .rk-table th { font-size: 11px; letter-spacing: 0; }
+  .rk-table td, .rk-table th { padding: 8px 3px; }
+  .rk-table .rk-arrow { width: 12px; }
+}
+@media (max-width: 700px) {
+  .rk-cmp th:first-child, .rk-cmp td:first-child { width: 22%; }
+  .rk-cmp th { font-size: 10px; line-height: 1.2; word-break: break-word; padding: 5px 2px; }
+  .rk-cmp th a { display: block; }
+  .rk-cmp th .rk-sim { display: block; margin-top: 3px; white-space: normal; }
+}
+@media (max-width: 700px) { .rk-cmp th { overflow: hidden; } .rk-cmp th:nth-child(2) { padding-right: 6px; } }
