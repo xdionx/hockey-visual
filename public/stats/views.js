@@ -1,8 +1,8 @@
-// Momentum stats has four groups (src/statsNav.js) over six views: Defensemen (defense.js, stats.html?view=defense), Compare players (players.js, stats.html?view=players), Stats (page.js, the default), Team deficiencies (deficiencies.js,
+// Momentum stats has four groups (src/statsNav.js) over seven views: Rookies (../rookies/page.js, stats.html?view=rookies), Defensemen (defense.js, stats.html?view=defense), Compare players (players.js, stats.html?view=players), Stats (page.js, the default), Team deficiencies (deficiencies.js,
 // stats.html?view=teams) and League deficiencies (league.js, stats.html?view=league). Only the chosen view's module loads, so each view stays its own file.
 import { GROUPS, resolve, hrefFor, firstOf } from '../src/statsNav.js';
 const params = new URLSearchParams(location.search);
-const view = ['teams', 'league', 'compare', 'players', 'defense'].includes(params.get('view')) ? params.get('view') : 'stats';
+const view = ['teams', 'league', 'compare', 'players', 'defense', 'rookies'].includes(params.get('view')) ? params.get('view') : 'stats';
 
 // Two rows: four groups (Leaders, Compare, Weak spots, Model), then the sub-pages of the current group.
 // Links carry the season across; hrefs are filled in on click so they follow a season picked on the page.
@@ -19,7 +19,10 @@ nav.addEventListener('click', (e) => {
 });
 nav.querySelector('.ms-l2 [aria-current]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
 document.body.dataset.view = view;
-if (view === 'defense') {
+if (view === 'rookies') {
+  document.title = 'Rookies · Momentum stats';
+  import('../rookies/page.js');
+} else if (view === 'defense') {
   document.title = 'Defensemen · Momentum stats';
   import('./defense.js');
 } else if (view === 'players') {

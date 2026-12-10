@@ -17,7 +17,7 @@ Browser code imports `../src/...` directly, so keep `src/` modules browser-safe 
 | Goalie card | `public/player/goalie.js` | `goalieCard.js`, `goalieXg.js` |
 | Momentum stats page (4 groups: Leaders, Compare, Weak spots, Model) | `public/stats.html`, `public/stats/` (`views.js` builds the tabs; `?sec=` picks a card on the main page) | `statsNav.js` (tab map), `seasonStats.js`, `modelLab.js`, `momentumModel.js`, `compare.js`, `comparePlayers.js`, `deficiencies.js`, `areas.js` |
 | Defense rating | `public/stats/defense.js`, `public/player/dimpact.js` | `rapm.js`, `defending.js`, `stints.js`, `dImpact.js` |
-| Rookies page (class of any season, draft round/pick, aging projection, comparable earlier rookies, goalie rookies) | `public/rookies.html`, `public/rookies/` (`page.js`) | `rookies.js` (data written by `scripts/rookies-data.js` into `seasons/<season>-rookies.json`; draft info/birth dates in `seed/rookie-bio.json`), `aging.js`, `agingBands.js` |
+| Rookies (Momentum stats > Leaders > Rookies, `stats.html?view=rookies`): class of any season, draft round/pick, aging projection, comparable earlier rookies, goalie rookies | `public/rookies/` (`page.js`; `rookies.html` redirects to it) | `rookies.js` (data written by `scripts/rookies-data.js` into `seasons/<season>-rookies.json`; draft info/birth dates in `seed/rookie-bio.json`), `aging.js`, `agingBands.js` |
 | Team pages | `public/team.html`, `public/team/page.js` | `teamPage.js`, `edge.js`, `deficiencies.js` |
 | Standings | `public/standings.html`, `public/standings/` | `standings.js` |
 | Goal replay, simulator | `public/replay.html` + `replay/page.js`, `public/game/replay.js`, `public/sim.html` + `sim/picker.js`, `public/game/sim.js` | `replay.js`, `replayShare.js` |

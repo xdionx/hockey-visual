@@ -8,7 +8,9 @@ import { playerUrl } from '../player/link.js';
 import { today } from '../src/aging.js';
 import { FIRST_CLASS, matchLabel } from '../src/rookies.js';
 
-const root = document.querySelector('#rookies');
+const root = document.querySelector('#rookies') ?? document.querySelector('#stats'); // its own page, or a view of the Momentum stats page
+const inStats = root.id === 'stats';
+const withView = (q) => { if (inStats) q.set('view', 'rookies'); return q.size ? `?${q}` : location.pathname; };
 const params = new URLSearchParams(location.search);
 const NOW = currentSeason();
 const prevSeason = (s) => Number(`${Math.floor(s / 10000) - 1}${Math.floor(s / 10000)}`);
@@ -110,7 +112,7 @@ function render() {
   const toggle = (attr, items, cur) => `<div class="ms-toggle" role="group">${items.map(([v, l]) => `<button type="button" data-${attr}="${v}" aria-pressed="${cur === v}">${l}</button>`).join('')}</div>`;
   root.innerHTML = `<section class="ms-hero"><span class="pc-kicker">Our model · regular season</span><h1>The <b>rookies</b></h1>
     <p>Every rookie of the season: how they play, where they were drafted, where the aging model sees them going, and the earlier rookies they look like.</p>
-    <nav class="ms-seasons" aria-label="Season">${seasonList().map((s) => `<a class="ms-chip" href="?season=${s}"${s === season ? ' aria-current="true"' : ''}>${fmt.season(s)}</a>`).join('')}</nav></section>
+    <nav class="ms-seasons" aria-label="Season">${seasonList().map((s) => `<a class="ms-chip" href="${withView(new URLSearchParams({ season: s }))}"${s === season ? ' aria-current="true"' : ''}>${fmt.season(s)}</a>`).join('')}</nav></section>
     ${live ? '<div class="rk-live"><i></i><span><b>Class in progress.</b> Rookie numbers move a lot early in a season. The tier reads, outlooks and closest matches are rebuilt with every update, and the page notes when a rookie\'s closest match changes.</span></div>' : ''}
     <div class="rk-tabs"><button type="button" data-tab="skaters" aria-pressed="${state.tab === 'skaters'}">Skaters (${sk})</button><button type="button" data-tab="goalies" aria-pressed="${state.tab === 'goalies'}">Goalies (${data.goalies.length})</button></div>
     <div class="ms-filters">${state.tab === 'skaters' ? toggle('pos', [['', 'All skaters'], ['F', 'Forwards'], ['D', 'Defense']], state.pos) : ''}${toggle('draft', [['', 'Any draft'], ['1', 'Round 1'], ['2', 'Round 2+'], ['u', 'Undrafted']], state.draft)}
@@ -122,7 +124,7 @@ function render() {
   for (const k of ['pos', 'draft']) if (state[k]) q.set(k, state[k]);
   if (state.sort !== 'outlook') q.set('sort', state.sort);
   if (state.open) q.set('open', state.open);
-  history.replaceState(null, '', q.size ? `?${q}` : location.pathname);
+  history.replaceState(null, '', withView(q));
 }
 
 root.addEventListener('click', (e) => {
@@ -142,7 +144,7 @@ root.addEventListener('change', (e) => {
   if (e.target.matches('[data-min]')) { state.min = Number(e.target.value); render(); }
 });
 
-document.title = `Rookies ${fmt.season(season)}`;
+document.title = `Rookies ${fmt.season(season)}${inStats ? ' · Momentum stats' : ''}`;
 getStatic(`seasons/${season}-rookies.json`).then((d) => {
   if (!d?.skaters) throw new Error('empty');
   data = d;

@@ -9,6 +9,7 @@ export const GROUPS = [
     { id: 'scoring', label: 'Scoring', sec: 'scoring' },
     { id: 'finishing', label: 'Finishing', sec: 'finishing' },
     { id: 'teams', label: 'Teams', sec: 'teams' },
+    { id: 'rookies', label: 'Rookies', view: 'rookies' },
   ] },
   { id: 'compare', label: 'Compare', items: [
     { id: 'everyone', label: 'Everyone', view: 'compare' },
