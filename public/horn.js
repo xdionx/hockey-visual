@@ -1,6 +1,6 @@
 import { getData, later, cancelLater, LIVE_REFRESH_MS } from './data.js';
 import { compareGoals, teamGoals } from './goalSeen.js';
-import { delayScores, getDelay, delayable, onDelayChange } from './delay.js';
+import { delayScores, getDelay, delayable, onDelayChange, delayedByDate, delayBuffer } from './delay.js';
 
 // Goal horns: per team and per game, off by default, remembered in this browser.
 // Shared by the Scores page and the box score. Horn files live in audio/horns/<ABBREV>.mp3.
@@ -592,8 +592,18 @@ async function watchTick() {
   let wait = 15_000; // nothing to watch: look again in a bit (a horn may be turned on in another tab)
   let liveHorned = false;
   watching.clear();
-  for (const [date, ids] of hornedByDate(now)) {
+  // Games with a horn on, plus games with a data delay on (their history has to keep going on every page, or
+  // going back to Scores or the box score starts the video sync over).
+  const byDate = hornedByDate(now);
+  const delayedOnly = new Set();
+  for (const [date, ids] of delayedByDate(now)) {
+    if (!byDate.has(date)) { byDate.set(date, new Set()); delayedOnly.add(date); }
+    for (const id of ids) byDate.get(date).add(id);
+  }
+  for (const [date, ids] of byDate) {
     if (now - (doneDates.get(date) ?? -Infinity) < 10 * 60_000) continue;
+    // The Scores page and the box score already feed this date's history every refresh: don't fetch it twice.
+    if (delayedOnly.has(date) && delayBuffer(`scores/${date}`).age(now) < LIVE_REFRESH_MS * 3) { watching.set(date, ids); wait = Math.min(wait, LIVE_REFRESH_MS); continue; }
     let data = null;
     try { data = await getData(`scores/${date}.json`); } catch { wait = Math.min(wait, LIVE_REFRESH_MS); continue; }
     if (!data?.games?.some((g) => ids.has(String(g.id)))) continue;

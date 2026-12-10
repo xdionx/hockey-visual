@@ -29,6 +29,28 @@ export function onDelayChange(fn) {
   window.addEventListener('storage', (e) => { if (e.key?.startsWith('dataDelay:')) { fn(e.key.slice(10)); syncPanel(); } });
 }
 
+// Which date each delayed game is on (localStorage "delayDate:<gameId>"), so the goal watcher in horn.js can keep
+// that game's history going on every page: going back to the Scores page or the box score is then still in sync.
+const DATE_KEY = (id) => `delayDate:${id}`;
+function noteDate(id, date) {
+  try { if (localStorage.getItem(DATE_KEY(id)) !== date) localStorage.setItem(DATE_KEY(id), date); } catch { /* storage off */ }
+}
+/** Games with a delay on, by date: Map(date -> Set(gameId)). Dates older than 2 days are tidied away. */
+export function delayedByDate(now = Date.now()) {
+  const out = new Map();
+  const oldest = new Date(now - 2 * 86400_000).toISOString().slice(0, 10);
+  let keys = [];
+  try { keys = Object.keys(localStorage).filter((k) => k.startsWith('delayDate:')); } catch { return out; }
+  for (const k of keys) {
+    const id = k.slice(10);
+    const date = localStorage.getItem(k);
+    if (!date || date < oldest || !getDelay(id)) { try { localStorage.removeItem(k); } catch { /* storage off */ } continue; }
+    if (!out.has(date)) out.set(date, new Set());
+    out.get(date).add(id);
+  }
+  return out;
+}
+
 const buffers = new Map();
 /** A buffer of live refreshes for one data file ("scores/2026-11-22", "games/2026020339"). One per name per page. */
 export function delayBuffer(name) {
@@ -73,6 +95,8 @@ function makeBuffer(name) {
       if (list.length !== n || list.at(-1) !== last || n === 0) save();
       return true;
     },
+    /** ms since the last refresh came in (on this page or, via sessionStorage, the page before it). */
+    age(now = Date.now()) { return now - seen; },
     /** { data, t, waitMs } for a delay in seconds. */
     pick(s, now = Date.now()) { return pickSnapshot(list, s * 1000, now); },
   };
@@ -91,8 +115,8 @@ export function delayScores(date, data, now = Date.now()) {
   const seenAt = new Map(); // gameId -> when the reading shown reached the viewer (for the live clock)
   const games = (newest?.games ?? []).map((g) => {
     const s = getDelay(g.id);
-    if (top) seenAt.set(g.id, top.t);
-    if (!s) return g;
+    if (s && delayable(g)) noteDate(g.id, date);
+    if (!s) return g; // undelayed: the live clock counts from the shared clock log, the same on every page
     const p = buf.pick(s, now);
     const old = p?.data.games?.find((x) => x.id === g.id);
     if (!old) return g;
