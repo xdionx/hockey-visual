@@ -1,22 +1,29 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { teamStatRows } from '../public/game/d2-broadcast.js';
+import { teamStatRows, sat5v5 } from '../public/game/d2-broadcast.js';
 
 const row = (key) => ({ key, label: key, away: '1', home: '1', awayNum: 1, homeNum: 1 });
 
-test('Team stats order: SOG, SAT, momentum, momentum control, xG, then the rest; no Avg shooter %', () => {
+test('Team stats order and rows Dion set', () => {
   const game = {
-    teamStats: ['sog', 'faceoffWinningPctg', 'powerPlay', 'ppTime', 'pim', 'hits', 'xg', 'shPct', 'xShPct', 'momentum', 'momentumControl'].map(row),
-    shots: [{ team: 'away' }, { team: 'away' }, { team: 'home' }],
+    teamStats: ['sog', 'faceoffWinningPctg', 'powerPlay', 'ppTime', 'pim', 'hits', 'blockedShots', 'giveaways', 'takeaways', 'xg', 'shPct', 'xShPct', 'momentum', 'momentumControl'].map(row),
+    shots: [{ team: 'away', sit: '1551', homePlate: true }, { team: 'away', sit: '1451' }, { team: 'home', sit: '1551' }, { team: 'away', sit: '1551' }],
   };
   const rows = teamStatRows(game);
-  assert.deepEqual(rows.map((r) => r.key), ['sog', 'sat', 'momentum', 'momentumControl', 'xg', 'faceoffWinningPctg', 'ppTime', 'pim', 'hits', 'shPct']);
-  const sat = rows.find((r) => r.key === 'sat');
-  assert.equal(sat.away, '2');
-  assert.equal(sat.home, '1');
+  assert.deepEqual(rows.map((r) => r.key), ['sog', 'sat', 'momentumControl', 'sat5', 'plate', 'xg', 'faceoffWinningPctg', 'ppTime', 'powerPlay', 'pim', 'blockedShots', 'shPct']);
+  const by = Object.fromEntries(rows.map((r) => [r.key, r]));
+  assert.deepEqual([by.sat.away, by.sat.home], ['3', '1']);
+  assert.deepEqual([by.sat5.away, by.sat5.home], ['66.7%', '33.3%']);
+  assert.deepEqual([by.plate.away, by.plate.home], ['1', '0']);
+  assert.equal(by.powerPlay.label, 'Power play conversion');
 });
 
-test('Team stats keep the power play goals row when there is no time row, and skip SAT without shots', () => {
+test('5v5 SAT on older saved shots leaves out power play stretches', () => {
+  const game = { shots: [{ team: 'away', elapsed: 10 }, { team: 'away', elapsed: 130 }, { team: 'home', elapsed: 200 }], momentum: { powerPlays: [{ team: 'away', start: 100, end: 220 }] } };
+  assert.deepEqual(sat5v5(game), { away: 1, home: 0 });
+});
+
+test('Team stats keep the power play goals row as is when there is no time row, and skip shot rows without shots', () => {
   const rows = teamStatRows({ teamStats: ['sog', 'powerPlay'].map(row) });
-  assert.deepEqual(rows.map((r) => r.key), ['sog', 'powerPlay']);
+  assert.deepEqual(rows.map((r) => [r.key, r.label]), [['sog', 'sog'], ['powerPlay', 'powerPlay']]);
 });
