@@ -1,6 +1,8 @@
 // Thin client for the public NHL web API (https://api-web.nhle.com).
 // Keep this file free of UI concerns so later scorecard/season/career code can reuse it.
 
+import { shiftsFromReports } from './shiftReports.js';
+
 const BASE = 'https://api-web.nhle.com/v1';
 
 // Small in-memory cache. Live data gets a short TTL, finished games a long one.
@@ -55,9 +57,28 @@ export function getLanding(gameId) {
 
 /** Every player shift in a game (stats API, a different host). Used for on-ice shot attempts. */
 export async function getShifts(gameId) {
-  const res = await fetch(`https://api.nhle.com/stats/rest/en/shiftcharts?cayenneExp=gameId=${gameId}`, { headers: { accept: 'application/json' } });
-  if (!res.ok) throw new Error(`NHL stats API ${res.status} for shiftcharts ${gameId}`);
-  return res.json();
+  let api = null;
+  try {
+    const res = await fetch(`https://api.nhle.com/stats/rest/en/shiftcharts?cayenneExp=gameId=${gameId}`, { headers: { accept: 'application/json' } });
+    if (res.ok) api = await res.json();
+  } catch { /* fall through to the HTML reports */ }
+  if (api?.data?.length) return api;
+  // The stats API is empty for some games (never filled, or dropped later); the official HTML shift reports have the same shifts.
+  try {
+    const season = String(gameId).slice(0, 4);
+    const code = String(gameId).slice(4);
+    const page = async (prefix) => {
+      const r = await fetch(`https://www.nhl.com/scores/htmlreports/${season}${Number(season) + 1}/${prefix}${code}.HTM`, { headers: { 'user-agent': 'hockey-visual' } });
+      return r.ok ? r.text() : '';
+    };
+    const [home, away] = [await page('TH'), await page('TV')];
+    if (home && away) {
+      const fromReports = shiftsFromReports(await getBoxscore(gameId), home, away);
+      if (fromReports.data.length) return fromReports;
+    }
+  } catch { /* no shifts: on-ice falls back to plus/minus */ }
+  if (api) return api;
+  throw new Error(`No shifts for ${gameId}`);
 }
 
 /** Defensemen's offensive-zone start % for a regular season ({ id: pct }), from the NHL stats API. */
