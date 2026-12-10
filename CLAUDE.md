@@ -15,7 +15,7 @@ Browser code imports `../src/...` directly, so keep `src/` modules browser-safe 
 | Pregame, prediction, odds, spread | `public/game/d0-pregame.js`, `d6-pregame.js` | `predict.js`, `matchup.js`, `modelContext.js`, `odds.js`, `spread.js` |
 | Skater card | `public/player.html`, `public/player/skater.js`, `page.js`, `summary.js`, `athletic.js`, `dimpact.js`, `quick.js` | `skaterCard.js`, `player.js`, `playerLog.js`, `playerSummary.js`, `edgeSkater.js`, `dImpact.js` |
 | Goalie card | `public/player/goalie.js` | `goalieCard.js`, `goalieXg.js` |
-| Momentum stats page (6 views) | `public/stats.html`, `public/stats/` (`views.js` lists them) | `seasonStats.js`, `modelLab.js`, `momentumModel.js`, `compare.js`, `comparePlayers.js`, `deficiencies.js`, `areas.js` |
+| Momentum stats page (4 groups: Leaders, Compare, Weak spots, Model) | `public/stats.html`, `public/stats/` (`views.js` builds the tabs; `?sec=` picks a card on the main page) | `statsNav.js` (tab map), `seasonStats.js`, `modelLab.js`, `momentumModel.js`, `compare.js`, `comparePlayers.js`, `deficiencies.js`, `areas.js` |
 | Defense rating | `public/stats/defense.js`, `public/player/dimpact.js` | `rapm.js`, `defending.js`, `stints.js`, `dImpact.js` |
 | Team pages | `public/team.html`, `public/team/page.js` | `teamPage.js`, `edge.js`, `deficiencies.js` |
 | Standings | `public/standings.html`, `public/standings/` | `standings.js` |
