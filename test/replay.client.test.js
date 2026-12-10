@@ -98,7 +98,7 @@ test('the final shot keeps one color unless the puck changes direction', async (
   const mk = (pts) => pts.map((p) => ({ 1: p }));
   // Real goal (CHI-WPG): puck winds up, then a clean shot into the left net. Turns stay under 4 degrees until the step into the net.
   const real = mk([[474, 393], [468, 392], [449, 395], [383, 430], [282, 475], [181, 520], [102, 543], [105, 541]]);
-  assert.deepEqual(shotChanges(real, 6), { start: 2, changes: [] });
+  assert.deepEqual(shotChanges(real, 6), { start: 1, changes: [] });
   // Same shot tipped in front: heading turns about 40 degrees; a 5 degree tip counts too and keeps the new heading.
   const tipped = mk([[474, 393], [468, 392], [449, 395], [383, 430], [282, 475], [200, 560], [130, 640], [105, 541]]);
   const t = shotChanges(tipped, 6);
@@ -107,4 +107,17 @@ test('the final shot keeps one color unless the puck changes direction', async (
   const slight = mk([[474, 393], [468, 392], [449, 395], [383, 430], [282, 475], [181, 520], [86, 551], [-9, 582], [-9, 582]]);
   assert.equal(shotChanges(slight, 7).changes.length, 1);
   assert.equal(shotChanges(real, null), null);
+});
+
+test('a tip-in starts at the last pass and the puck speed-up counts as part of a normal shot', async () => {
+  const { shotChanges, isDeflection } = await import('../public/game/replay.js');
+  const mk = (pts) => pts.map((p) => ({ 1: p }));
+  assert.ok(isDeflection('tip-in') && isDeflection('deflected') && !isDeflection('wrist') && !isDeflection(null));
+  const tip = mk([[900, 500], [888, 500], [876, 500], [864, 500], [852, 500], [841, 506], [830, 512], [819, 518], [808, 524], [105, 541]]);
+  const r = shotChanges(tip, 9, { from: 0, minSpeed: 8 });
+  assert.equal(r.start, 0);
+  assert.equal(r.changes.length, 1);
+  // The speed-up into a shot (19 units, then 74) is included: the leg starts before the first fast step.
+  const real = mk([[474, 393], [468, 392], [449, 395], [383, 430], [282, 475], [181, 520], [102, 543], [105, 541]]);
+  assert.equal(shotChanges(real, 6).start, 1);
 });
