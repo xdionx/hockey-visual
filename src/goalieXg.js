@@ -51,12 +51,26 @@ export function* goalieShots(pbp) {
   }
 }
 
-/** Per-goalie expected results: Map(goalieId -> { shots, goals, xga }), same shape as goalieExpected in xg.js. */
+/** The three areas the goalie card splits saves into: net front (inner plate), outer plate, perimeter (everything else). */
+export const GOALIE_AREAS = ['inner', 'outer', 'perim'];
+export const goalieArea = (x, y) => {
+  const a = plateArea(x, y);
+  return a === 'inner' || a === 'outer' ? a : 'perim';
+};
+// NHL save % by area, 2026-27 through Dec 8 (555 games, 30.7k shots on goal): plain saves / shots, not adjusted.
+export const AREA_SV_AVG = { inner: 0.803, outer: 0.832, perim: 0.950 };
+
+/**
+ * Per-goalie expected results: Map(goalieId -> { shots, goals, xga, areas }), same shape as goalieExpected in xg.js
+ * plus areas: { inner, outer, perim } each { shots, goals, xga }, so the card can show where GSAx came from.
+ */
 export function goalieExpectedCtx(pbp) {
   const out = new Map();
   for (const s of goalieShots(pbp)) {
-    const e = out.get(s.goalieId) ?? { shots: 0, goals: 0, xga: 0 };
+    const e = out.get(s.goalieId) ?? { shots: 0, goals: 0, xga: 0, areas: Object.fromEntries(GOALIE_AREAS.map((k) => [k, { shots: 0, goals: 0, xga: 0 }])) };
     e.shots++; if (s.goal) e.goals++; e.xga += s.p;
+    const a = e.areas[goalieArea(s.e.details.xCoord, s.e.details.yCoord)];
+    a.shots++; if (s.goal) a.goals++; a.xga += s.p;
     out.set(s.goalieId, e);
   }
   return out;
