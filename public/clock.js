@@ -1,7 +1,7 @@
 // Live game clock on the page: counts down a second at a time between refreshes and snaps back to the feed's
 // clock on each one. Intermissions count down the same way (the feed gives the break's clock, about 18:00).
 // Also keeps the clock log (when each clock reading arrived) that "Set from video clock" in delay.js uses.
-import { clockNow, clockLabel, logClock } from './src/liveClock.js';
+import { clockNow, clockLabel, clockStr, logClock, penaltyNow } from './src/liveClock.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const inSim = () => /[?&]sim\b/.test(location.search);
@@ -11,7 +11,7 @@ const anchors = new Map(); // gameId -> { key, t }
 function anchor(id, clock, seenAt) {
   const key = `${clock.n}|${clock.s}|${clock.run}|${clock.int}`;
   const a = anchors.get(String(id));
-  if (a?.key === key) return a.t;
+  if (a?.key === key) { a.c = clock; return a.t; }
   // Undelayed: start from when any page of this browser first saw the reading (shared clock log), so the
   // Scores page and the box score count from the same moment instead of each from its own refresh.
   let first = null;
@@ -20,7 +20,7 @@ function anchor(id, clock, seenAt) {
     if (e) first = e[0];
   }
   const t = Math.min(Date.now(), seenAt ?? first ?? Date.now());
-  anchors.set(String(id), { key, t });
+  anchors.set(String(id), { key, t, c: clock });
   return t;
 }
 
@@ -64,6 +64,15 @@ function tick() {
     const text = lab(c, clockNow(c, now - c.t));
     if (el.textContent !== text) el.textContent = text;
   }
+  // Penalty (situation) clocks run only while their game's clock runs, so they follow that clock's countdown.
+  for (const el of document.querySelectorAll('[data-pen]')) {
+    let p; try { p = JSON.parse(el.dataset.pen); } catch { continue; }
+    const a = anchors.get(p.id);
+    if (!a?.c || inSim()) continue;
+    const r = penaltyNow(p, clockNow(a.c, now - a.t));
+    const text = r == null ? el.textContent : clockStr(r);
+    if (el.textContent !== text) el.textContent = text;
+  }
 }
 let ticking = null;
 /** Start the once-a-second countdown (any page that shows live clocks). */
@@ -71,7 +80,7 @@ export function startClocks() {
   if (ticking || typeof document === 'undefined') return;
   ticking = setInterval(tick, 250); // 4x a second, so each second turns over close to on time
   const css = document.createElement('style');
-  css.textContent = `.live-clock { font-variant-numeric: tabular-nums; }
+  css.textContent = `.live-clock, .pen-clock { font-variant-numeric: tabular-nums; }
 .timeout-chip { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 1px 8px 1px 5px; border-radius: 999px;
   background: #f59e0b; color: #111; font: 700 12px/1.6 Inter, system-ui, sans-serif; letter-spacing: .02em; white-space: nowrap; vertical-align: middle; }
 .timeout-chip.tv { background: #334155; color: #e8edf5; }

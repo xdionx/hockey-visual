@@ -57,6 +57,14 @@ export function clockNow(clock, elapsedMs, maxMs = 20_000) {
   const gone = ticking ? Math.min(Math.max(0, elapsedMs), clock.int ? Math.max(maxMs, 60_000) : maxMs) / 1000 : 0;
   return Math.max(0, Math.ceil(clock.s - gone - 1e-9));
 }
+/**
+ * The penalty (situation) clock now: it only runs while the game clock runs, so it drops by however much the game
+ * clock has dropped since the reading. pen = { r: penalty seconds left, s: game clock seconds at that reading }.
+ */
+export function penaltyNow(pen, clockSecs) {
+  if (!pen || pen.r == null || pen.s == null || clockSecs == null) return pen?.r ?? null;
+  return Math.max(0, pen.r - Math.max(0, pen.s - clockSecs));
+}
 /** "2nd 12:34", "2nd Intermission 14:02" */
 export function clockLabel(clock, secs) {
   if (clock.int) return `${clock.p} Intermission${secs > 0 ? ` ${clockStr(secs)}` : ''}`;
