@@ -78,3 +78,11 @@ export function projectBand(data, group, idx, fromAge, level, toAge) {
 export const seasonGames = (season) => ({ 20122013: 48, 20192020: 70, 20202021: 56 })[season] ?? 82;
 /** A season where he played under 90% of the games (injury or suspension usually); never for the season in progress. */
 export const missedGames = (season, gp, current) => season !== current && gp < 0.9 * seasonGames(season);
+
+/** Defensemen in the top 10% of NHL D by Defense rating (dimpact file with drt): { id, rank, n, label } or null. */
+export function eliteDefender(file, id) {
+  const p = file?.players?.[id], n = file?.league?.nDrt, rank = p?.rk?.drt;
+  if (!p || !n || !rank || rank > Math.ceil(n * 0.1)) return null;
+  const sfx = (k) => (k % 100 >= 11 && k % 100 <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' })[k % 10] ?? 'th');
+  return { id, rank, n, label: `${rank}${sfx(rank)} of ${n} NHL D in Defense rating` };
+}

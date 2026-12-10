@@ -12,7 +12,8 @@ import { leagueGoalies, teamGameIds, startFromGame } from '../src/goalieCard.js'
 import { installTips } from './tips.js';
 import { skaterCard } from '../src/skaterCard.js';
 import { athleticSection } from './athletic.js';
-import { agingSection, goalieAgingSection, installAging } from './aging.js';
+import { agingSection, goalieAgingSection, showElite } from './aging.js';
+import { eliteDefender } from '../src/agingBands.js';
 import { skaterSections, loadPlayerLog, loadSkaterGames, loadClips, loadSeasonClips, clipsHtml, lastGamesSection, rangeToggle as skRange, tabsHtml, tabOrder, TAB_OF } from './skater.js';
 import { goalieSections, lastStartsSection, navHtml, rangeToggle } from './goalie.js';
 import { combineSeasons, goalieLine } from '../src/player.js';
@@ -21,7 +22,6 @@ import { goalieRating, W } from '../src/predict.js';
 const id = new URLSearchParams(location.search).get('id');
 const main = document.querySelector('#player');
 installPlayerLinks();
-installAging();
 initVideo(main);
 
 const initials = (n) => String(n ?? '?').split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
@@ -323,6 +323,7 @@ async function load() {
     // Defensive impact (defensemen, regular season) arrives on its own too.
     if (isD && !v.playoffs) getStatic(`seasons/${v.season}-dimpact.json`).then((f) => {
       const host = main.querySelector('#sk-dimp');
+      if (host && getStatsType() === type) showElite(eliteDefender(f, p.id));
       if (host && getStatsType() === type) host.innerHTML = dImpactSection(f, p.id, Object.fromEntries(Object.entries(v.file?.players ?? {}).map(([k, x]) => [k, x.n])));
     }).catch(() => {});
     // EDGE tracking arrives on its own so a slow call never holds up the card (regular season only: EDGE is season to date).
