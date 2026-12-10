@@ -10,12 +10,12 @@ test('Team stats order and rows Dion set', () => {
     shots: [{ team: 'away', sit: '1551', homePlate: true }, { team: 'away', sit: '1451' }, { team: 'home', sit: '1551' }, { team: 'away', sit: '1551' }],
   };
   const rows = teamStatRows(game);
-  assert.deepEqual(rows.map((r) => r.key), ['sog', 'sat', 'momentumControl', 'sat5', 'plate', 'xg', 'faceoffWinningPctg', 'ppTime', 'powerPlay', 'pim', 'blockedShots', 'shPct']);
+  assert.deepEqual(rows.map((r) => r.key), ['sog', 'sat', 'momentumControl', 'sat5', 'plate', 'xg', 'faceoffWinningPctg', 'ppTime', 'pim', 'blockedShots', 'shPct']);
   const by = Object.fromEntries(rows.map((r) => [r.key, r]));
   assert.deepEqual([by.sat.away, by.sat.home], ['3', '1']);
   assert.deepEqual([by.sat5.away, by.sat5.home], ['66.7%', '33.3%']);
   assert.deepEqual([by.plate.away, by.plate.home], ['1', '0']);
-  assert.equal(by.powerPlay.label, 'Power play conversion');
+  assert.deepEqual([by.ppTime.away, by.ppTime.home], ['1 (1)', '1 (1)']);
 });
 
 test('5v5 SAT on older saved shots leaves out power play stretches', () => {

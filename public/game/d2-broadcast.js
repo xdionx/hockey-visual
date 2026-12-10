@@ -196,11 +196,13 @@ export function teamStatRows(game) {
     if (tot) rows.push(pair('sat5', '5v5 SAT%', (100 * ev.away) / tot, (100 * ev.home) / tot, (v) => `${v.toFixed(1)}%`));
     rows.push(pair('plate', 'Home plate attempts', plate.away, plate.home));
   }
+  // Power play conversion rides along with the time: "2:20 (2/2)".
+  const ppg = rows.find((s) => s.key === 'powerPlay');
   const hasTime = rows.some((s) => s.key === 'ppTime');
   const rank = (k) => { const i = STAT_ORDER.indexOf(k); return i < 0 ? STAT_ORDER.length : i; };
   return rows
-    .filter((s) => !DROP.has(s.key))
-    .map((s) => (s.key === 'powerPlay' && hasTime ? { ...s, label: 'Power play conversion' } : s))
+    .filter((s) => !DROP.has(s.key) && !(s.key === 'powerPlay' && hasTime))
+    .map((s) => (s.key === 'ppTime' && ppg ? { ...s, away: `${s.away} (${ppg.away})`, home: `${s.home} (${ppg.home})` } : s))
     .map((s, i) => ({ s, i }))
     .sort((x, y) => rank(x.s.key) - rank(y.s.key) || x.i - y.i)
     .map((x) => x.s);
