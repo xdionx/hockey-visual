@@ -1,7 +1,8 @@
 // Design 4 "Analytics": shot map, shot-attempt flow and heat-mapped player stats.
 // Inspired by HockeyStats and NHL EDGE style analytics pages.
 import { iceKey, ICE_CREDIT } from './rink.js';
-import { hero, statBars, scoringCards, stars } from './d2-broadcast.js';
+import { hero, statBars, stars } from './d2-broadcast.js';
+import { scoringTimeline } from './d4-timeline.js';
 import { colors, header as secHeader, lineScore } from './d6-story.js';
 import { ZONES, faceoffLine, esc, logo, teamColors, statusText, statusHtml, prettyDate, allSkaters, allGoalies, pct, signed, rinkMarkup, shotMark, elapsed, headshot, on, morphInner, goalieXg, fold, onColor, decisionLabel } from './core.js';
 
@@ -372,7 +373,7 @@ function numbered(list) {
 export default {
   id: 'analytics',
   name: 'Game Stats',
-  inspiration: 'Three stars, scoring plays, team stats, shot map and the skater and goalie box score',
+  inspiration: 'Three stars, scoring and penalties, team stats, shot map and the skater and goalie box score',
   classes: 'd-story d-broadcast d-analytics d-scorecards',
   render(game) {
     const c = colors(game);
@@ -382,7 +383,7 @@ export default {
       ${started ? `
       ${numbered([
         ['stars', 'Three stars', stars(game)],
-        ['scoring', 'Scoring plays', scoringCards(game, c)],
+        ['scoring', 'Scoring and penalties', scoringTimeline(game, c)],
         ['team', 'Team stats', statBars(game, c, { periods: true })],
         ['shots', 'Shot map', shotMap(game, c), 'Switch between every attempt and the zone map.'],
         ['box', 'Box score', `${lineScore(game, c)}${heatTable(game, c)}${goalieTable(game, c)}`],
