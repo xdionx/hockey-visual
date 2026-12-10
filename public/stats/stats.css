@@ -92,3 +92,18 @@
 .pc-table.ms-pin2 th:nth-child(2), .pc-table.ms-pin2 td:nth-child(2) { position: sticky; left: 34px; z-index: 2; background: #111827; box-shadow: 1px 0 0 #1f2937; }
 .pc-table.ms-pin:not(.ms-pin2) th:first-child, .pc-table.ms-pin:not(.ms-pin2) td:first-child { box-shadow: 1px 0 0 #1f2937; }
 .ms-gtable.ms-pin .gt-avg td:first-child, .ms-gtable.ms-pin .gt-avg td:nth-child(2) { background: #0d1524; }
+
+/* Navigation: four groups on top, the sub-pages of the open group below. Sticks under the site menu. */
+.ms-views { position: sticky; top: 103px; z-index: 12; background: color-mix(in srgb, var(--page) 94%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.ms-l1 { display: flex; max-width: 1100px; margin: 0 auto; padding: 0 16px; }
+.ms-l1 a { flex: 1; text-align: center; padding: 12px 8px; border-bottom: 3px solid transparent; color: var(--mute); text-decoration: none; font: 700 17px "Barlow Condensed", sans-serif; letter-spacing: .07em; text-transform: uppercase; white-space: nowrap; }
+.ms-l1 a:hover { color: var(--ink); }
+.ms-l1 a[aria-current="page"] { color: var(--ink); border-bottom-color: #e11d48; }
+.ms-l2 { display: flex; gap: 6px; max-width: 1100px; margin: 0 auto; padding: 8px 16px 10px; overflow-x: auto; scrollbar-width: none; }
+.ms-l2 a { flex: none; padding: 6px 13px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--mute); text-decoration: none; font-size: 13px; font-weight: 600; }
+.ms-l2 a:hover { color: var(--ink); border-color: #38bdf8; }
+.ms-l2 a[aria-current="page"] { background: var(--ink); border-color: var(--ink); color: #0a0e17; }
+@media (max-width: 640px) { .ms-l1 { padding: 0 8px; } .ms-l1 a { padding: 11px 2px; font-size: 15px; letter-spacing: .03em; } }
+@media (max-width: 640px) { .ms-hero { padding-top: 10px; } .ms-hero h1 { font-size: 34px; } .ms-hero p { display: none; } }
+/* Phone: the site menu already has a way back, so drop the second bar and let the tabs stick right under the menu. */
+@media (max-width: 640px) { .ms-page > header.bar { display: none; } .ms-views { top: 54px; } }

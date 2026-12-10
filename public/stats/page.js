@@ -17,6 +17,10 @@ import { getStatic } from '../data.js';
 installPlayerLinks();
 const main = document.querySelector('#stats');
 const params = new URLSearchParams(location.search);
+// Which card this page shows (stats.html?sec=...): src/statsNav.js lists them. Default is the Players leaderboard.
+const SECS = ['players', 'goalies', 'scoring', 'finishing', 'teams', 'wins', 'seasons', 'market', 'versions'];
+const sec = SECS.includes(params.get('sec')) ? params.get('sec') : 'players';
+const secQ = sec === 'players' ? '' : `&sec=${sec}`;
 
 const C = { ng: '#0b9bd9', sat: '#d97706', mom: '#8b5cf6' };
 const NAMES = { ng: 'Momentum, goals left out', mom: 'Momentum, all pushes', sat: 'Shot attempts (SAT)', home: 'Home team' };
@@ -62,7 +66,7 @@ function chips(list, selected, type) {
       return `<span class="ms-chip ms-off" title="${why}">${label}</span>`;
     }
     const tip = state === 'partial' ? ' title="Still being built: numbers so far"' : state === 'current' ? ' title="Season in progress"' : '';
-    return `<a class="ms-chip ${state === 'partial' ? 'ms-part' : ''}" href="?season=${season}${playoffs ? '&type=playoffs' : ''}"${season === selected ? ' aria-current="true"' : ''}${tip}>${label}${state === 'partial' ? '<i>*</i>' : ''}</a>`;
+    return `<a class="ms-chip ${state === 'partial' ? 'ms-part' : ''}" href="?season=${season}${playoffs ? '&type=playoffs' : ''}${secQ}"${season === selected ? ' aria-current="true"' : ''}${tip}>${label}${state === 'partial' ? '<i>*</i>' : ''}</a>`;
   }).join('')}</nav>`;
 }
 
@@ -361,7 +365,7 @@ function trendsCard(list) {
       ${have.map((s, i) => (s.model.wins[k].pct == null ? '' : `<g class="ms-hit"><circle cx="${X(i)}" cy="${Y(s.model.wins[k].pct)}" r="10" fill="transparent"/><circle cx="${X(i)}" cy="${Y(s.model.wins[k].pct)}" r="4" fill="${C[k]}" stroke="#111827" stroke-width="2"/><title>${fmt.season(s.season)}, ${NAMES[k]}: ${pct(s.model.wins[k].pct)}${s.state === 'partial' || s.state === 'current' ? ' (so far)' : ''}</title></g>`)).join('')}`;
   };
   const xl = have.map((s, i) => `<text class="ms-ax" x="${X(i)}" y="${H - pad.b + 16}" text-anchor="middle">${String(s.season).slice(2, 4)}-${String(s.season).slice(6, 8)}${s.state === 'partial' ? '*' : ''}</text>`).join('');
-  const rows = list.filter((s) => s.model?.games).map((s) => `<tr><td class="l"><a href="?season=${s.season}">${fmt.season(s.season)}</a>${s.state === 'partial' ? ' *' : s.state === 'current' ? ' <small>now</small>' : ''}</td><td>${s.model.games}</td>
+  const rows = list.filter((s) => s.model?.games).map((s) => `<tr><td class="l"><a href="?season=${s.season}${secQ}">${fmt.season(s.season)}</a>${s.state === 'partial' ? ' *' : s.state === 'current' ? ' <small>now</small>' : ''}</td><td>${s.model.games}</td>
     <td class="pc-o">${pct(s.model.wins.ng.pct)}</td><td>${pct(s.model.wins.sat.pct)}</td><td>${pct(s.model.wins.mom.pct)}</td><td>${pct(s.model.wins.home.pct)}</td>
     <td class="pc-o">${r2(s.model.fit.ng)}</td><td>${r2(s.model.fit.sat)}</td><td class="pc-o">${r2(s.model.predictive?.ng)}</td><td>${r2(s.model.predictive?.sat)}</td>
     <td>${fmt.dec(s.model.league.momPerTeamGame, 1)}</td><td>${fmt.dec(s.model.league.satPerTeamGame, 1)}</td></tr>`).join('');
@@ -522,30 +526,32 @@ function render() {
   const head = `<section class="ms-hero"><span class="pc-kicker">Our model${total?.v ? ` v${total.v}` : ''} · ${playoffs ? 'playoffs' : 'regular season'}</span><h1>Momentum <b>stats</b></h1>
     <p>How the momentum model rates players and teams, and how well it lines up with winning, ${playoffs ? 'playoff run by playoff run' : 'season by season'}.</p>${typeToggle(type, 'ms-type')}${chips(list, season, type)}</section>`;
   // The sportsbook and model-version cards are about the regular season only.
-  const regularOnly = playoffs ? '' : `${marketCard(state.odds)}${labCard(state.lab, state.labView)}`;
+  const regularOnly = (card) => (playoffs ? '<section class="pc-card"><p class="pq-note">This section covers the regular season only. Switch to Regular season above.</p></section>' : card);
   if (!total) {
     const why = playoffs
       ? (list.some((s) => s.total) ? `No ${fmt.season(season)} playoff games in our data yet.` : 'No playoff seasons built yet. Playoffs are rebuilt from the NHL play-by-play a few seasons at a time.')
       : `${fmt.season(season)} hasn't been built yet. Seasons are rebuilt from the NHL play-by-play a few at a time; pick another season above.`;
-    main.innerHTML = `${head}<section class="pc-card"><p class="pq-note">${why}</p></section>${list.some((s) => s.total) ? trendsCard(list) : ''}${regularOnly}`;
+    const whole = { seasons: () => trendsCard(list), market: () => regularOnly(marketCard(state.odds)), versions: () => regularOnly(labCard(state.lab, state.labView)) }[sec];
+    main.innerHTML = `${head}${whole ? whole() : `<section class="pc-card"><p class="pq-note">${why}</p></section>`}`;
     return;
   }
   const m = sel.model;
   const banner = sel.state === 'partial'
     ? `<p class="ms-banner">${fmt.season(season)}${playoffs ? ' playoffs are' : ' is'} still being built: <b>${total.games}</b> of about ${playoffs ? '85' : '1,300'} games so far. The numbers will move as the rest arrive.</p>`
     : sel.state === 'current' ? `<p class="ms-banner ms-now">${playoffs ? 'Playoffs' : 'Season'} in progress: <b>${total.games}</b> finished games.</p>` : '';
+  const cards = {
+    players: () => playersCard(total, pos, showAll, state.team, state.minGp),
+    goalies: () => goalieCard(total, state),
+    scoring: () => scoringCard(total, state.scoPos, state.scoAll, state.scoTeam),
+    finishing: () => finishingCard(total, m, state.finView, state.finPos, state.finAll, state.finTeam),
+    teams: () => teamsCard(m, total),
+    wins: () => `${modelCard(m, season, sel.state, playoffs)}${m.games ? card('Win % by share of the game', 'does a bigger edge mean more wins?', `${binsChart(m.bins)}<p class="pq-note">Every game counts twice, once from each side. A model that works climbs from left to right; a steeper climb means it separates winners from losers better.</p>${binsTable(m.bins)}`) : ''}`,
+    seasons: () => trendsCard(list),
+    market: () => regularOnly(marketCard(state.odds)),
+    versions: () => regularOnly(labCard(state.lab, state.labView)),
+  };
   main.innerHTML = `${head}${banner}
-    <div class="pc-cols">
-      ${modelCard(m, season, sel.state, playoffs)}
-      ${m.games ? card('Win % by share of the game', 'does a bigger edge mean more wins?', `${binsChart(m.bins)}<p class="pq-note">Every game counts twice, once from each side. A model that works climbs from left to right; a steeper climb means it separates winners from losers better.</p>${binsTable(m.bins)}`) : ''}
-      ${teamsCard(m, total)}
-      ${playersCard(total, pos, showAll, state.team, state.minGp)}
-      ${finishingCard(total, m, state.finView, state.finPos, state.finAll, state.finTeam)}
-      ${scoringCard(total, state.scoPos, state.scoAll, state.scoTeam)}
-      ${goalieCard(total, state)}
-      ${trendsCard(list)}
-      ${regularOnly}
-    </div>`;
+    <div class="pc-cols">${cards[sec]()}</div>`;
   makeSortable(main);
 }
 
@@ -571,6 +577,7 @@ const redrawFin = () => { const sel = selected(); swapCard('.ms-fin-card', finis
 function syncUrl() {
   const q = new URLSearchParams({ season: state.season });
   if (state.type === 'playoffs') q.set('type', 'playoffs');
+  if (sec !== 'players') q.set('sec', sec);
   if (state.team) q.set('team', state.team);
   if (state.minGp) q.set('gp', String(state.minGp));
   if (state.finTeam) q.set('finteam', state.finTeam);
