@@ -520,6 +520,7 @@ export function shotList(pbp, awayId, roster) {
       shotType: d.shotType ?? null,
       zone: shotZone(shooterTeam, x, y),
       homePlate: inHomePlate(x, y),
+      sit: e.situationCode ?? null, // away goalie, away skaters, home skaters, home goalie: '1551' = 5v5
     });
   }
   return out;
