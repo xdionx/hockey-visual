@@ -491,46 +491,6 @@ main { padding: 0 0 48px; }
 .b-viz svg { width: 18px; height: 18px; }
 .b-viz:hover, .b-viz:focus-visible { background: var(--b-accent, #e11d48); }
 .lb-frame.embed iframe { background: #fff; }
-/* Goal replay in the lightbox */
-.lb-frame.replay { aspect-ratio: auto; background: #0f1419; padding: 8px; }
-.lb-head h2.rp-title { white-space: normal; display: flex; flex-direction: column; gap: 1px; line-height: 1.25; }
-.rp-t1 { font-size: 17px; font-weight: 400; }
-.rp-t1 b { font-weight: 800; }
-.rp-t2 { font-size: 13px; font-weight: 400; color: #cbd5e1; }
-.rp-clock-row { display: flex; justify-content: center; margin-bottom: 8px; }
-.rp-clock { font: 700 26px ui-monospace, Menlo, monospace; background: #111827; color: #fff; border-radius: 10px; padding: 4px 18px; min-width: 7ch; text-align: center; }
-.rp-clock.done { color: #ffd23f; }
-.rp-stage { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: stretch; }
-.rp-stage .rp-canvas { grid-column: 2; align-self: center; }
-.rp-panel { width: 176px; background: #1a222d; border-radius: 10px; overflow: hidden; align-self: center; padding-bottom: 4px; }
-.rp-ph { padding: 7px 10px; font-weight: 700; font-size: 13px; color: #fff; text-transform: uppercase; letter-spacing: .03em; }
-.rp-row { display: flex; gap: 10px; align-items: center; padding: 4px 8px; }
-.rp-row.rp-scorer { background: rgba(255, 210, 63, .22); }
-.rp-row.rp-assist { background: rgba(232, 166, 0, .12); }
-.rp-av { position: relative; flex: none; width: 38px; height: 38px; border-radius: 50%; background: #d5dbe3; box-shadow: 0 0 0 2px var(--tc), 0 0 0 3px #fff; margin: 3px 2px 3px 4px; }
-/* Head-and-shoulders placeholder, only when there is no photo (the NHL headshots are cut-outs, so it would show through behind the head). */
-.rp-av.np { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='15' r='7' fill='%238f9bad'/%3E%3Cellipse cx='20' cy='38' rx='15' ry='11' fill='%238f9bad'/%3E%3C/svg%3E") center / cover; }
-.rp-av.g { border-radius: 9px; }
-.rp-av.sc { box-shadow: 0 0 0 2px #ffd23f, 0 0 0 3px #fff; }
-.rp-face { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
-/* Zoomed in on the face: the NHL headshot shows head and shoulders, so scale it up around the face, leaving a margin so the head doesn't touch the ring. */
-.rp-face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center top; transform: scale(1.7) translateY(2%); transform-origin: 50% 34%; }
-.rp-av b { position: absolute; right: -8px; top: -8px; min-width: 18px; padding: 1px 4px; border-radius: 10px; background: #111; color: #fff; border: 2px solid #fff; font-size: 11px; line-height: 14px; text-align: center; }
-.rp-nm { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
-.rp-nm b { font-size: 13px; color: #f1f5f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rp-nm i { font-style: normal; font-size: 11px; color: #94a3b8; }
-@media (max-width: 760px) {
-  .rp-stage { grid-template-columns: 1fr 1fr; }
-  .rp-stage .rp-canvas { grid-column: 1 / -1; grid-row: 1; }
-  .rp-panel { width: auto; align-self: start; }
-}
-.rp-canvas { display: block; width: 100%; height: auto; border-radius: 10px; }
-.rp-bar { display: flex; gap: 10px; align-items: center; margin-top: 8px; font-size: 13px; }
-.rp-bar input[type=range] { flex: 1; min-width: 0; }
-.rp-bar button, .rp-bar select { background: #1e293b; color: #fff; border: 0; border-radius: 8px; padding: 6px 12px; font: inherit; }
-.rp-bar label { display: flex; gap: 4px; align-items: center; white-space: nowrap; }
-.rp-msg { color: #cbd5e1; padding: 24px 12px; text-align: center; }
-.rp-msg a { color: #93c5fd; }
 @media (max-width: 640px) { .b-viz { width: 30px; height: 30px; } }
 .a-zone-tables { overflow-x: auto; }
 @media (max-width: 640px) { .a-zt th, .a-zt td { padding: 6px 3px; font-size: 11px; } }
@@ -1190,11 +1150,6 @@ main { padding: 0 0 48px; }
 .a-zone-n.zero.dk, .a-zone-l.zero.dk { fill: rgba(15,23,42,.5); }
 .a-zone-n.dk .a-zone-g { fill: #a16207; }
 
-/* Share a goal replay */
-.lb-head .lb-share { width: auto; height: auto; border-radius: 8px; padding: 5px 12px; font-size: 13px; font-weight: 600; background: #e11d48; }
-.lb-head .lb-share[hidden] { display: none; }
-.hv-toast { position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 20px); z-index: 10000; background: #111827; color: #fff; border: 1px solid #334155; border-radius: 10px; padding: 9px 16px; font-size: 14px; opacity: 0; transition: .25s; pointer-events: none; }
-.hv-toast.on { opacity: 1; transform: translate(-50%, 0); }
 /* Standalone replay page (replay.html) */
 .rpp { max-width: 1100px; margin: 0 auto; padding: 12px 12px 40px; }
 .rpp h1 { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 10px; font-size: 14px; font-weight: 400; line-height: 1.25; }

@@ -161,6 +161,7 @@ function normalizeGoal(goal, gameType) {
   return {
     period: displayPeriod(periodLabel(goal.periodDescriptor), gameType),
     periodName: periodName(goal.periodDescriptor, gameType),
+    periodNumber: goal.periodDescriptor?.number ?? null,
     time: (goal.timeInPeriod ?? '').replace(/^0(?=\d:)/, ''),
     team: goal.teamAbbrev,
     scorer: { id: goal.playerId, name: t(goal.name), firstName: t(goal.firstName), lastName: t(goal.lastName), goalsToDate: goal.goalsToDate ?? null, mugshot: goal.mugshot ?? null },

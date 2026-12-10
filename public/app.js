@@ -1,5 +1,7 @@
 import { getData, getStatic, LIVE_REFRESH_MS, live, later, cancelLater } from './data.js';
 import { teamLink, teamColors, strengthBadge, onColor, lineCompareHtml } from './game/core.js';
+import { iceKey } from './game/rink.js';
+import { loadReplay, mountReplay, replayHead, replayTitleHtml, shareReplay } from './game/replay.js';
 import { teamAudio, radioOpen } from './horn.js'; // horn.js also watches for goals in games with a horn on, on every page
 import { getDelay, delayScores, delayButton, onDelayChange, delayable } from './delay.js';
 import { clockSpan, startClocks } from './clock.js';
@@ -241,12 +243,26 @@ const fmtGsax = (v) => (v == null ? '' : `(${v > 0 ? '+' : v < 0 ? '−' : ''}${
 
 const playIcon = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.5v9l8-4.5z" fill="currentColor"/></svg>';
 
-/** Link attributes that open a goal in the video lightbox (same as the other video links). */
-function goalAttrs(game, g) {
+// The goal replay (puck and player tracking) usually comes out before the highlight video:
+// until the video arrives, the goal's button opens the replay instead.
+const replayIcon = '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="12" r="2" fill="currentColor"/><path d="M11 12h6" stroke="currentColor" stroke-width="2" stroke-dasharray="2 2"/></svg>';
+
+/** This goal's replay id ("<gameId>/<eventId>") once its tracking is out, from the per-game SAT feed. */
+function goalReplay(game, g) {
+  if (g.period === 'SO') return null;
+  return satAt(game.id)?.goals?.find((x) => x.period === g.periodNumber && x.time === g.time)?.replay ?? null;
+}
+
+/** How a goal opens: { attrs, icon }. The video when it's out, else the goal replay, else nothing. */
+function goalPlay(game, g) {
   const title = `${g.team} · ${g.scorer.name} (${g.period === 'SO' ? 'SO' : `${g.time} ${g.periodName}`})`;
-  return g.highlight
-    ? `href="${esc(g.highlight)}"${g.highlightId ? ` data-video-id="${esc(g.highlightId)}" data-video-title="${esc(title)}"` : ' target="_blank" rel="noopener"'} aria-label="Watch ${esc(g.scorer.name)}'s goal"`
-    : '';
+  if (g.highlight) {
+    return { icon: playIcon, attrs: `href="${esc(g.highlight)}"${g.highlightId ? ` data-video-id="${esc(g.highlightId)}" data-video-title="${esc(title)}"` : ' target="_blank" rel="noopener"'} aria-label="Watch ${esc(g.scorer.name)}'s goal"` };
+  }
+  const replay = goalReplay(game, g);
+  if (!replay) return { icon: '', attrs: '' };
+  const [gid, ev] = replay.split('/');
+  return { icon: replayIcon, attrs: `href="replay.html?game=${esc(gid)}&amp;goal=${esc(ev)}" data-goal-replay="${esc(replay)}" data-goal-time="${esc(g.time)}" data-goal-team="${esc(g.team)}" data-goal-period="${esc(g.period)}" title="Goal replay (the video isn't out yet)" aria-label="Watch the replay of ${esc(g.scorer.name)}'s goal"` };
 }
 
 /** Period as 1st / 2nd / 3rd (OT and SO stay as they are). */
@@ -280,7 +296,7 @@ function runningScore(game, g) {
 
 /** A goal chip for the scrolling strip: scorer, when, assists; opens the clip. */
 function goalChip(game, g, tc) {
-  const attrs = goalAttrs(game, g);
+  const { attrs, icon } = goalPlay(game, g);
   const color = tc[sideOf(game, g.team)];
   const so = g.period === 'SO';
   const nth = nthInGame(game, g);
@@ -289,13 +305,13 @@ function goalChip(game, g, tc) {
   const tag = attrs ? 'a' : 'div';
   const logo = game[sideOf(game, g.team)]?.logo;
   const face = `<span class="gc-face"><span class="mug"><b>${esc(initials(g))}</b>${g.scorer.mugshot ? `<img src="${esc(g.scorer.mugshot)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>${logo ? `<span class="logo"><img src="${esc(logo)}" alt="" loading="lazy" onerror="this.parentNode.remove()"></span>` : ''}</span>`;
-  return `<${tag} class="gc${attrs ? ' has-play' : ''}"${attrs ? ` ${attrs}` : ''} style="--team:${color}">${face}<span class="gc-txt"><span class="nm"><b>${esc(g.scorer.lastName || g.scorer.name)}${g.scorer.goalsToDate != null ? ` <span class="cnt">(${g.scorer.goalsToDate})</span>` : ''}</b>${runningScore(game, g)}</span><small>${esc(when)}${strengthTags(g).map((t) => ` <em class="st">${t}</em>`).join('')}${nth ? ` <em class="nth">${nthLabel(nth)}</em>` : ''}</small><small class="al">${assists}</small></span>${attrs ? `<span class="gc-play">${playIcon}</span>` : ''}</${tag}>`;
+  return `<${tag} class="gc${attrs ? ' has-play' : ''}"${attrs ? ` ${attrs}` : ''} style="--team:${color}">${face}<span class="gc-txt"><span class="nm"><b>${esc(g.scorer.lastName || g.scorer.name)}${g.scorer.goalsToDate != null ? ` <span class="cnt">(${g.scorer.goalsToDate})</span>` : ''}</b>${runningScore(game, g)}</span><small>${esc(when)}${strengthTags(g).map((t) => ` <em class="st">${t}</em>`).join('')}${nth ? ` <em class="nth">${nthLabel(nth)}</em>` : ''}</small><small class="al">${assists}</small></span>${attrs ? `<span class="gc-play${icon === replayIcon ? ' rp' : ''}">${icon}</span>` : ''}</${tag}>`;
 }
 
 /** A goal tile: who, assists, the running score and a play button. */
 function goalTile(game, g, tc) {
   const side = sideOf(game, g.team);
-  const attrs = goalAttrs(game, g);
+  const { attrs, icon } = goalPlay(game, g);
   const so = g.period === 'SO';
   const assists = so ? '' : g.assists.length ? g.assists.map(assistText).join(', ') : 'Unassisted';
   const count = g.scorer.goalsToDate != null ? ` <small>(${g.scorer.goalsToDate})</small>` : '';
@@ -306,7 +322,7 @@ function goalTile(game, g, tc) {
   return `<${attrs ? 'a' : 'div'} class="gt"${attrs ? ` ${attrs}` : ''} style="--team:${tc[side]};--on:${onColor(tc[side])}">
     <span class="gt-face"><span class="gt-mug">${mug}<b>${esc(initials(g))}</b></span>${game[side]?.logo ? `<span class="logo"><img src="${esc(game[side].logo)}" alt="" loading="lazy" onerror="this.parentNode.remove()"></span>` : ''}</span>
     <span class="gt-who"><strong>${esc(g.scorer.name)}${count}${tags}</strong>${assists ? `<em>${assists}</em>` : ''}<small>${meta}</small></span>
-    ${attrs ? `<span class="gt-play">${playIcon}</span>` : ''}
+    ${attrs ? `<span class="gt-play${icon === replayIcon ? ' rp' : ''}">${icon}</span>` : ''}
   </${attrs ? 'a' : 'div'}>`;
 }
 
@@ -323,6 +339,7 @@ const lightbox = $('#lightbox');
 const lightboxFrame = $('#lightbox-frame');
 
 function openVideo(link) {
+  resetLightbox();
   lightboxFrame.innerHTML = `<iframe src="${BRIGHTCOVE_PLAYER}?videoId=${encodeURIComponent(link.dataset.videoId)}&autoplay=true"
     title="${esc(link.dataset.videoTitle)}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
   $('#lightbox-title').textContent = link.dataset.videoTitle;
@@ -330,7 +347,52 @@ function openVideo(link) {
   lightbox.showModal();
 }
 
+/** Put the lightbox back to plain video (a goal replay adds a two-line title, a Share button and its own frame style). */
+function resetLightbox() {
+  lightboxFrame.classList.remove('replay');
+  $('#lightbox-title').classList.remove('rp-title');
+  const sh = lightbox.querySelector('.lb-share'); if (sh) sh.hidden = true;
+}
+
+// A goal replay before the video is out: the same player as the Game page, built from the game's box score.
+let replayGen = 0, stopReplay = null;
+async function openReplay(link) {
+  const replayId = link.dataset.goalReplay, gameId = replayId.split('/')[0];
+  const ttl = $('#lightbox-title');
+  resetLightbox();
+  lightboxFrame.classList.add('replay');
+  lightboxFrame.innerHTML = '<p class="rp-msg">Loading replay…</p>';
+  ttl.textContent = 'Goal replay';
+  $('#lightbox-nhl').href = `https://www.nhl.com/ppt-replay/goal/${replayId}`;
+  lightbox.showModal();
+  const gen = ++replayGen;
+  try {
+    const [game, data] = await Promise.all([getData(`games/${gameId}.json`), loadReplay(replayId)]);
+    if (gen !== replayGen || !lightbox.open) return;
+    // The box score can lag the play-by-play by a few seconds: find the goal by its replay id, else by when it was scored.
+    const goals = game?.scoring ?? [];
+    const g = goals.find((x) => x.replay === replayId) ?? goals.find((x) => x.time === link.dataset.goalTime && x.team === link.dataset.goalTeam && String(x.period) === link.dataset.goalPeriod);
+    if (!g) throw new Error('goal not found');
+    const head = replayHead(game, g), c = teamColors(game, { dark: true });
+    ttl.innerHTML = replayTitleHtml(head); ttl.classList.add('rp-title');
+    let share = lightbox.querySelector('.lb-share');
+    if (!share) { share = document.createElement('button'); share.type = 'button'; share.className = 'lb-share'; share.textContent = 'Share'; lightbox.querySelector('.lb-head').insertBefore(share, $('#lightbox-nhl')); }
+    share.hidden = false; share.onclick = () => shareReplay(replayId, head);
+    const roster = ['away', 'home'].flatMap((s) => ['forwards', 'defense', 'goalies'].flatMap((k) => game.players?.[s]?.[k] ?? [])).map((p) => [p.id, p.name, p.position, p.headshot ?? null]);
+    lightboxFrame.innerHTML = '';
+    stopReplay = mountReplay(lightboxFrame, data, {
+      ice: iceKey(game), scorerId: g.scorer.id, colors: { [game.away.abbrev]: c.away, [game.home.abbrev]: c.home },
+      names: [[g.scorer.id, g.scorer.name], ...g.assists.map((a) => [a.id, `${a.name} (A)`])], roster, head,
+    });
+  } catch {
+    if (gen !== replayGen) return;
+    lightboxFrame.innerHTML = `<p class="rp-msg">The replay isn't available yet. <a href="https://www.nhl.com/ppt-replay/goal/${esc(replayId)}" target="_blank" rel="noopener">Try NHL.com</a></p>`;
+  }
+}
+
 gamesEl.addEventListener('click', (e) => {
+  const rp = e.target.closest('a[data-goal-replay]');
+  if (rp && !(e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0)) { e.preventDefault(); openReplay(rp); return; }
   const link = e.target.closest('a[data-video-id]');
   if (!link || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
   e.preventDefault();
@@ -338,7 +400,7 @@ gamesEl.addEventListener('click', (e) => {
 });
 $('#lightbox-close').addEventListener('click', () => lightbox.close());
 lightbox.addEventListener('click', (e) => e.target === lightbox && lightbox.close()); // backdrop
-lightbox.addEventListener('close', () => { lightboxFrame.innerHTML = ''; }); // stops playback
+lightbox.addEventListener('close', () => { replayGen++; stopReplay?.(); stopReplay = null; lightboxFrame.innerHTML = ''; resetLightbox(); }); // stops playback
 
 function teamBlock(game, side, tc, big) {
   const team = game[side];
