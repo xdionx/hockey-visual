@@ -60,6 +60,8 @@ export function normalizePlayer(raw) {
     shoots: raw.shootsCatches ?? null,
     draft: draft ? { year: draft.year, team: draft.teamAbbrev, round: draft.round, pick: draft.pickInRound, overall: draft.overallPick } : null,
     currentSeason: current,
+    // NHL rookie status (Calder rules) for the current season; the NHL API has no such flag. null without birth date or season.
+    rookie: rookieStatus(raw.birthDate, groupSeasons(regular, goalie), current),
     // This season's regular season line, or null when the player hasn't played in it.
     now: regular.find((s) => s.season === current && s.team) ? mergeSeason(regular.filter((s) => s.season === current), goalie) : null,
     // NHL regular seasons, one row per season (a traded player's teams are combined, with each team kept).
@@ -121,4 +123,21 @@ export function goalieLine(n, playoffs = false) {
   const saves = n.shotsAgainst != null && n.goalsAgainst != null ? n.shotsAgainst - n.goalsAgainst : null;
   const row = { ...n, saves };
   return GOALIE_LINE.filter(([, k]) => !(playoffs && k === 'otLosses')).map(([label, k]) => [label, row[k] ?? null]);
+}
+
+/**
+ * Official rookie status for a season (NHL Calder rules): age 25 or younger on September 15 of that season, no
+ * earlier NHL season with more than 25 games, and fewer than 2 earlier NHL seasons with 6+ games (goalies too).
+ * seasons: NHL regular-season rows with {season, gp}. Returns {eligible, firstSeason, season}, or null when unknown.
+ * Only NHL seasons in the API count; Europe or the minors never do, as in the NHL's own rule.
+ */
+export function rookieStatus(birthDate, seasons, season) {
+  if (!birthDate || !season) return null;
+  const startYear = Number(String(season).slice(0, 4));
+  const [y, m, d] = birthDate.split('-').map(Number);
+  const age = startYear - y - (m > 9 || (m === 9 && d > 15) ? 1 : 0);
+  const prior = (seasons ?? []).filter((r) => r.season < season);
+  const eligible = age <= 25 && !prior.some((r) => r.gp > 25) && prior.filter((r) => r.gp >= 6).length < 2;
+  const first = (seasons ?? []).filter((r) => r.gp > 0).map((r) => r.season).sort()[0] ?? null;
+  return { eligible, firstSeason: first, season };
 }

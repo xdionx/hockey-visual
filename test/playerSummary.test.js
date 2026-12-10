@@ -55,7 +55,7 @@ test('goalie summary reads the numbers and uses NHL labels', () => {
   assert.match(good.trend, /Worse than the season, still good/);
 });
 
-import { goalieLine, normalizePlayer } from '../src/player.js';
+import { goalieLine, normalizePlayer, rookieStatus } from '../src/player.js';
 test('goalieLine: NHL goalie line with saves, no OTL in playoffs', () => {
   const n = { gp: 30, gamesStarted: 28, wins: 15, losses: 10, otLosses: 3, gaa: 2.7, savePct: 0.912, shutouts: 2, shotsAgainst: 800, goalsAgainst: 70, toiPerGame: 3500 };
   const l = Object.fromEntries(goalieLine(n));
@@ -66,4 +66,15 @@ test('goalieLine: NHL goalie line with saves, no OTL in playoffs', () => {
 test('normalizePlayer keeps goalie gamesStarted', () => {
   const p = normalizePlayer({ position: 'G', featuredStats: { season: 20262027 }, seasonTotals: [{ season: 20262027, gameTypeId: 2, leagueAbbrev: 'NHL', gamesPlayed: 10, gamesStarted: 9, teamName: { default: 'X' } }] });
   assert.equal(p.now.gamesStarted, 9); assert.equal(p.nhl[0].gamesStarted, 9);
+});
+
+test('rookieStatus follows the Calder rules', () => {
+  const S = 20262027;
+  assert.equal(rookieStatus('2007-06-01', [{ season: S, gp: 30 }], S).eligible, true);
+  assert.equal(rookieStatus('2007-06-01', [{ season: 20252026, gp: 25 }, { season: S, gp: 30 }], S).eligible, true, '25 games is still a rookie');
+  assert.equal(rookieStatus('2005-06-01', [{ season: 20252026, gp: 26 }, { season: S, gp: 30 }], S).eligible, false);
+  assert.equal(rookieStatus('2005-06-01', [{ season: 20242025, gp: 8 }, { season: 20252026, gp: 7 }, { season: S, gp: 30 }], S).eligible, false);
+  assert.equal(rookieStatus('2000-06-01', [{ season: S, gp: 30 }], S).eligible, false, '26 on Sept 15');
+  assert.equal(rookieStatus('2000-09-16', [{ season: S, gp: 30 }], S).eligible, true, 'turns 26 after Sept 15');
+  assert.equal(rookieStatus(null, [], S), null);
 });
