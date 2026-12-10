@@ -54,6 +54,7 @@ test('goal highlight and game video links point at nhl.com video pages', () => {
   });
   assert.equal(g.goals[0].highlight, 'https://www.nhl.com/video/mtl-nyr-danault-scores-goal-against-joonas-korpisalo-6408476888112');
   assert.equal(g.goals[0].highlightId, '6408476888112');
+  assert.equal(typeof g.goals[0].periodNumber, 'number');
   assert.equal(g.goals[1].highlight, null);
   assert.equal(g.goals[1].highlightId, null);
   assert.equal(g.video.recapId, '6408478745112');

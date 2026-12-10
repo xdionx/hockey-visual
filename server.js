@@ -9,7 +9,7 @@ import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getScoreboard, getGameDetailRaw } from './src/nhlApi.js';
 import { normalizeGameDetail } from './src/gameDetail.js';
-import { shotAttempts } from './src/sat.js';
+import { satSummary } from './src/sat.js';
 import { getPlayByPlay } from './src/nhlApi.js';
 import { normalizeScoreboard } from './src/normalize.js';
 import { getPlayer } from './src/nhlApi.js';
@@ -38,7 +38,7 @@ const server = http.createServer(async (req, res) => {
     if (g) return sendJson(res, 200, normalizeGameDetail(await getGameDetailRaw(g[1])));
 
     const sat = url.pathname.match(/^\/data\/sat\/(\d{10})\.json$/);
-    if (sat) return sendJson(res, 200, shotAttempts(await getPlayByPlay(sat[1])));
+    if (sat) return sendJson(res, 200, satSummary(await getPlayByPlay(sat[1])));
     const pl = url.pathname.match(/^\/data\/players\/(\d{7,8})\.json$/);
     if (pl) return sendJson(res, 200, normalizePlayer(await getPlayer(pl[1])));
     // Season totals: whatever the data scripts saved under ./data/seasons (see scripts/update-data.js).

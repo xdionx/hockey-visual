@@ -656,7 +656,7 @@ function strengthTags(goal) {
 }
 
 /** ".../sprites/20262027/2026020312/ev76.json" -> "2026020312/76", the Worker's /replay/<gameId>/<eventId>.json */
-function replayId(gameId, ppt) {
+export function replayId(gameId, ppt) {
   const m = /\/ev(\d+)\.json/.exec(ppt ?? '');
   return m && gameId ? `${gameId}/${m[1]}` : null;
 }
