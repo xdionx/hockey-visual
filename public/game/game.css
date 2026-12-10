@@ -1252,3 +1252,38 @@ main { padding: 0 0 48px; }
   .pt-bar { justify-content: stretch; }
   .pt-toggle { flex: 1; } .pt-toggle button { flex: 1; }
 }
+
+/* Goalie goal map (Scorecards view, expanded goalie): shots faced shaded by GSAx per area, table and GSAx bar */
+.gm { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 12px; align-items: start; margin-top: 2px; }
+.gm-rink { width: 100%; display: block; border-radius: 10px; }
+.gm-zone { stroke: #facc15; stroke-width: .5; stroke-dasharray: 1.6 1.2; }
+.gm-save { fill: none; stroke: var(--s-ink); stroke-width: .8; opacity: .85; }
+.gm-goal circle { fill: #f43f5e; stroke: #fff; stroke-width: .7; }
+.gm-goal text { font: 800 3.3px Inter, sans-serif; fill: #fff; text-anchor: middle; pointer-events: none; }
+.gm-lab text { font-family: "Barlow Condensed", sans-serif; text-anchor: middle; paint-order: stroke; stroke: #0f1115; pointer-events: none; }
+.gm-lab .v { font-size: 6px; font-weight: 800; fill: #fff; stroke-width: 1.2; }
+.gm-lab .s { font-size: 3.4px; fill: #e2e8f0; stroke-width: 1; }
+.gm-h { display: flex; justify-content: space-between; gap: 8px; margin: 0 0 6px; font: 800 12px "Barlow Condensed", sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--s-mute); }
+.gm-h2 { margin-top: 12px; }
+.gm-leg { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; font-size: 11px; color: var(--s-mute); }
+.gm-leg i { display: inline-block; width: 9px; height: 9px; margin-right: 4px; border-radius: 50%; vertical-align: -1px; box-sizing: border-box; }
+.gm-leg i.goal { background: #f43f5e; }
+.gm-leg i.save { border: 1.5px solid var(--s-ink); }
+.gm-leg i.plate { border: 1.5px dashed #facc15; border-radius: 2px; }
+.gm-z { display: grid; grid-template-columns: 1fr auto auto auto auto; gap: 0 10px; align-items: center; font-size: 12px; }
+.gm-z > div { padding: 5px 0; border-bottom: 1px solid var(--s-line); }
+.gm-z .hd { font-size: 10px; color: var(--s-mute); text-align: right; }
+.gm-z .hd:first-child { text-align: left; }
+.gm-z .n { font-weight: 600; color: var(--s-ink); }
+.gm-z .n small { margin-left: 4px; font-weight: 400; color: var(--s-mute); }
+.gm-z .v { text-align: right; font: 700 15px "Barlow Condensed", sans-serif; color: var(--s-ink); font-variant-numeric: tabular-nums; }
+.gm-z .v.m { color: var(--s-mute); }
+.gm-z .v.up { color: #4ade80; }
+.gm-z .v.dn { color: #f87171; }
+.gm-bar { display: flex; height: 10px; margin: 0 0 4px; overflow: hidden; border-radius: 5px; background: var(--s-line); }
+.gm-bar i + i { border-left: 2px solid var(--s-card, #181b21); }
+.gm-note { margin: 8px 0 0; font-size: 11px; line-height: 1.4; color: var(--s-mute); }
+.gm-str { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--s-line); font-size: 12px; }
+.gm-str span { color: var(--s-mute); }
+.gm-str b { margin-left: 4px; color: var(--s-ink); font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) { .gm { grid-template-columns: 1fr; } }

@@ -626,6 +626,8 @@ function goalie(raw, roster, expected) {
     g.gsax = round(e.xga - g.goalsAgainst, 2);
     g.expectedSavePct = round(1 - e.xga / e.shots, 3);
     g.savePctAboveExpected = g.shotsAgainst ? round(g.saves / g.shotsAgainst - (1 - e.xga / e.shots), 3) : null;
+    // Where the shots came from: net front, outer plate, perimeter (shots on goal, goals, expected goals).
+    if (e.areas) g.areas = Object.fromEntries(Object.entries(e.areas).map(([k, a]) => [k, { sa: a.shots, ga: a.goals, xga: round(a.xga, 2) }]));
   }
   g.gameScore = goalieGameScore(g);
   g.rating = goalieRating(g.gameScore);
