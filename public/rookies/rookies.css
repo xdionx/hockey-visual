@@ -73,3 +73,4 @@
   .rk-cmp th .rk-sim { display: block; margin-top: 3px; white-space: normal; }
 }
 @media (max-width: 700px) { .rk-cmp th { overflow: hidden; } .rk-cmp th:nth-child(2) { padding-right: 6px; } }
+@media (max-width: 700px) { .rk-cmp .rk-tag { white-space: normal; display: inline-block; line-height: 1.2; } }

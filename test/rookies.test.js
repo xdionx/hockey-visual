@@ -80,3 +80,13 @@ test('buildRookies keeps a log of each time the closest match changes', () => {
   assert.ok(b.skaters[0].proj, 'tier read for a rookie with 10+ games');
   assert.ok(b.skaters[0].proj.potential, 'provisional reads are Potential');
 });
+
+test('goalie matches use age, GSAx, workload and starts, never draft slot', async () => {
+  const { goalieDistance, goalieClosest } = await import('../src/rookies.js');
+  const me = { id: 'g0', age: 22, f: { gsax100: 1, spg: 28, starts: 1 } };
+  const mk = (id, over, pick) => ({ id, name: id, age: 22, f: { gsax100: 1, spg: 28, starts: 1, svPct: 0.91, ...over }, pick, label: 'Average A', peak: 1, peakAge: 25, seasons: 3 });
+  const cl = { 20150016: [mk('near', {}, 200), mk('far', { gsax100: 3.5 }, 1)] };
+  assert.equal(goalieDistance(me, cl[20150016][0]), 0);
+  const out = goalieClosest(me, cl, 20250026);
+  assert.equal(out[0].id, 'near');
+});

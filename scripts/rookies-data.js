@@ -3,7 +3,7 @@
 // rookie-bio.json (seed/rookie-bio.json holds everyone through 2026-27; new rookies are fetched, a few per run).
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { buildHistory, rookieCandidates, rookieClasses, buildRookies, ROOKIES_VERSION, FIRST_CLASS } from '../src/rookies.js';
+import { buildHistory, rookieCandidates, rookieClasses, goalieClasses, buildRookies, ROOKIES_VERSION, FIRST_CLASS } from '../src/rookies.js';
 
 const readJson = async (f) => JSON.parse(await readFile(f, 'utf8').catch(() => 'null'));
 const FETCH_PER_RUN = 40;
@@ -45,6 +45,7 @@ export async function writeRookies({ season, outDir, pastDir, agingFile = new UR
   if (fetched) await writeFile(bioFile, `${JSON.stringify(Object.fromEntries(Object.entries(bio).filter(([id]) => hist[id])))}\n`);
   const seasons = Object.keys(bySeason).map(Number).sort((a, b) => a - b);
   const classes = rookieClasses(hist, bio, seasons, aging);
+  const gclasses = goalieClasses(hist, bio, seasons, aging);
   await mkdir(join(outDir, 'seasons'), { recursive: true });
   let written = 0;
   for (const s of seasons) {
@@ -52,7 +53,7 @@ export async function writeRookies({ season, outDir, pastDir, agingFile = new UR
     const name = `${s}-rookies.json`;
     const prev = (await readJson(join(outDir, 'seasons', name))) ?? (await readJson(join(pastDir, name)));
     if (s !== season && prev?.v === ROOKIES_VERSION) continue;
-    const file = buildRookies({ season: s, hist, bio, aging, classes, prev });
+    const file = buildRookies({ season: s, hist, bio, aging, classes, gclasses, prev });
     const strip = (x) => JSON.stringify({ ...x, built: null });
     if (prev && strip(prev) === strip(file)) continue;
     await writeFile(join(outDir, 'seasons', name), `${JSON.stringify(file)}\n`);
