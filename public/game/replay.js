@@ -134,6 +134,33 @@ export function goalFrameOf(frames) {
   return null;
 }
 
+/** Colors for the puck line on the final shot: the shot itself, then one per change of direction (none is yellow or black), repeating after four. */
+export const DEFLECT_COLORS = ['#2f6fed', '#d6336c', '#0ca678', '#7048e8'];
+const DEFLECT_DEG = 15, SHOT_SPEED = 30; // minimum turn (tracking noise is under about 8 degrees) and minimum puck speed (units per frame) of a shot leg
+
+/**
+ * The final shot leg and where the puck changes direction on it. The leg runs from the last slow frame before the goal to the goal frame;
+ * a change is a turn of DEFLECT_DEG or more that the puck keeps for the next step too (one noisy sample is not a change).
+ * Returns { start, changes: [{ f, deg }] } (frame numbers; f is the frame the puck turns at), or null when there is no clear shot.
+ */
+export function shotChanges(frames, goalFrame) {
+  if (goalFrame == null) return null;
+  const step = (i) => { const a = puckOf(frames, i - 1), b = puckOf(frames, i); return a && b ? { d: Math.hypot(b[0] - a[0], b[1] - a[1]), h: Math.atan2(b[1] - a[1], b[0] - a[0]) } : null; };
+  let start = goalFrame;
+  while (start > 1 && (step(start)?.d ?? 0) >= SHOT_SPEED) start--;
+  if (start >= goalFrame - 1) return null;
+  const turn = (a, b) => Math.abs(((b - a + 3 * Math.PI) % (2 * Math.PI)) - Math.PI) * 180 / Math.PI;
+  const changes = [];
+  let ref = step(start + 1)?.h;
+  for (let i = start + 2; i <= goalFrame; i++) {
+    const s = step(i), nx = step(i + 1);
+    if (!s || ref == null) continue;
+    const deg = turn(ref, s.h);
+    if (deg >= DEFLECT_DEG && (i === goalFrame || !nx || nx.d < SHOT_SPEED || turn(s.h, nx.h) < DEFLECT_DEG)) { changes.push({ f: i - 1, deg: Math.round(deg) }); ref = s.h; }
+  }
+  return { start, changes };
+}
+
 /**
  * The frame of the faceoff puck drop, or null when it isn't in the replay. The play-by-play says the drop came `delta` seconds (give or take
  * a second) before the goal, so look that far back from the goal frame for the puck sitting on the faceoff dot and take the last frame
@@ -300,15 +327,23 @@ export function mountReplay(host, data, opts) {
     return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, a: a.a + (b.a - a.a) * t };
   };
 
+  // The puck line on the final shot changes color where the puck changes direction (a deflection, tip or redirect).
+  const shot = shotChanges(raw, goalFrameOf(raw));
+  const puckColorAt = (f) => {
+    if (!shot || f < shot.start) return null;
+    return DEFLECT_COLORS[shot.changes.filter((c) => f >= c.f).length % DEFLECT_COLORS.length];
+  };
+
   // A trail is drawn as a few fading strokes (not hundreds of tiny ones) so phones keep up.
   const BUCKETS = 14;
-  const trail = (key, f, len, color, w) => {
+  const trail = (key, f, len, color, w, colorAt) => {
     const pts = track(key), end = Math.floor(f * DENSE), start = Math.max(0, end - len * DENSE);
     if (end - start < 2) return;
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = color;
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     const per = Math.ceil((end - start) / BUCKETS);
     for (let b = 0, i0 = start; i0 < end; b++, i0 += per) {
       const i1 = Math.min(end, i0 + per), k = (i0 - start) / (end - start);
+      ctx.strokeStyle = colorAt?.((i0 + Math.min(end, i0 + per)) / 2 / DENSE) ?? color;
       ctx.globalAlpha = 0.15 + 0.75 * k; ctx.lineWidth = w * (0.3 + 0.7 * k);
       ctx.beginPath();
       let moved = false;
@@ -324,7 +359,7 @@ export function mountReplay(host, data, opts) {
     ctx.fillStyle = '#fff'; ctx.fillRect(PAD, PAD, IW, IH);
     if (img.complete && img.naturalWidth) ctx.drawImage(img, PAD, PAD, IW, IH);
     const fi = Math.min(frames.length - 1, Math.floor(pos));
-    if (trailBox.checked) { if (scorer) trail(scorer, pos, 70, '#ffd23f', 9); trail('1', pos, 14, '#111', 5); }
+    if (trailBox.checked) { if (scorer) trail(scorer, pos, 70, '#ffd23f', 9); trail('1', pos, 14, '#111', 5, puckColorAt); }
     if (passBox?.checked) for (const l of legs) {
       if (pos < l.f0) continue;
       const fade = pos > l.f1 ? Math.max(0, 1 - (pos - l.f1) / (FPS * 1.5)) : 1;
