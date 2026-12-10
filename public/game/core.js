@@ -202,7 +202,15 @@ export function strengthBadge(game, colors = null, cls = 'strength') {
   const color = side && colors ? colors[side] : null;
   const what = st.kind === 'pp' ? 'power play' : st.kind === 'empty-net' ? 'empty net' : 'even strength';
   const text = side ? `${game[side].abbrev} ${what}` : what;
-  return `<span class="${cls} ${st.kind}"${color ? ` style="--team:${color};--on:${onColor(color)}"` : ''} title="${esc(`${text} ${st.label}`)}"><b>${esc(st.label)}</b>${esc(text)}${st.remaining ? ` <i>${esc(st.remaining)}</i>` : ''}</span>`;
+  return `<span class="${cls} ${st.kind}"${color ? ` style="--team:${color};--on:${onColor(color)}"` : ''} title="${esc(`${text} ${st.label}`)}"><b>${esc(st.label)}</b>${esc(text)}${st.remaining ? ` <i${penData(game, st.remaining)}>${esc(st.remaining)}</i>` : ''}</span>`;
+}
+
+/** Lets public/clock.js count the penalty clock down with the game clock (same feed reading). */
+function penData(game, remaining) {
+  const [m, sec] = String(remaining).split(':').map(Number);
+  const s = game.status?.clock?.s;
+  if (s == null || !Number.isFinite(m) || !Number.isFinite(sec)) return '';
+  return ` class="pen-clock" data-pen="${esc(JSON.stringify({ id: String(game.id), r: m * 60 + sec, s }))}"`;
 }
 
 export function prettyDate(iso, opts = { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) {
