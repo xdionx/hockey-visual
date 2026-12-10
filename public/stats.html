@@ -22,6 +22,7 @@
   <link rel="stylesheet" href="stats/stats.css">
   <link rel="stylesheet" href="stats/deficiencies.css">
   <link rel="stylesheet" href="stats/players.css">
+  <link rel="stylesheet" href="rookies/rookies.css">
   <link rel="stylesheet" href="nav.css">
 </head>
 <body class="pc-page ms-page">
@@ -29,14 +30,7 @@
     <a class="back" href="./">&#8249; Scores</a>
     <span class="ms-bar-title">Momentum stats</span>
   </header>
-  <nav class="ms-views" aria-label="Momentum stats views">
-    <a data-view="stats" href="stats.html">Stats</a>
-    <a data-view="compare" href="stats.html?view=compare">Compare</a>
-    <a data-view="players" href="stats.html?view=players">Compare players</a>
-    <a data-view="defense" href="stats.html?view=defense">Defensemen</a>
-    <a data-view="teams" href="stats.html?view=teams">Team deficiencies</a>
-    <a data-view="league" href="stats.html?view=league">League deficiencies</a>
-  </nav>
+  <nav class="ms-views" id="ms-nav" aria-label="Momentum stats"></nav>
   <main id="stats" class="pc-wrap ms-wrap" aria-live="polite"><p class="msg">Loading…</p></main>
   <script type="module" src="stats/views.js"></script>
   <script type="module" src="nav.js"></script>

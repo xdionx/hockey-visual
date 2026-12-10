@@ -12,6 +12,8 @@ import { leagueGoalies, teamGameIds, startFromGame } from '../src/goalieCard.js'
 import { installTips } from './tips.js';
 import { skaterCard } from '../src/skaterCard.js';
 import { athleticSection } from './athletic.js';
+import { agingSection, goalieAgingSection, showElite } from './aging.js';
+import { eliteDefender } from '../src/agingBands.js';
 import { skaterSections, loadPlayerLog, loadSkaterGames, loadClips, loadSeasonClips, clipsHtml, lastGamesSection, rangeToggle as skRange, tabsHtml, tabOrder, TAB_OF } from './skater.js';
 import { goalieSections, lastStartsSection, navHtml, rangeToggle } from './goalie.js';
 import { combineSeasons, goalieLine } from '../src/player.js';
@@ -267,7 +269,7 @@ async function load() {
       main.querySelector('#gc-body').innerHTML = html || thisSeason(p, v.ours, v.pick, v);
       main.querySelector('#gc-last').innerHTML = lastStartsSection(body.starts, v.playoffs);
     };
-    main.innerHTML = `${hero(p)}${statLine(v, true, v.ours)}<div class="gc-bar">${typeToggle(type, 'pc-type-main')}${v.playoffs ? '' : rangeToggle(range)}</div>${navHtml()}<div class="pc-cols" id="gc-body"></div><div class="pc-cols" id="gc-hist">${trend(v.rows, true, v.playoffs)}${seasonsTable(p, v.rows, v)}</div><div id="gc-last" class="pc-cols"></div>`;
+    main.innerHTML = `${hero(p)}${statLine(v, true, v.ours)}<div class="gc-bar">${typeToggle(type, 'pc-type-main')}${v.playoffs ? '' : rangeToggle(range)}</div>${navHtml()}<div class="pc-cols" id="gc-body"></div><div class="pc-cols" id="gc-hist">${v.playoffs ? '' : goalieAgingSection(p, v.rows)}${trend(v.rows, true, v.playoffs)}${seasonsTable(p, v.rows, v)}</div><div id="gc-last" class="pc-cols"></div>`;
     document.querySelectorAll('.pt-scroll').forEach((el) => { el.scrollLeft = el.scrollWidth; });
     body.starts = null;
     paint();
@@ -315,12 +317,13 @@ async function load() {
     sk.v = v; sk.key = key; sk.type = type;
     const isD = p.position === 'D';
     if (!tabOrder(isD).includes(main.dataset.tab)) main.dataset.tab = 'ov';
-    main.innerHTML = `${hero(p)}${statLine(v)}<div id="sk-head"></div><div class="gc-bar">${typeToggle(type, 'pc-type-main')}${v.playoffs ? '' : skRange(rng)}</div>${tabsHtml(isD, main.dataset.tab)}<div class="pc-cols" id="sk-body"></div><div class="pc-cols" id="sk-dimp" data-tab="def"></div><div class="pc-cols" id="sk-edge" data-tab="ov"></div><div class="pc-cols" id="sk-hist" data-tab="hist">${trend(v.rows, false, v.playoffs)}${seasonsTable(p, v.rows, v)}</div><div id="sk-last" class="pc-cols" data-tab="games"></div><div id="pc-last5" data-tab="games"></div>`;
+    main.innerHTML = `${hero(p)}${statLine(v)}<div id="sk-head"></div><div class="gc-bar">${typeToggle(type, 'pc-type-main')}${v.playoffs ? '' : skRange(rng)}</div>${tabsHtml(isD, main.dataset.tab)}<div class="pc-cols" id="sk-body"></div><div class="pc-cols" id="sk-dimp" data-tab="def"></div><div class="pc-cols" id="sk-edge" data-tab="ov"></div><div class="pc-cols" id="sk-hist" data-tab="hist">${v.playoffs ? '' : agingSection(p, v.rows)}${trend(v.rows, false, v.playoffs)}${seasonsTable(p, v.rows, v)}</div><div id="sk-last" class="pc-cols" data-tab="games"></div><div id="pc-last5" data-tab="games"></div>`;
     document.querySelectorAll('.pt-scroll').forEach((el) => { el.scrollLeft = el.scrollWidth; });
     paint();
     // Defensive impact (defensemen, regular season) arrives on its own too.
     if (isD && !v.playoffs) getStatic(`seasons/${v.season}-dimpact.json`).then((f) => {
       const host = main.querySelector('#sk-dimp');
+      if (host && getStatsType() === type) showElite(eliteDefender(f, p.id));
       if (host && getStatsType() === type) host.innerHTML = dImpactSection(f, p.id, Object.fromEntries(Object.entries(v.file?.players ?? {}).map(([k, x]) => [k, x.n])));
     }).catch(() => {});
     // EDGE tracking arrives on its own so a slow call never holds up the card (regular season only: EDGE is season to date).
