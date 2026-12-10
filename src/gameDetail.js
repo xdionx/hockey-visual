@@ -8,6 +8,7 @@ import { penaltyKind, SEVERITY_SCORE } from './penalties.js';
 import { strengthOf, penaltyRunning, gameElapsed } from './strength.js';
 import { goalieExpected, shooterExpected, finishingPct, shotXg } from './xg.js';
 import { goalieExpectedCtx } from './goalieXg.js';
+import { ppTimeFromPbp, withPpTime } from './ppTime.js';
 
 const t = (v) => (v && typeof v === 'object' ? v.default : v) ?? '';
 const clockTime = (s) => (s ?? '').replace(/^0(?=\d:)/, '');
@@ -861,6 +862,9 @@ export function normalizeGameDetail({ box, landing = null, rightRail = null, pbp
         : undefined,
     })
     : null;
+  // Live games count power play time up to the game clock; finished ones to the last play.
+  const clockNow = status.state === 'live' && box.clock?.timeRemaining ? gameElapsed(box.periodDescriptor?.number, box.clock.timeRemaining, box.gameType) : null;
+  const ppTime = pbp && status.state !== 'pre' ? ppTimeFromPbp(pbp, penaltyKind, clockNow) : null;
   return {
     id: box.id,
     timeout: status.state === 'live' ? timeoutNow(lastPlay, box) : null,
@@ -878,7 +882,7 @@ export function normalizeGameDetail({ box, landing = null, rightRail = null, pbp
     away: team(box.awayTeam, info.awayTeam),
     home: team(box.homeTeam, info.homeTeam),
     linescore: linescore(box, rightRail),
-    teamStats: [...teamStats(rightRail), ...finishingStats(shots, pbp), ...momentumStats(momentum)],
+    teamStats: [...withPpTime(teamStats(rightRail), ppTime), ...finishingStats(shots, pbp), ...momentumStats(momentum)],
     periodStats: periodStats(pbp, shots, roster),
     scoring: scoring(landing, pbp, shifts),
     shootout: shootout(landing),

@@ -169,7 +169,7 @@ export function statBars(game, c, { periods = false } = {}) {
   if (!game.teamStats.length) return '';
   return `<section class="b-card"><h2>Team stats</h2>
     <div class="b-legend"><span style="--team:${c.away}">${esc(game.away.abbrev)}</span><span style="--team:${c.home}">${esc(game.home.abbrev)}</span></div>
-    ${game.teamStats.map((s) => {
+    ${game.teamStats.filter((s) => !(s.key === 'powerPlay' && game.teamStats.some((x) => x.key === 'ppTime'))).map((s) => {
       const sum = s.awayNum + s.homeNum || 1;
       const a = (100 * s.awayNum) / sum;
       return `<div class="b-stat"><div class="b-stat-row"><b>${esc(s.away)}</b><span>${esc(s.label)}</span><b>${esc(s.home)}</b></div>
