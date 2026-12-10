@@ -1,6 +1,7 @@
 // Design 5 "Scorecards": one card per player with a game rating and what drove it.
 // A modern take on HockeyStats-style player game cards; the start of the per-player scorecard.
 import { hero } from './d2-broadcast.js';
+import { goalieMap } from './goalieMap.js';
 import { colors, header as secHeader } from './d6-story.js';
 import { teamLink, faceoffLine, esc, logo, teamColors, statusText, statusHtml, prettyDate, allSkaters, allGoalies, pct, signed, rinkMarkup, shotMark, headshot, ratingColor, GS_PARTS, on, morphInner, goalieXg, fold, penKind, elapsed, byRating, tieBreak, decisionLabel, deepen } from './core.js';
 
@@ -144,6 +145,10 @@ export function skaterCard(game, p, c, scale) {
 
 export function goalieCard(g, c, game) {
   const sv = g.shotsAgainst ? g.saves / g.shotsAgainst : 0;
+  // Goal map with save % by area (replaces the save % ring, which repeated the SV% above it) when shots have locations.
+  const map = goalieMap(game, g);
+  const lines = [['Even strength', esc(g.evenStrength)], ['Power play', esc(g.powerPlay)], ['Shorthanded', esc(g.shorthanded)], ['Game score', `${g.gameScore > 0 ? '+' : ''}${g.gameScore.toFixed(2)}`]];
+  const strength = lines.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
   return `<article class="s-card goalie" style="--team:${c[g.side]}">
     <div class="s-top">${headshot(g, 's-mug')}
       <div class="s-who"><strong>${esc(g.fullName)}</strong><span>#${g.number ?? ''} · G · ${esc(g.team)}${g.decision ? ` · ${esc(decisionLabel(game, g.decision))}` : ''}</span></div>
@@ -151,10 +156,11 @@ export function goalieCard(g, c, game) {
     </div>
     <div class="s-line"><span><b>${g.saves}</b>SV</span><span><b>${g.goalsAgainst}</b>GA</span><span><b>${pct(g.savePct)}</b>SV%</span><span><b>${esc(g.toi)}</b>TOI</span></div>
     ${goalieXg(g)}
-    <div class="s-gbody">
+    ${map || `<div class="s-gbody">
       <svg viewBox="0 0 36 36" class="s-ring"><circle cx="18" cy="18" r="15.9" class="bgc"/><circle cx="18" cy="18" r="15.9" class="fg" stroke-dasharray="${(sv * 100).toFixed(1)} 100"/><text x="18" y="21" text-anchor="middle">${Math.round(sv * 100)}%</text></svg>
-      <dl><dt>Even strength</dt><dd>${esc(g.evenStrength)}</dd><dt>Power play</dt><dd>${esc(g.powerPlay)}</dd><dt>Shorthanded</dt><dd>${esc(g.shorthanded)}</dd><dt>Game score</dt><dd>${g.gameScore > 0 ? '+' : ''}${g.gameScore.toFixed(2)}</dd></dl>
-    </div>
+      <dl>${strength}</dl>
+    </div>`}
+    ${map ? `<div class="gm-str">${lines.map(([k, v]) => `<span>${k}<b>${v}</b></span>`).join('')}</div>` : ''}
   </article>`;
 }
 

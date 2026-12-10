@@ -187,6 +187,33 @@ test('goalie scorecard data includes expected save percentage and GSAx', () => {
   assert.ok(Math.abs(g.savePctAboveExpected - (g.saves / g.shotsAgainst - g.expectedSavePct)) < 0.002);
 });
 
+test('goalie areas split shots, goals and expected goals into net front, outer plate and perimeter', async () => {
+  const g = [...game.players.away.goalies, ...game.players.home.goalies].find((x) => x.shotsAgainst >= 20);
+  const areas = Object.values(g.areas);
+  assert.deepEqual(Object.keys(g.areas), ['inner', 'outer', 'perim']);
+  assert.ok(areas.reduce((s, a) => s + a.ga, 0) <= g.goalsAgainst);
+  assert.ok(Math.abs(areas.reduce((s, a) => s + a.xga, 0) - g.xga) < 0.05, 'area xGA adds up to the game xGA');
+  assert.ok(areas.reduce((s, a) => s + a.sa, 0) <= g.shotsAgainst);
+  const { goalieMap, areaSplit, areaOf, shotsFaced } = await import('../public/game/goalieMap.js');
+  assert.equal(areaOf(85, 2), 'inner');
+  assert.equal(areaOf(-60, -10), 'outer');
+  assert.equal(areaOf(40, 30), 'perim');
+  const shots = shotsFaced(game, g);
+  assert.ok(shots.every((s) => s.goalieId === g.id && (s.kind === 'sog' || s.kind === 'goal')));
+  assert.ok(shots.filter((s) => s.x >= 25).length >= shots.length * 0.8, 'shots turned toward the right-hand net');
+  const split = areaSplit(g, shots);
+  assert.ok(Math.abs(Object.values(split).reduce((s, a) => s + a.gsax, 0) - g.gsax) < 0.05, 'area GSAx adds up to game GSAx');
+  // Older saved games without areas still count saves by area, with no expected numbers.
+  const old = areaSplit({ ...g, areas: undefined }, shots);
+  assert.equal(Object.values(old).reduce((s, a) => s + a.sa, 0), shots.length);
+  assert.equal(old.perim.gsax, null);
+  const html = goalieMap(game, g);
+  assert.match(html, /Save % by area/);
+  assert.match(html, /Net front/);
+  assert.match(html, /NHL AVG/);
+  assert.equal(goalieMap({ ...game, shots: [] }, g), '');
+});
+
 test('the story narrative tells the arc, momentum control, the difference makers and special teams', async () => {
   const { storyBeats } = await import('../public/game/d6-narrative.js');
   const beats = storyBeats(game);
