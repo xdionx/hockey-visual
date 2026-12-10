@@ -165,11 +165,28 @@ function periodTable(game, c) {
   return `<details class="fold b-pd"><summary>Period by period</summary><div class="fold-body">${table}</div></details>`;
 }
 
+/** Team stats rows in the order Dion set: shots, SAT, momentum, expected goals, then the rest. */
+const STAT_ORDER = ['sog', 'sat', 'momentum', 'momentumControl', 'xg'];
+export function teamStatRows(game) {
+  const stats = game.teamStats ?? [];
+  const sat = { away: 0, home: 0 };
+  for (const x of game.shots ?? []) if (x.team in sat) sat[x.team]++;
+  const rows = [...stats];
+  if (game.shots?.length && !rows.some((s) => s.key === 'sat')) rows.push({ key: 'sat', label: 'SAT (shot attempts)', away: String(sat.away), home: String(sat.home), awayNum: sat.away, homeNum: sat.home });
+  const hasTime = rows.some((s) => s.key === 'ppTime');
+  const rank = (k) => { const i = STAT_ORDER.indexOf(k); return i < 0 ? STAT_ORDER.length : i; };
+  return rows
+    .filter((s) => s.key !== 'xShPct' && !(s.key === 'powerPlay' && hasTime))
+    .map((s, i) => ({ s, i }))
+    .sort((a, b) => rank(a.s.key) - rank(b.s.key) || a.i - b.i)
+    .map((x) => x.s);
+}
+
 export function statBars(game, c, { periods = false } = {}) {
   if (!game.teamStats.length) return '';
   return `<section class="b-card"><h2>Team stats</h2>
     <div class="b-legend"><span style="--team:${c.away}">${esc(game.away.abbrev)}</span><span style="--team:${c.home}">${esc(game.home.abbrev)}</span></div>
-    ${game.teamStats.filter((s) => !(s.key === 'powerPlay' && game.teamStats.some((x) => x.key === 'ppTime'))).map((s) => {
+    ${teamStatRows(game).map((s) => {
       const sum = s.awayNum + s.homeNum || 1;
       const a = (100 * s.awayNum) / sum;
       return `<div class="b-stat"><div class="b-stat-row"><b>${esc(s.away)}</b><span>${esc(s.label)}</span><b>${esc(s.home)}</b></div>
