@@ -79,8 +79,8 @@ function bandChart(data, group, m, seasons, current, unit) {
   m.ahead.slice(0, 3).filter((q) => q.age <= a1).forEach((q) => { g += `<circle cx="${x(q.age)}" cy="${y(q.x)}" r="4.5" fill="#111827" stroke="#f1f5f9" stroke-width="1.5"><title>Projected at ${q.age}: ${q.x.toFixed(2)}</title></circle>`; });
   seasons.forEach((s, i) => { const q = m.past[i]; if (q == null) return; g += `<path d="M${x(s.age) - 5},${y(q)}h10" stroke="${PAST}" stroke-width="2.5" stroke-linecap="round"><title>${fmt.season(s.season)}, before the season: projected ${q.toFixed(2)}; actual ${(s.x + s.base).toFixed(2)}</title></path>`; });
   seasons.forEach((s) => {
-    const cx = x(s.age), cy = y(s.x + s.base), live = s.season === current, miss = s.miss;
-    const tip = `${fmt.season(s.season)}, age ${s.age}: ${(s.x + s.base).toFixed(2)} ${unit}, ${s.label}${live ? ' so far' : ''}${miss ? ' (missed games)' : ''}`;
+    const cx = x(s.age), cy = y(s.raw ?? s.x + s.base), live = s.season === current, miss = s.miss;
+    const tip = `${fmt.season(s.season)}, age ${s.age}: ${(s.raw ?? s.x + s.base).toFixed(2)} ${unit}${s.raw != null ? ` (adjusted ${(s.x + s.base).toFixed(2)})` : ''}, ${s.label}${live ? ' so far' : ''}${miss ? ' (missed games)' : ''}`;
     g += miss ? `<g><title>${tip}</title><circle cx="${cx}" cy="${cy}" r="5.5" fill="#111827" stroke="#f1f5f9" stroke-width="1.5"/><path d="M${cx},${cy - 5.5} A5.5,5.5 0 0 0 ${cx},${cy + 5.5}Z" fill="#f1f5f9"/></g>`
       : `<circle cx="${cx}" cy="${cy}" r="5.5" fill="${live ? '#111827' : '#f1f5f9'}" stroke="${live ? '#f1f5f9' : '#111827'}" stroke-width="1.5"><title>${tip}</title></circle>`;
   });
@@ -94,7 +94,7 @@ function bandPanel(p, data, group, code, seasons, prior, unit, note) {
   const next = m.ahead[0], in3 = m.ahead[2] ?? m.ahead.at(-1);
   const tiles = `<div class="pq-grid pc-grid ag-tiles">
     ${tile(esc(m.t.label), m.t.potential ? 'Early read' : 'Career tier', (m.t.potential ? 'fewer than 3 full seasons so far' : 'set by his best 3 seasons') + (group === 'D' && ELITE?.id === p.id ? eliteHtml(ELITE) : ''), 'ag-tier')}
-    ${tile(PLACE[m.place], 'Right now', `his level ${m.line.at(-1).y.toFixed(2)} at ${m.line.at(-1).age}`)}
+    ${tile(PLACE[m.place], 'Right now', `adjusted level ${m.line.at(-1).y.toFixed(2)} at ${m.line.at(-1).age}`)}
     ${tile(next.x.toFixed(2), `Projected at ${next.age}`, unit)}
     ${tile(in3.x.toFixed(2), `Projected at ${in3.age}`, unit)}
     ${m.record ? tile(`±${m.record.mae.toFixed(2)}`, 'Past projections', `average miss over ${m.record.n} season${m.record.n === 1 ? '' : 's'}`) : ''}</div>`;
@@ -114,10 +114,10 @@ function skaterBand(p, rows) {
   const recent = Object.entries(adj).sort().slice(-3).map(([, v]) => v);
   const adjOf = (season) => adj[String(season).slice(2, 4)] ?? (season === p.currentSeason && recent.length ? recent.reduce((a, b) => a + b, 0) / recent.length : 0);
   const seasons = agingSeasons(rows, p.birthDate, p.position, 'rtg').map((s) => { const gp = nhlGp.get(s.season) ?? s.gp;
-    return { season: s.season, age: s.age, gp, w: gp, base, x: s.x + adjOf(s.season), miss: missedGames(s.season, gp, p.currentSeason), label: `${gp} GP` }; });
+    return { season: s.season, age: s.age, gp, w: gp, base, x: s.x + adjOf(s.season), raw: s.x + base, miss: missedGames(s.season, gp, p.currentSeason), label: `${gp} GP` }; });
   const grpName = g === 'D' ? 'defensemen' : 'forwards';
   return bandPanel(p, DATA, g, DATA.tiers[p.id], seasons, 30, 'rating',
-    `Rating = scorecard rating per game at today's level (each season compared with that season's NHL AVG for ${grpName}), with the on-ice part adjusted for linemates and opponents from 2010-11 on, so playing with a star doesn't lift a player's tier. His tier is set by his best 3 seasons against players his age, among every ${g === 'D' ? 'defenseman' : 'forward'} since 2009-10. The strips show where players in each band typically sit at each age; his band is outlined, with the band above and below shaded. The projection keeps his distance from the middle of his band. Gold = what that said before each season.`);
+    `Dots = his scorecard rating per game at today's level (each season compared with that season's NHL AVG for ${grpName}). The line, bands and tiers use an adjusted rating whose on-ice part is adjusted for linemates and opponents from 2010-11 on, so playing with a star doesn't lift a player's tier; that runs lower for top players, and the tooltip shows both. His tier is set by his best 3 seasons against players his age, among every ${g === 'D' ? 'defenseman' : 'forward'} since 2009-10. The strips show where players in each band typically sit at each age; his band is outlined, with the band above and below shaded. The projection keeps his distance from the middle of his band. Gold = what that said before each season.`);
 }
 
 /** Goalie section (GSAx per 100 shots vs NHL AVG). */
