@@ -54,3 +54,16 @@ test('goalie summary reads the numbers and uses NHL labels', () => {
   assert.equal(good.up.length, 1);
   assert.match(good.trend, /Worse than the season, still good/);
 });
+
+import { goalieLine, normalizePlayer } from '../src/player.js';
+test('goalieLine: NHL goalie line with saves, no OTL in playoffs', () => {
+  const n = { gp: 30, gamesStarted: 28, wins: 15, losses: 10, otLosses: 3, gaa: 2.7, savePct: 0.912, shutouts: 2, shotsAgainst: 800, goalsAgainst: 70, toiPerGame: 3500 };
+  const l = Object.fromEntries(goalieLine(n));
+  assert.equal(l.GS, 28); assert.equal(l.SV, 730); assert.equal(l.OTL, 3); assert.equal(l.SA, 800);
+  assert.ok(!goalieLine(n, true).some(([k]) => k === 'OTL'));
+  assert.equal(goalieLine(null), null);
+});
+test('normalizePlayer keeps goalie gamesStarted', () => {
+  const p = normalizePlayer({ position: 'G', featuredStats: { season: 20262027 }, seasonTotals: [{ season: 20262027, gameTypeId: 2, leagueAbbrev: 'NHL', gamesPlayed: 10, gamesStarted: 9, teamName: { default: 'X' } }] });
+  assert.equal(p.now.gamesStarted, 9); assert.equal(p.nhl[0].gamesStarted, 9);
+});

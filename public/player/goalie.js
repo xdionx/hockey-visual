@@ -198,7 +198,7 @@ export function goalieSections(ctx) {
   const bad = b.gsax <= -3 ? 'bad' : b.gsax >= 3 ? 'good' : 'ctx';
   const qsLg = lg.lgQsPct;
   const pts = radarPoints(lg, ctx.id);
-  const bars = pts.length >= 3 ? `<div class="gc-bars" aria-label="NHL percentile by area">${pts.map((q) => `<div title="${esc(`${q.label}\n${q.tip}\nValue¦${RADAR_FMT[q.key](q.value)}\nNHL rank¦${ofN(q.rank).replace(' NHL', '')} of ${q.rank.of}`)}"><span>${esc(q.label)}</span><i><b style="width:${Math.max(2, q.pct)}%;background:${q.pct >= 50 ? UP : DOWN}"></b></i><em>${q.pct}</em></div>`).join('')}</div>` : '';
+  const bars = pts.length >= 3 ? `<div class="gc-bars" aria-label="NHL percentile by area">${pts.map((q) => `<div title="${esc(`${q.label}\n${q.tip}\nValue¦${RADAR_FMT[q.key](q.value)}\nNHL rank¦${ofN(q.rank).replace(' NHL', '')} of ${q.rank.of}`)}"><span>${esc(q.label)}</span><i><b style="width:${Math.max(2, q.pct)}%;background:${q.pct >= 50 ? UP : DOWN}"></b></i><em><small>${esc(RADAR_FMT[q.key](q.value))}</small>${q.pct}%</em></div>`).join('')}</div>` : '';
   const l10 = season && starts?.length > 10 ? summarize(starts.slice(-10)) : null;
   const sm = goalieSummary({
     name: ctx.name ?? me?.name ?? 'He', team: me?.team, n: b.n, gsax: b.gsax, rank: season ? gl : null, sv: b.sv, expSv: b.expSv,
@@ -217,11 +217,11 @@ export function goalieSections(ctx) {
     const rk = rankAmong(lg.rows.map((g) => g.rating), me.rating, true);
     return `<div class="pq-t pq-ours" title="Season rating from our scorecards: 7.3 for an average goalie, +2.0 per goal saved above expected per game. ${esc(ofN(rk))} of ${rk.of} goalies."><span class="pq-v">${me.rating.toFixed(1)}</span><span class="pq-k">Avg rating</span><span class="pq-s">${rb(rk)} ${me.rated} games</span></div>`;
   };
-  // 1 Results
+  // 1 Results (the full-season NHL line sits at the top of the page, so only the start window or our rating shows here)
   const n0 = now;
-  out.push(sec('gc-res', 'Results', 'what the NHL box score says', `<div class="pq-grid pc-grid">${n && b.last
+  if ((n && b.last) || ratingTile()) out.push(sec('gc-res', 'Results', 'what the NHL box score says', `<div class="pq-grid pc-grid">${n && b.last
     ? [plain('Starts', b.n), plain('QS', `${b.qs}/${b.n}`), plain('SV%', sv3(b.sv), '', 'hl'), plain('GAA', (b.ga / b.n).toFixed(2)), plain('Shutouts', b.so), plain('Shots against', b.sa)].join('')
-    : [plain('GP', n0?.gp ?? 0), plain('W', n0?.wins ?? '-'), plain('L', n0?.losses ?? '-'), ...(playoffs ? [] : [plain('OTL', n0?.otLosses ?? '-')]), plain('SV%', sv3(n0?.savePct), '', 'hl'), plain('GAA', fmt.dec(n0?.gaa, 2)), plain('SO', n0?.shutouts ?? '-'), plain('Shots against', n0?.shotsAgainst ?? '-'), plain('TOI/GP', fmt.toi(n0?.toiPerGame)), ratingTile()].join('')}</div>`));
+    : [ratingTile()].join('')}</div>`));
   // 2 Saves vs expected
   out.push(sec('gc-exp', 'Saves vs expected', 'goals kept out beyond an average goalie on the same shots', `
     <div class="pq-grid pc-grid">${[
