@@ -9,6 +9,7 @@ test('old links land on the right sub-page', () => {
   assert.equal(resolve('?view=teams').item.id, 'by-team');
   assert.equal(resolve('?view=league').group.id, 'weak');
   assert.equal(resolve('?view=defense').group.id, 'leaders');
+  assert.equal(resolve('?view=rookies').item.id, 'rookies');
   assert.equal(resolve('?sec=market').group.id, 'model');
   assert.equal(resolve('?sec=nonsense').item.id, 'players');
 });
