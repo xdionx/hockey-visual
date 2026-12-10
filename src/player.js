@@ -18,7 +18,7 @@ function seasonRow(s, goalie) {
   if (goalie) {
     return {
       ...base,
-      wins: s.wins ?? 0, losses: s.losses ?? 0, otLosses: s.otLosses ?? 0, shutouts: s.shutouts ?? 0,
+      gamesStarted: s.gamesStarted ?? null, wins: s.wins ?? 0, losses: s.losses ?? 0, otLosses: s.otLosses ?? 0, shutouts: s.shutouts ?? 0,
       gaa: s.goalsAgainstAvg ?? null, savePct: s.savePctg ?? null, goalsAgainst: s.goalsAgainst ?? null, shotsAgainst: s.shotsAgainst ?? null,
       toiPerGame: s.gamesPlayed && toSeconds(s.timeOnIce) ? toSeconds(s.timeOnIce) / s.gamesPlayed : null,
     };
@@ -78,7 +78,7 @@ export function normalizePlayer(raw) {
 }
 
 const SUM_SKATER = ['gp', 'goals', 'assists', 'points', 'plusMinus', 'pim', 'shots', 'ppg', 'ppp', 'shg', 'gwg'];
-const SUM_GOALIE = ['gp', 'wins', 'losses', 'otLosses', 'shutouts', 'goalsAgainst', 'shotsAgainst'];
+const SUM_GOALIE = ['gp', 'gamesStarted', 'wins', 'losses', 'otLosses', 'shutouts', 'goalsAgainst', 'shotsAgainst'];
 
 /** One season from its per-team rows. */
 function mergeSeason(rows, goalie) {
@@ -110,4 +110,15 @@ function groupSeasons(rows, goalie) {
   const by = new Map();
   for (const r of rows) by.set(r.season, [...(by.get(r.season) ?? []), r]);
   return [...by.values()].map((list) => mergeSeason(list, goalie)).sort((a, b) => b.season - a.season);
+}
+
+/** Goalie line for the top of the card: [label, key] pairs; the page formats the values. */
+export const GOALIE_LINE = [['GP', 'gp'], ['GS', 'gamesStarted'], ['W', 'wins'], ['L', 'losses'], ['OTL', 'otLosses'], ['GAA', 'gaa'], ['SV%', 'savePct'], ['SO', 'shutouts'], ['SA', 'shotsAgainst'], ['SV', 'saves'], ['TOI/GP', 'toiPerGame']];
+
+/** The goalie's NHL line from a season row; saves = shots against - goals against. Playoffs have no OTL. */
+export function goalieLine(n, playoffs = false) {
+  if (!n) return null;
+  const saves = n.shotsAgainst != null && n.goalsAgainst != null ? n.shotsAgainst - n.goalsAgainst : null;
+  const row = { ...n, saves };
+  return GOALIE_LINE.filter(([, k]) => !(playoffs && k === 'otLosses')).map(([label, k]) => [label, row[k] ?? null]);
 }

@@ -14,7 +14,7 @@ import { skaterCard } from '../src/skaterCard.js';
 import { athleticSection } from './athletic.js';
 import { skaterSections, loadPlayerLog, loadSkaterGames, loadClips, loadSeasonClips, clipsHtml, lastGamesSection, rangeToggle as skRange, tabsHtml, tabOrder, TAB_OF } from './skater.js';
 import { goalieSections, lastStartsSection, navHtml, rangeToggle } from './goalie.js';
-import { combineSeasons } from '../src/player.js';
+import { combineSeasons, goalieLine } from '../src/player.js';
 import { goalieRating, W } from '../src/predict.js';
 
 const id = new URLSearchParams(location.search).get('id');
@@ -51,10 +51,13 @@ function hero(p) {
 }
 
 /** The basic NHL line for the season, right under the name (skaters). */
-function statLine(v) {
+function statLine(v, goalie = false, ours = null) {
   const n = v.now;
   if (!n) return '';
-  const cells = [['GP', n.gp ?? 0], ['G', n.goals ?? '-'], ['A', n.assists ?? '-'], ['P', n.points ?? '-'], ['+/-', fmt.signed(n.plusMinus ?? 0, 0)], ['PIM', n.pim ?? '-'],
+  let cells;
+  if (goalie) {
+    cells = goalieLine({ ...n, gamesStarted: n.gamesStarted ?? ours?.starts ?? null }, v.playoffs).map(([k, x]) => [k, x == null ? '-' : k === 'SV%' ? fmt.sv(x) : k === 'GAA' ? fmt.dec(x, 2) : k === 'TOI/GP' ? fmt.toi(x) : x]);
+  } else cells = [['GP', n.gp ?? 0], ['G', n.goals ?? '-'], ['A', n.assists ?? '-'], ['P', n.points ?? '-'], ['+/-', fmt.signed(n.plusMinus ?? 0, 0)], ['PIM', n.pim ?? '-'],
     ['SOG', n.shots ?? '-'], ['S%', n.shootingPct != null ? fmt.pct(n.shootingPct) : '-'], ['PPP', n.ppp ?? '-'], ['TOI/GP', fmt.toi(n.toiPerGame)], ...(n.foPct ? [['FO%', fmt.pct(n.foPct)]] : [])];
   return `<section class="pc-line" aria-label="NHL stats"><span class="pc-line-h">${fmt.season(v.season)} · ${v.playoffs ? 'playoffs' : 'regular season'} · NHL</span>${cells.map(([k, x]) => `<div><span>${k}</span><b>${x}</b></div>`).join('')}</section>`;
 }
@@ -264,7 +267,7 @@ async function load() {
       main.querySelector('#gc-body').innerHTML = html || thisSeason(p, v.ours, v.pick, v);
       main.querySelector('#gc-last').innerHTML = lastStartsSection(body.starts, v.playoffs);
     };
-    main.innerHTML = `${hero(p)}<div class="gc-bar">${typeToggle(type, 'pc-type-main')}${v.playoffs ? '' : rangeToggle(range)}</div>${navHtml()}<div class="pc-cols" id="gc-body"></div><div class="pc-cols" id="gc-hist">${trend(v.rows, true, v.playoffs)}${seasonsTable(p, v.rows, v)}</div><div id="gc-last" class="pc-cols"></div>`;
+    main.innerHTML = `${hero(p)}${statLine(v, true, v.ours)}<div class="gc-bar">${typeToggle(type, 'pc-type-main')}${v.playoffs ? '' : rangeToggle(range)}</div>${navHtml()}<div class="pc-cols" id="gc-body"></div><div class="pc-cols" id="gc-hist">${trend(v.rows, true, v.playoffs)}${seasonsTable(p, v.rows, v)}</div><div id="gc-last" class="pc-cols"></div>`;
     document.querySelectorAll('.pt-scroll').forEach((el) => { el.scrollLeft = el.scrollWidth; });
     body.starts = null;
     paint();

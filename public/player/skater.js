@@ -70,7 +70,7 @@ function spider(points) {
   </svg><figcaption>Offense: percentile vs NHL skaters, 100 = best. Dashed ring = NHL median. <b>Average ${avg}</b></figcaption></figure>`;
 }
 
-const bars = (pts) => (pts.length ? `<div class="gc-bars" aria-label="NHL percentile">${pts.map((q) => `<div title="${esc(q.label)}: ${esc(FMT[METRIC[q.key].kind](q.value))}, ${ofN(q.rank)}"><span>${esc(q.label)}</span><i><b style="width:${Math.max(2, q.pct)}%;background:${q.pct >= 50 ? UP : DOWN}"></b></i><em>${q.pct}</em></div>`).join('')}</div>` : '');
+const bars = (pts) => (pts.length ? `<div class="gc-bars" aria-label="NHL percentile">${pts.map((q) => `<div title="${esc(q.label)}: ${esc(FMT[METRIC[q.key].kind](q.value))}, ${ofN(q.rank)}"><span>${esc(q.label)}</span><i><b style="width:${Math.max(2, q.pct)}%;background:${q.pct >= 50 ? UP : DOWN}"></b></i><em><small>${esc(FMT[METRIC[q.key].kind](q.value))}</small>${q.pct}%</em></div>`).join('')}</div>` : '');
 
 const chip = (x, good) => `<span class="sk-chip ${good ? 'up' : x.ugly ? 'ugly' : 'down'}" title="${esc(hoverText(x, fv(x)))}">${esc(x.label)} <b>${fv(x)(x.value)}</b> ${rkb(ofN(x.rank))}</span>`;
 
