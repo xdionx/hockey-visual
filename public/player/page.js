@@ -12,7 +12,7 @@ import { leagueGoalies, teamGameIds, startFromGame } from '../src/goalieCard.js'
 import { installTips } from './tips.js';
 import { skaterCard } from '../src/skaterCard.js';
 import { athleticSection } from './athletic.js';
-import { agingSection, installAging } from './aging.js';
+import { agingSection, goalieAgingSection, installAging } from './aging.js';
 import { skaterSections, loadPlayerLog, loadSkaterGames, loadClips, loadSeasonClips, clipsHtml, lastGamesSection, rangeToggle as skRange, tabsHtml, tabOrder, TAB_OF } from './skater.js';
 import { goalieSections, lastStartsSection, navHtml, rangeToggle } from './goalie.js';
 import { combineSeasons } from '../src/player.js';
@@ -266,7 +266,7 @@ async function load() {
       main.querySelector('#gc-body').innerHTML = html || thisSeason(p, v.ours, v.pick, v);
       main.querySelector('#gc-last').innerHTML = lastStartsSection(body.starts, v.playoffs);
     };
-    main.innerHTML = `${hero(p)}<div class="gc-bar">${typeToggle(type, 'pc-type-main')}${v.playoffs ? '' : rangeToggle(range)}</div>${navHtml()}<div class="pc-cols" id="gc-body"></div><div class="pc-cols" id="gc-hist">${trend(v.rows, true, v.playoffs)}${seasonsTable(p, v.rows, v)}</div><div id="gc-last" class="pc-cols"></div>`;
+    main.innerHTML = `${hero(p)}<div class="gc-bar">${typeToggle(type, 'pc-type-main')}${v.playoffs ? '' : rangeToggle(range)}</div>${navHtml()}<div class="pc-cols" id="gc-body"></div><div class="pc-cols" id="gc-hist">${v.playoffs ? '' : goalieAgingSection(p, v.rows)}${trend(v.rows, true, v.playoffs)}${seasonsTable(p, v.rows, v)}</div><div id="gc-last" class="pc-cols"></div>`;
     document.querySelectorAll('.pt-scroll').forEach((el) => { el.scrollLeft = el.scrollWidth; });
     body.starts = null;
     paint();

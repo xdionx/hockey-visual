@@ -353,6 +353,10 @@ body.pc-page { --page: #0a0e17; --ink: #e8edf5; --mute: #8b95a7; --line: #1f2937
 .ag-ax { fill: #64748b; font: 600 10px Inter, sans-serif; }
 .ag-end { fill: #64748b; font: 600 11px Inter, sans-serif; }
 .ag-end.mine { fill: #f1f5f9; }
+.ag-end.faint { fill: #475569; }
+.ag-leg .ag-line { width: 18px; height: 0; border-top: 2.5px solid #f1f5f9; }
+.ag-leg .ag-half { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid #f1f5f9; background: linear-gradient(90deg, #f1f5f9 50%, transparent 50%); }
+.ag-leg .ag-box { width: 14px; height: 8px; border: 1.5px dashed #fbbf24; }
 .ag-leg { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px; font: 12px Inter, sans-serif; color: var(--mute); }
 .ag-leg i { display: inline-block; vertical-align: middle; margin-right: 6px; }
 .ag-leg .ag-dot { width: 10px; height: 10px; border-radius: 50%; background: #f1f5f9; }
