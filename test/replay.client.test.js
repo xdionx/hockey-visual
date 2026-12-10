@@ -96,13 +96,15 @@ test('goal frame, puck drop and clock follow the tracking and the play-by-play',
 test('the final shot keeps one color unless the puck changes direction', async () => {
   const { shotChanges } = await import('../public/game/replay.js');
   const mk = (pts) => pts.map((p) => ({ 1: p }));
-  // Real goal (CHI-WPG): puck winds up, then a clean shot into the left net. Turns stay under 9 degrees.
+  // Real goal (CHI-WPG): puck winds up, then a clean shot into the left net. Turns stay under 4 degrees until the step into the net.
   const real = mk([[474, 393], [468, 392], [449, 395], [383, 430], [282, 475], [181, 520], [102, 543], [105, 541]]);
   assert.deepEqual(shotChanges(real, 6), { start: 2, changes: [] });
-  // Same shot tipped in front: heading turns about 40 degrees and keeps the new heading.
+  // Same shot tipped in front: heading turns about 40 degrees; a 5 degree tip counts too and keeps the new heading.
   const tipped = mk([[474, 393], [468, 392], [449, 395], [383, 430], [282, 475], [200, 560], [130, 640], [105, 541]]);
   const t = shotChanges(tipped, 6);
   assert.equal(t.changes.length, 1);
   assert.ok(t.changes[0].deg >= 15);
+  const slight = mk([[474, 393], [468, 392], [449, 395], [383, 430], [282, 475], [181, 520], [86, 551], [-9, 582], [-9, 582]]);
+  assert.equal(shotChanges(slight, 7).changes.length, 1);
   assert.equal(shotChanges(real, null), null);
 });

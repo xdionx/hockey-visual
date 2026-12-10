@@ -136,11 +136,11 @@ export function goalFrameOf(frames) {
 
 /** Colors for the puck line on the final shot: the shot itself, then one per change of direction (none is yellow or black), repeating after four. */
 export const DEFLECT_COLORS = ['#2f6fed', '#d6336c', '#0ca678', '#7048e8'];
-const DEFLECT_DEG = 15, SHOT_SPEED = 30; // minimum turn (tracking noise is under about 8 degrees) and minimum puck speed (units per frame) of a shot leg
+const DEFLECT_DEG = 4, SHOT_SPEED = 30; // minimum turn (a clean leg wobbles under 1 degree; the one real shot checked turns 3.5 as it speeds up) and minimum puck speed (units per frame) of a shot leg
 
 /**
  * The final shot leg and where the puck changes direction on it. The leg runs from the last slow frame before the goal to the goal frame;
- * a change is a turn of DEFLECT_DEG or more that the puck keeps for the next step too (one noisy sample is not a change).
+ * a change is a turn of DEFLECT_DEG or more that the puck keeps for the next step too (one noisy sample is not a change). The last step, into the net, is ignored.
  * Returns { start, changes: [{ f, deg }] } (frame numbers; f is the frame the puck turns at), or null when there is no clear shot.
  */
 export function shotChanges(frames, goalFrame) {
@@ -152,11 +152,11 @@ export function shotChanges(frames, goalFrame) {
   const turn = (a, b) => Math.abs(((b - a + 3 * Math.PI) % (2 * Math.PI)) - Math.PI) * 180 / Math.PI;
   const changes = [];
   let ref = step(start + 1)?.h;
-  for (let i = start + 2; i <= goalFrame; i++) {
+  for (let i = start + 2; i < goalFrame; i++) {
     const s = step(i), nx = step(i + 1);
     if (!s || ref == null) continue;
     const deg = turn(ref, s.h);
-    if (deg >= DEFLECT_DEG && (i === goalFrame || !nx || nx.d < SHOT_SPEED || turn(s.h, nx.h) < DEFLECT_DEG)) { changes.push({ f: i - 1, deg: Math.round(deg) }); ref = s.h; }
+    if (deg >= DEFLECT_DEG && (i === goalFrame - 1 || !nx || nx.d < SHOT_SPEED || turn(s.h, nx.h) < DEFLECT_DEG)) { changes.push({ f: i - 1, deg: Math.round(deg) }); ref = s.h; }
   }
   return { start, changes };
 }
