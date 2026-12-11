@@ -14,6 +14,8 @@ import { getPlayByPlay } from './src/nhlApi.js';
 import { normalizeScoreboard } from './src/normalize.js';
 import { getPlayer } from './src/nhlApi.js';
 import { normalizePlayer } from './src/player.js';
+import { getPlayerGameLog } from './src/nhlApi.js';
+import { slimGameLog } from './src/gameLog.js';
 
 const PORT = Number(process.env.PORT) || 3000;
 const ROOT = fileURLToPath(new URL('.', import.meta.url));
@@ -41,6 +43,8 @@ const server = http.createServer(async (req, res) => {
     if (sat) return sendJson(res, 200, satSummary(await getPlayByPlay(sat[1])));
     const pl = url.pathname.match(/^\/data\/players\/(\d{7,8})\.json$/);
     if (pl) return sendJson(res, 200, normalizePlayer(await getPlayer(pl[1])));
+    const gl = url.pathname.match(/^\/data\/gamelog\/(\d{7,8})\/(\d{8})\/([23])\.json$/);
+    if (gl) return sendJson(res, 200, slimGameLog(await getPlayerGameLog(gl[1], gl[2], gl[3]), gl[2], gl[3]));
     // Season totals: whatever the data scripts saved under ./data/seasons (see scripts/update-data.js).
     if (url.pathname === '/data/edge-teams.json') {
       try { return sendJson(res, 200, JSON.parse(await readFile(join(ROOT, 'data', 'edge-teams.json'), 'utf8'))); } catch { return sendJson(res, 404, { error: 'no EDGE data saved yet' }); }

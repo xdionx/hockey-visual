@@ -29,7 +29,7 @@ const wait = () => '<p class="pq-note gc-wait">Loading every game…</p>';
 // The card is split into tabs. Every section carries data-tab; the page shows one tab at a time (player.css).
 // Defensemen see Defense before Offense.
 export const TABS = { ov: 'Overview', def: 'Defense', off: 'Offense', games: 'Games', hist: 'History', rank: 'NHL rank' };
-export const TAB_OF = { 'sk-sum': 'ov', 'sk-top': 'ov', 'sk-str': 'ov', 'sk-ath': 'ov', 'sk-rate': 'games', 'sk-last': 'games', 'pc-last5': 'games', 'sk-sco': 'off', 'sk-drv': 'off', 'sk-sho': 'off', 'sk-clp': 'off', 'sk-def': 'def', 'sk-dis': 'def', 'sk-hist': 'hist', 'sk-lg': 'rank' };
+export const TAB_OF = { 'sk-sum': 'ov', 'sk-top': 'ov', 'sk-str': 'ov', 'sk-ath': 'ov', 'sk-rate': 'games', 'sk-last': 'games', 'sk-log': 'games', 'pc-last5': 'games', 'sk-sco': 'off', 'sk-drv': 'off', 'sk-sho': 'off', 'sk-clp': 'off', 'sk-def': 'def', 'sk-dis': 'def', 'sk-hist': 'hist', 'sk-lg': 'rank' };
 export const tabOrder = (isD) => (isD ? ['ov', 'def', 'off', 'games', 'hist', 'rank'] : ['ov', 'off', 'def', 'games', 'hist', 'rank']);
 export const tabsHtml = (isD, cur = 'ov') => `<nav class="sk-tabs" role="tablist" aria-label="Player card sections">${tabOrder(isD).map((k) => `<button type="button" role="tab" data-sk-tabbar="${k}" aria-selected="${k === cur}">${TABS[k]}</button>`).join('')}</nav>`;
 
