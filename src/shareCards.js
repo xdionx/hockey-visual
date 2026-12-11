@@ -121,7 +121,7 @@ export function skaterGameCard(game, p, opts = {}) {
   }
   if (p.defRt?.drt != null) {
     const d = p.defRt;
-    blocks.push({ t: 'callout', big: d.drt.toFixed(1), label: 'Defense rating', lines: [['Rank among D this game', `${ord(d.rank)} of ${d.of}`], ['5v5 attempts against', `${d.att} vs ${d.exp.toFixed(1)} expected`], ['7.0 is an average defenseman', '']] });
+    blocks.push({ t: 'callout', big: d.drt.toFixed(1), label: 'Defense rating this game', lines: [['Rank among D this game', `${ord(d.rank)} of ${d.of}`], ['5v5 attempts against', `${d.att} vs ${d.exp.toFixed(1)} expected`], ['7.0 is an average defenseman', '']] });
   }
   const night = nightRows(game, p);
   if (night.length) blocks.push({ t: 'list', title: 'His night', sub: b.rank ? `${ord(b.rank)} of ${b.of} players${(game.threeStars ?? []).some((s) => s.id === p.id) ? '' : ''}` : '', cols: [{ w: 0.2, bold: true }, { w: 0.8 }], rows: night });

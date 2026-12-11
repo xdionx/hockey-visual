@@ -128,7 +128,7 @@ const ordinal = (n) => `${n}${['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 <
 function defenseTile(p) {
   const d = p.defRt;
   if (!d) return '';
-  return scTile('s-df', 'Defense rating', `<span style="color:${ratingColor(d.drt)}">${d.drt.toFixed(1)}</span>`, `${d.att} attempts against vs ${d.exp.toFixed(1)} expected · ${ordinal(d.rank)} of ${d.of} D`,
+  return scTile('s-df', 'Defense rating this game', `<span style="color:${ratingColor(d.drt)}">${d.drt.toFixed(1)}</span>`, `${d.att} attempts against vs ${d.exp.toFixed(1)} expected · ${ordinal(d.rank)} of ${d.of} D`,
     '5v5 shot attempts against while he was on the ice, vs what the league rate in this game gives for the same minutes. 7.0 is average; each attempt saved is worth 0.25.');
 }
 
