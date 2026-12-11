@@ -31,6 +31,14 @@ export function cardDate(iso) {
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 }
 
+/** A readable, file-system-safe image name: "Logan Cooley - STL at UTA - Dec 10 2026". Parts that are empty are dropped. */
+export function fileName(...parts) {
+  const clean = (x) => String(x ?? '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return parts.map(clean).filter(Boolean).join(' - ').replace(/^\.+/, '').slice(0, 120).trim() || 'card';
+}
+const matchup = (game) => `${game.away.abbrev} at ${game.home.abbrev}`;
+const fileDate = (game) => cardDate(game.gameDate).replace(',', '');
+
 /** "WSH 6 @ SEA 3 · Final · Dec 10, 2026" */
 export function gameLine(game) {
   const t = game.linescore?.totals ?? {};
@@ -126,7 +134,7 @@ export function skaterGameCard(game, p, opts = {}) {
   const night = nightRows(game, p);
   if (night.length) blocks.push({ t: 'list', title: 'His night', sub: b.rank ? `${ord(b.rank)} of ${b.of} players${(game.threeStars ?? []).some((s) => s.id === p.id) ? '' : ''}` : '', cols: [{ w: 0.2, bold: true }, { w: 0.8 }], rows: night });
   return {
-    kind: 'skater-game', file: `${p.lastName ?? p.fullName}-${game.id}`.replace(/\W+/g, '-'),
+    kind: 'skater-game', file: fileName(p.fullName, matchup(game), fileDate(game)),
     ...header(game, p), tags: b.list,
     badge: { value: p.rating.toFixed(1), label: 'Game rating', color: ratingColor(p.rating) },
     line: [['G', p.goals ?? 0], ['A', p.assists ?? 0], ['SOG', p.sog ?? 0], ['MOM', sgn(p.momentum ?? 0, 1)], ['TOI', p.toi ?? '-']],
@@ -216,7 +224,7 @@ export function goalieGameCard(game, g, opts = {}) {
   if ((g.toiSeconds ?? 3600) < 3500 && (g.toiSeconds ?? 0) > 0) tags.push({ text: `${periodsOut(g.toiSeconds)} · ${g.goalsAgainst} GA`, kind: 'plain' });
   if (b.rank) blocks.push({ t: 'text', text: `Rated ${ord(b.rank)} of ${b.of} players in the game${b.rank === b.of && b.of > 1 ? ' (lowest)' : ''}` });
   return {
-    kind: 'goalie-game', file: `${g.lastName ?? g.fullName}-${game.id}`.replace(/\W+/g, '-'),
+    kind: 'goalie-game', file: fileName(g.fullName, matchup(game), fileDate(game)),
     ...header(game, g), tags,
     badge: { value: g.rating.toFixed(1), label: 'Game rating', color: ratingColor(g.rating) },
     line: [['SV', `${g.saves}/${g.shotsAgainst}`], ['SV%', svFmt(g.savePct)], ['GSAx', g.gsax != null ? sgn(g.gsax) : '-'], ['xSV%', svFmt(g.expectedSavePct)], ['TOI', g.toi ?? '-']],
@@ -248,7 +256,7 @@ export function gameCard(game, opts = {}) {
   const goalRows = (game.scoring ?? []).map((g) => [`P${g.period === 'OT' ? 'OT' : g.period} ${g.time}`, g.team, g.scorer.name, (g.assists ?? []).map((x) => x.name).join(', ') || 'unassisted', `${g.score.away}-${g.score.home}`]);
   if (goalRows.length) blocks.push({ t: 'list', title: 'Goals', sub: '', cols: [{ w: 0.17, bold: true }, { w: 0.1, bold: true }, { w: 0.25, bold: true }, { w: 0.38, muted: true }, { w: 0.1 }], rows: goalRows });
   return {
-    kind: 'game', file: `${game.away.abbrev}-${game.home.abbrev}-${game.id}`,
+    kind: 'game', file: fileName(matchup(game), fileDate(game)),
     theme: { c1: teamTheme(game, 'away').c1, c2: teamTheme(game, 'home').c1 }, dark: true,
     scoreboard: { away: { abbrev: game.away.abbrev, name: game.away.commonName ?? game.away.name, score: t.away ?? 0, sub: 'Away' }, home: { abbrev: game.home.abbrev, name: game.home.commonName ?? game.home.name, score: t.home ?? 0, sub: 'Home' },
       status: game.status?.state === 'final' ? (game.status.label ?? 'Final') : game.status?.state === 'live' ? 'Live' : '', date: `${cardDate(game.gameDate)}${game.venue ? ` · ${game.venue}` : ''}` },
@@ -298,7 +306,7 @@ export function skaterSeasonCard({ p, v, card, dimp = null, nDrt = null }) {
   }
   blocks.push({ t: 'tiles', title: 'Per game', items: [[card.pg?.scoringVsAvg != null ? sgn(card.pg.scoringVsAvg, 2) : '-', 'Scoring vs avg'], [card.pg?.satPerGame != null ? card.pg.satPerGame.toFixed(1) : '-', 'SAT/GP'], [card.pg?.momPerGame != null ? sgn(card.pg.momPerGame, 1) : '-', 'MOM/GP']] });
   return {
-    kind: 'skater-season', file: `${p.lastName ?? p.fullName}-${v.season}`.replace(/\W+/g, '-'),
+    kind: 'skater-season', file: fileName(p.fullName, `${seasonLabel(v.season)} ${v.playoffs ? 'playoffs' : 'season'}`),
     ...seasonHeader(p, `${seasonLabel(v.season)} ${v.playoffs ? 'playoffs' : 'season'} · ${card.gp ?? n.gp} games`, p.team), tags,
     badge: { value: r ? r.value.toFixed(1) : '-', label: r ? `${ord(r.rank.rank)} NHL` : 'Avg rating', color: r ? ratingColor(r.value) : '#64748b' },
     line: [['GP', n.gp ?? card.gp ?? '-'], ['G', n.goals ?? card.row?.g ?? '-'], ['A', n.assists ?? '-'], ['P', n.points ?? '-'], ['MOM/GP', card.pg?.momPerGame != null ? sgn(card.pg.momPerGame, 1) : '-']],
@@ -329,7 +337,7 @@ export function goalieSeasonCard({ p, v, ours, lg, id }) {
   const best = Object.entries({ 'SV%': ranks.sv, 'GSAx': ranks.gsax, 'game rating': ranks.rating }).filter(([, x]) => x && x.rank <= 3).sort((a, b) => a[1].rank - b[1].rank)[0];
   if (best) tags.push({ text: `★ ${best[1].rank === 1 ? '1st' : ord(best[1].rank)} NHL in ${best[0]}`, kind: 'gold' });
   return {
-    kind: 'goalie-season', file: `${p.lastName ?? p.fullName}-${v.season}`.replace(/\W+/g, '-'),
+    kind: 'goalie-season', file: fileName(p.fullName, `${seasonLabel(v.season)} ${v.playoffs ? 'playoffs' : 'season'}`),
     ...seasonHeader(p, `${seasonLabel(v.season)} ${v.playoffs ? 'playoffs' : 'season'} · ${ours?.starts ?? n.gamesStarted ?? n.gp} starts`, p.team), tags,
     badge: { value: me?.rating != null ? me.rating.toFixed(1) : '-', label: ranks.rating ? `${ord(ranks.rating.rank)} NHL` : 'Avg rating', color: me?.rating != null ? ratingColor(me.rating) : '#64748b' },
     line: [['GS', ours?.starts ?? n.gamesStarted ?? '-'], ['SV%', svFmt(n.savePct)], ['GA', ours?.ga ?? n.goalsAgainst ?? '-'], ['GSAx', ours?.gsax != null ? sgn(ours.gsax, 1) : '-'], ['QS%', ours?.qsPct != null ? `${Math.round(ours.qsPct * 100)}%` : '-']],
