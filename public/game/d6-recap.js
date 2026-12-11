@@ -65,6 +65,11 @@ const sideOfPlayer = (game, p) => (game.players.away.forwards.concat(game.player
  * The recap for a finished game: { paragraphs, cards } or null. Cards are { kind, label, text, chips, trace }.
  */
 export function recapStory(game) {
+  // A story that fails must never take the page down: the Story page falls back to its plain sections.
+  try { return buildRecap(game); } catch (err) { console.warn('Recap failed', err); return null; }
+}
+
+function buildRecap(game) {
   if (game?.status?.state !== 'final' || !game.scoring || !game.linescore) return null;
   const id = game.id ?? '';
   const flow = goalFlow(game);

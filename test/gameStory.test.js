@@ -80,7 +80,7 @@ test('the same game always reads the same', () => {
   assert.deepEqual(previewStory(pre()), previewStory(pre()));
 });
 
-test('preview is skipped when nothing stands out', () => {
+test('a quiet game still gets a thin preview', () => {
   const g = pre({ preview: { away: { record: '15-15-0', pp: 0.2, ppRank: 16, pk: 0.8, pkRank: 16, gf: 3, gfRank: 16, last10: '5-5-0', streak: 'W1' }, home: { record: '15-15-0', pp: 0.2, ppRank: 16, pk: 0.8, pkRank: 16, gf: 3, gfRank: 16, last10: '5-5-0', streak: 'L1' } } });
   g.pregame.teams.away.m = { satShare: rank(0.5, 16), xgaPg: rank(3, 16), satAgPg: rank(55, 16), finish: rank(0, 16) };
   g.pregame.teams.home.m = { satShare: rank(0.5, 16), xgaPg: rank(3, 16), satAgPg: rank(55, 16), finish: rank(0, 16) };
@@ -89,7 +89,37 @@ test('preview is skipped when nothing stands out', () => {
   g.pregame.teams.away.goalies = [g.pregame.teams.away.starter];
   g.pregame.teams.home.goalies = [g.pregame.teams.home.starter];
   g.pregame.teams.away.skaters = []; g.pregame.teams.home.skaters = [];
-  assert.equal(previewStory(g), null);
+  const s = previewStory(g);
+  assert.ok(s);
+  assert.deepEqual(s.cards.map((c) => c.kind).filter((k) => k !== 'pick').sort(), ['basics', 'record']);
+  assert.match(s.paragraphs[0], /The Rangers visit the Red Wings/);
+  assert.match(s.paragraphs.join(' '), /15-15-0/);
+  assert.equal(s.headline, 'Rangers at Red Wings: what to watch');
+});
+
+test('a game with no season data at all still gets a preview', () => {
+  const s = previewStory({ id: 2026020599, status: { state: 'pre' }, away: { abbrev: 'CGY', commonName: 'Flames' }, home: { abbrev: 'PHI', commonName: 'Flyers' }, venue: 'Xfinity Mobile Arena', startTimeUTC: '2026-12-12T00:00:00Z' });
+  assert.ok(s);
+  assert.match(s.paragraphs[0], /The Flames visit the Flyers at .* at Xfinity Mobile Arena\./);
+  assert.ok(s.cards.every((c) => c.trace && c.text));
+});
+
+test('a story that throws falls back to nothing instead of breaking the page', () => {
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    assert.equal(previewStory({}), null);
+    assert.equal(previewStory({ status: { state: 'pre' }, away: {}, home: {}, pregame: { teams: { away: { m: null, starter: { gsax: 'x' } }, home: {} } } }), null);
+    assert.equal(recapStory({ status: { state: 'final' }, scoring: [{}], linescore: { totals: { away: 1, home: 0 } }, away: { abbrev: 'A' } }), null);
+  } finally { console.warn = warn; }
+});
+
+test('sparse finished games do not throw', () => {
+  const g = finished();
+  for (const drop of ['shots', 'teamStats', 'momentum', 'penalties', 'pregame', 'threeStars']) {
+    const copy = { ...g }; delete copy[drop];
+    assert.doesNotThrow(() => recapStory(copy), drop);
+  }
 });
 
 test('a posted notable scratch becomes lineup news', () => {
