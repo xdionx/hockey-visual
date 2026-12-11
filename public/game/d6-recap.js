@@ -5,7 +5,11 @@ import { allSkaters, allGoalies, elapsed, byRating } from './core.js';
 import { decisivePenalties } from './d6-penalties.js';
 import { shotSummary } from './d4-analytics.js';
 import { wonNumbers } from './d6-won.js';
-import { numWord, pickOne, goalsWords, poss } from '../../src/gameStory.js';
+
+// The wording helpers live in src/gameStory.js. This file stays free of src imports so Node tests can load it
+// (public/game/ and src/ sit side by side only on the deployed site); d6-story.js hands them in.
+let numWord; let pickOne; let goalsWords; let poss;
+export function initRecap(words) { ({ numWord, pickOne, goalsWords, poss } = words); }
 
 const other = (s) => (s === 'away' ? 'home' : 'away');
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);

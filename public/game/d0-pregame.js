@@ -5,7 +5,7 @@ import { esc } from './core.js';
 import { hero } from './d2-broadcast.js';
 import { colors, header } from './d6-story.js';
 import { pregameDek, pregameCards } from './d6-pregame.js';
-import { previewStory } from '../../src/gameStory.js';
+import { previewStory } from '../src/gameStory.js';
 import { storyColumns } from './d6-storycols.js';
 
 /** Before puck drop: the written preview (article + storyline cards), then the tables as the proof. */
