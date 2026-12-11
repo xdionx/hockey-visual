@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { normalizeGameDetail } from '../src/gameDetail.js';
 import { numWord, ord, goalsWords, seeded, pickOne, poss, previewStory } from '../src/gameStory.js';
-import { recapStory } from '../public/game/d6-recap.js';
+import * as words from '../src/gameStory.js';
+import { recapStory, initRecap } from '../public/game/d6-recap.js';
 import { withFinishRate } from '../public/game/core.js';
 
 test('words and ordinals', () => {
@@ -28,6 +29,8 @@ test('phrasing is stable for a game and varies across games', () => {
   const seen = new Set(Array.from({ length: 40 }, (_, i) => pickOne(String(i), 'x', opts)));
   assert.ok(seen.size > 1);
 });
+
+initRecap(words);
 
 // A pregame game: Detroit on a five-game skid with good underlying numbers, a goalie gap, a PK mismatch.
 const rank = (v, r) => ({ v, rank: r });
