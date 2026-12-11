@@ -104,6 +104,7 @@ jobs:
           if [ -d plog ]; then cp -r plog site/data/; fi
           if [ -f data/odds.json ]; then cp data/odds.json site/data/; fi
           if [ -f data/standings.json ]; then cp data/standings.json site/data/; fi
+          if [ -f data/standings-sched.json ]; then cp data/standings-sched.json site/data/; fi   # team pages: Coming up, game dates
           if [ -f data/edge-teams.json ]; then cp data/edge-teams.json site/data/; fi
           # Season totals: past seasons first, then the current season from data/ on top.
           mkdir -p site/data/seasons
@@ -119,6 +120,7 @@ jobs:
             if [ -d plog ]; then cp -r plog site/test/data/; fi
             if [ -f data/odds.json ]; then cp data/odds.json site/test/data/; fi
             if [ -f data/standings.json ]; then cp data/standings.json site/test/data/; fi
+            if [ -f data/standings-sched.json ]; then cp data/standings-sched.json site/test/data/; fi
             if [ -f data/edge-teams.json ]; then cp data/edge-teams.json site/test/data/; fi
             cp -r site/data/seasons site/test/data/
           fi
