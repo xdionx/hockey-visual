@@ -106,14 +106,37 @@ function skatersHtml() {
   <p class="rk-note">Rating = scorecard rating per game, with the gap to that position's NHL AVG under it. MOM and SAT = momentum and shot attempts per game vs NHL AVG. Outlook = half his rating so far, half his closest matches' best seasons. Tier read = the aging card's tier (Potential = fewer than 3 seasons). Tap a rookie for the earlier rookies he looks like, his projected path and the full numbers. Rookie = NHL Calder rules: 25 or younger on Sept 15, no earlier season over 25 GP, fewer than 2 earlier seasons of 6+ GP.</p></section>`;
 }
 
+function goalieBlock(g) {
+  const sv = (v) => (v == null ? '-' : v.toFixed(3).slice(1));
+  const pathLine = g.proj
+    ? `<span>Tier read ${tag(g.proj, g.gp)}</span><span>Projected peak <b>${sign(g.proj.peak)}</b> GSAx/100 at ${g.proj.peakAge}</span><span class="rk-path">${spark(g.proj.curve, g.proj.level, 150, 34, -1.5, 3)}</span>`
+    : `<span>Tier read <span class="rk-tag n">No read yet</span></span><span class="rk-prog" title="${g.sa} of 600 shots"><i style="width:${Math.min(100, g.sa / 6)}%"></i></span><span class="mut">${g.sa} of 600 shots needed</span>`;
+  const sum = `<div class="rk-sum">${pathLine}<span class="mut">SV% ${sv(g.svPct)} · ${g.gs ?? '-'} starts</span></div>`;
+  if (!g.comps?.length) return `${sum}<p class="rk-note">Needs about 150 shots against for a comparison.</p>`;
+  const M = [['GSAx per 100 shots', (m) => sign(m.gsax100)], ['SV%', (m) => sv(m.svPct)], ['Shots against per game', (m) => m.spg.toFixed(1)], ['Share of games started', (m) => `${Math.round(m.starts * 100)}%`]];
+  const me = { gsax100: g.gsax100, svPct: g.svPct, spg: g.spg ?? g.sa / g.gp, starts: (g.gs ?? g.gp) / g.gp };
+  return `${sum}<table class="rk-cmp"><thead><tr><th>Rookie year, same age</th><th>${esc(g.name)} (${g.age})</th>${g.comps.map((c) => `<th><a href="${playerUrl(c.id)}">${esc(c.name)}</a> (${c.age})<br><span class="rk-sim ${simCls(c.d)}">${matchLabel(c.d)}</span></th>`).join('')}</tr></thead><tbody>
+    ${M.map(([l, f]) => `<tr><td>${l}</td><td><b>${f(me)}</b></td>${g.comps.map((c) => `<td>${f(c.m)}</td>`).join('')}</tr>`).join('')}
+    <tr><td>Best season (GSAx/100, 500+ shots)</td><td>-</td>${g.comps.map((c) => `<td>${c.peak == null ? '-' : `${sign(c.peak)} at ${c.peakAge}`}</td>`).join('')}</tr>
+    <tr><td>Where each one ended up</td><td>${tag(g.proj, g.gp)}</td>${g.comps.map((c) => `<td><span class="rk-tag${c.label.startsWith('Superstar') ? ' s' : ''}">${esc(c.label)}</span></td>`).join('')}</tr>
+    <tr><td>Drafted</td><td>${draftChip(g.draft)}</td>${g.comps.map((c) => `<td>${c.pick ? `#${c.pick}` : 'Undrafted'}</td>`).join('')}</tr></tbody></table>
+    <p class="rk-note">Matched on age, GSAx per 100 shots against the season's NHL AVG, shots faced per game and share of starts. Draft slot is not used. A few hundred shots is a noisy sample, so treat the matches as context.</p>`;
+}
+
 function goaliesHtml() {
   const rows = data.goalies.filter((g) => g.gp >= 1 && (!state.draft || (state.draft === '1' && g.draft?.round === 1) || (state.draft === '2' && g.draft?.round >= 2) || (state.draft === 'u' && !g.draft)));
-  const body = rows.map((g, i) => `<tr><td class="rk-hide-m rk-n">${i + 1}</td><td class="l"><a class="rk-name" href="${playerUrl(g.id)}">${esc(g.name)}</a><span class="rk-sub">${tm(g.team)} G · ${g.age}</span></td><td class="l">${draftChip(g.draft)}</td>
+  const body = rows.map((g, i) => {
+    const open = state.open === g.id;
+    const c = g.comps?.[0];
+    return `<tr class="rk-row" data-open="${g.id}" aria-expanded="${open}"><td class="rk-hide-m rk-n">${i + 1}</td><td class="l"><a class="rk-name" href="${playerUrl(g.id)}">${esc(g.name)}</a><span class="rk-sub">${tm(g.team)} G · ${g.age}</span></td><td class="l">${draftChip(g.draft)}</td>
     <td>${g.gp}<span class="rk-sub">${g.gs ?? '-'} starts</span></td><td>${g.sa}</td><td class="rk-hide-m">${g.svPct == null ? '-' : g.svPct.toFixed(3).slice(1)}</td>
     <td class="${cls(g.gsax100)}"><b>${sign(g.gsax100)}</b><span class="rk-sub ${cls(g.gsax)}">${sign(g.gsax, 1)} goals</span></td>
-    <td class="l">${g.proj ? `${tag(g.proj, g.gp)}<span class="rk-sub">peak ${sign(g.proj.peak)} at ${g.proj.peakAge}</span>` : `<span class="rk-prog" title="${g.sa} of 600 shots"><i style="width:${Math.min(100, g.sa / 6)}%"></i></span><span class="rk-sub">${g.sa}/600 shots</span>`}</td></tr>`).join('') || '<tr><td colspan="8" class="msg">No goalie rookies yet.</td></tr>';
-  return `<section class="pc-card"><table class="pc-table rk-table"><thead><tr><th class="rk-hide-m">#</th><th class="l">Goalie</th><th class="l">Draft</th><th>GP</th><th>Shots</th><th class="rk-hide-m">SV%</th><th title="Goals saved above expected per 100 shots, against the season's NHL AVG">GSAx/100</th><th class="l">Tier read</th></tr></thead><tbody>${body}</tbody></table>
-  <p class="rk-note">GSAx = goals saved above what our shot-quality model expects; GSAx/100 = per 100 shots, against the season's NHL AVG. A goalie gets a tier read after about 600 shots (a few seasons for a backup); until then the bar shows how close he is. Goalies age gently, flat to about 27, but a few hundred shots is a noisy sample.</p></section>`;
+    <td class="l rk-hide-m">${c ? `<b>${esc(c.name)}</b><span class="rk-sub"><span class="rk-sim ${simCls(c.d)}">${matchLabel(c.d)}</span></span>` : '<span class="mut">-</span>'}</td>
+    <td class="l rk-hide-m">${g.proj ? `${tag(g.proj, g.gp)}<span class="rk-sub">peak ${sign(g.proj.peak)} at ${g.proj.peakAge}</span>` : `<span class="rk-prog" title="${g.sa} of 600 shots"><i style="width:${Math.min(100, g.sa / 6)}%"></i></span><span class="rk-sub">${g.sa}/600 shots</span>`}</td>
+    <td class="rk-arrow">${open ? '▾' : '▸'}</td></tr>${open ? `<tr class="rk-open"><td colspan="10">${goalieBlock(g)}</td></tr>` : ''}`;
+  }).join('') || '<tr><td colspan="10" class="msg">No goalie rookies yet.</td></tr>';
+  return `<section class="pc-card"><table class="pc-table rk-table"><thead><tr><th class="rk-hide-m">#</th><th class="l">Goalie</th><th class="l">Draft</th><th>GP</th><th>Shots</th><th class="rk-hide-m">SV%</th><th title="Goals saved above expected per 100 shots, against the season's NHL AVG">GSAx/100</th><th class="l rk-hide-m">Closest match</th><th class="l rk-hide-m">Tier read</th><th></th></tr></thead><tbody>${body}</tbody></table>
+  <p class="rk-note">GSAx = goals saved above what our shot-quality model expects; GSAx/100 = per 100 shots, against the season's NHL AVG. A goalie gets a tier read after about 600 shots (a few seasons for a backup); until then the bar shows how close he is. Tap a goalie for the earlier goalie rookies he looks like. Goalies age gently, flat to about 27, but a few hundred shots is a noisy sample.</p></section>`;
 }
 
 function render() {
