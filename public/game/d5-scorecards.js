@@ -123,6 +123,15 @@ function onIceTile(p) {
     'Shot attempts while on the ice, weighted: on goal 1, missed 0.5, blocked 0.35. The % is the team\'s share.');
 }
 
+// Per-game Defense rating (defensemen): 5v5 attempts against vs what the league rate gives for the same minutes. 7.0 = average.
+const ordinal = (n) => `${n}${['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10 < 4 ? n % 10 : 0]}`;
+function defenseTile(p) {
+  const d = p.defRt;
+  if (!d) return '';
+  return scTile('s-df', 'Defense rating', `<span style="color:${ratingColor(d.drt)}">${d.drt.toFixed(1)}</span>`, `${d.att} attempts against vs ${d.exp.toFixed(1)} expected · ${ordinal(d.rank)} of ${d.of} D`,
+    '5v5 shot attempts against while he was on the ice, vs what the league rate in this game gives for the same minutes. 7.0 is average; each attempt saved is worth 0.25.');
+}
+
 function swingTile(p) {
   return p.swingPlays ? scTile('s-sw', 'Swing plays', `&#8635; ${p.swingPlays}`, '', 'Plays made while the team was behind on momentum; they count 1.5x') : '';
 }
@@ -134,7 +143,7 @@ export function skaterCard(game, p, c, scale) {
       ${shareBtn(p)}${ratingBadge(p.rating)}
     </div>
     <div class="s-line"><span><b>${p.goals}</b>G</span><span><b>${p.assists}</b>A</span><span><b>${p.sog}</b>SOG</span><span><b>${signed(p.plusMinus)}</b>+/-</span><span title="Momentum impact: weighted plays that pushed momentum toward the player's team (swing plays count 1.5x)"><b>${p.momentum != null ? (p.momentum > 0 ? '+' : '') + p.momentum.toFixed(1) : '-'}</b>MOM</span><span><b>${esc(p.toi)}</b>TOI</span></div>
-    <div class="s-tiles">${onIceTile(p)}${finishTile(p)}${faceoffTile(p)}${swingTile(p)}</div>
+    <div class="s-tiles">${onIceTile(p)}${defenseTile(p)}${finishTile(p)}${faceoffTile(p)}${swingTile(p)}</div>
     ${disciplineChips(game, p)}
     <div class="s-body">
       <div class="s-bd"><div class="s-bd-h"><span>Game score</span><b>${p.gameScore > 0 ? '+' : ''}${p.gameScore.toFixed(2)}</b></div>${breakdownBar(p, scale)}${momentumBar(p)}</div>

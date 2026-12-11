@@ -96,7 +96,7 @@ function nightRows(game, p) {
   return rows;
 }
 
-/** Everything for one skater's game card (forward or defenseman). opts: { ranked, defense: { drt, rank, of } }. */
+/** Everything for one skater's game card (forward or defenseman). opts: { ranked }; defensemen get p.defRt (per-game Defense rating, src/defenseGame.js). */
 export function skaterGameCard(game, p, opts = {}) {
   const ranked = opts.ranked ?? [];
   const b = badges(game, p, ranked);
@@ -119,8 +119,9 @@ export function skaterGameCard(game, p, opts = {}) {
     const cf = p.onIce.cf, ca = p.onIce.ca;
     blocks.push({ t: 'ratio', label: 'On ice, team attempts', text: `${Math.round(cf)} for / ${Math.round(ca)} against (${Math.round((cf / Math.max(0.01, cf + ca)) * 100)}%)`, a: cf, b: ca });
   }
-  if (opts.defense?.drt != null) {
-    blocks.push({ t: 'callout', big: opts.defense.drt.toFixed(1), label: 'Season Defense rating', lines: [['Rank among NHL D', `${ord(opts.defense.rank)} of ${opts.defense.of}`], ['7.0 is an average defenseman', '']] });
+  if (p.defRt?.drt != null) {
+    const d = p.defRt;
+    blocks.push({ t: 'callout', big: d.drt.toFixed(1), label: 'Defense rating', lines: [['Rank among D this game', `${ord(d.rank)} of ${d.of}`], ['5v5 attempts against', `${d.att} vs ${d.exp.toFixed(1)} expected`], ['7.0 is an average defenseman', '']] });
   }
   const night = nightRows(game, p);
   if (night.length) blocks.push({ t: 'list', title: 'His night', sub: b.rank ? `${ord(b.rank)} of ${b.of} players${(game.threeStars ?? []).some((s) => s.id === p.id) ? '' : ''}` : '', cols: [{ w: 0.2, bold: true }, { w: 0.8 }], rows: night });
