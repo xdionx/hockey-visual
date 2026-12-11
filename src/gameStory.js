@@ -60,6 +60,11 @@ const good = (rank, n = 6) => rank != null && rank <= n;
  * seasonSeries, pregame { pick, teams { away, home, of }, lineup }.
  */
 export function previewStory(game) {
+  // A story that fails must never take the page down: fall back to the plain Pregame.
+  try { return buildPreview(game); } catch (err) { console.warn('Preview failed', err); return null; }
+}
+
+function buildPreview(game) {
   const pg = game.pregame ?? {};
   const pv = game.preview ?? {};
   const id = game.id ?? '';
@@ -316,7 +321,8 @@ export function previewStory(game) {
     });
   }
 
-  if (cands.filter((c) => c.kind !== 'pick').length < 2) return null;
+  if (cands.filter((c) => c.kind !== 'pick').length < 2) addBasics(game, cands, pv, name, The, sides);
+  if (!cands.length) return null;
 
   // Cards: strongest first, at most 6 plus the pick, never two cards of one kind for one side.
   const body = cands.filter((c) => c.kind !== 'pick').sort((x, y) => y.score - x.score);
@@ -331,6 +337,7 @@ export function previewStory(game) {
     const text = kinds.flatMap(by).map((c) => c.sentence).filter(Boolean).join(' ');
     if (text) paragraphs.push(text);
   };
+  para('basics', 'record');
   para('form');
   para('process', 'extreme');
   para('goalies');
@@ -339,6 +346,27 @@ export function previewStory(game) {
   para('pick');
 
   return { headline: previewHeadline(game, body), paragraphs, cards: cardList };
+}
+
+/** When there is little to say (early in the season, thin data): who plays where, how each team comes in. Never empty. */
+function addBasics(game, cands, pv, name, The, sides) {
+  const when = game.startTimeUTC && Number.isFinite(Date.parse(game.startTimeUTC))
+    ? new Date(game.startTimeUTC).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }) : null;
+  const where = game.venue ? ` at ${game.venue}` : '';
+  cands.push({
+    kind: 'basics', side: null, score: 0.05, label: 'The matchup',
+    sentence: `${The('away')} visit the ${name('home')}${when ? ` at ${when}` : ''}${where}.`,
+    short: `${The('away')} at the ${name('home')}${when ? `, ${when}` : ''}.`,
+    chips: [game.away.abbrev, game.home.abbrev], trace: 'NHL schedule',
+  });
+  const lines = sides.filter((s) => pv[s]?.record).map((s) => `${The(s)} are ${pv[s].record}${pv[s].last10 ? ` and ${pv[s].last10} in their last ten` : ''}`);
+  if (lines.length) {
+    cands.push({
+      kind: 'record', side: null, score: 0.04, label: 'How they come in',
+      sentence: `${lines.join('. ')}.`, short: `${lines.join('. ')}.`,
+      chips: sides.filter((s) => pv[s]?.record).map((s) => `${game[s].abbrev} ${pv[s].record}`), trace: 'NHL standings and last 10',
+    });
+  }
 }
 
 function previewHeadline(game, body) {
