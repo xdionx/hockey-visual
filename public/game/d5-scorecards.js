@@ -131,7 +131,7 @@ export function skaterCard(game, p, c, scale) {
   return `<article class="s-card" style="--team:${c[p.side]}">
     <div class="s-top">${headshot(p, 's-mug')}
       <div class="s-who"><strong>${esc(p.fullName)}</strong><span>#${p.number ?? ''} · ${esc(p.position)} · ${esc(p.team)}</span></div>
-      ${ratingBadge(p.rating)}
+      ${shareBtn(p)}${ratingBadge(p.rating)}
     </div>
     <div class="s-line"><span><b>${p.goals}</b>G</span><span><b>${p.assists}</b>A</span><span><b>${p.sog}</b>SOG</span><span><b>${signed(p.plusMinus)}</b>+/-</span><span title="Momentum impact: weighted plays that pushed momentum toward the player's team (swing plays count 1.5x)"><b>${p.momentum != null ? (p.momentum > 0 ? '+' : '') + p.momentum.toFixed(1) : '-'}</b>MOM</span><span><b>${esc(p.toi)}</b>TOI</span></div>
     <div class="s-tiles">${onIceTile(p)}${finishTile(p)}${faceoffTile(p)}${swingTile(p)}</div>
@@ -152,7 +152,7 @@ export function goalieCard(g, c, game) {
   return `<article class="s-card goalie" style="--team:${c[g.side]}">
     <div class="s-top">${headshot(g, 's-mug')}
       <div class="s-who"><strong>${esc(g.fullName)}</strong><span>#${g.number ?? ''} · G · ${esc(g.team)}${g.decision ? ` · ${esc(decisionLabel(game, g.decision))}` : ''}</span></div>
-      ${ratingBadge(g.rating)}
+      ${shareBtn(g)}${ratingBadge(g.rating)}
     </div>
     <div class="s-line"><span><b>${g.saves}</b>SV</span><span><b>${g.goalsAgainst}</b>GA</span><span><b>${pct(g.savePct)}</b>SV%</span><span><b>${esc(g.toi)}</b>TOI</span></div>
     ${goalieXg(g)}
@@ -233,11 +233,33 @@ export function grid(game, c, state) {
   return `<div class="pr-cols${state.team === 'all' ? '' : ' one'}">${cols}</div>`;
 }
 
+const SHARE_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>';
+/** Share button for a player's card (draws the shareable image on tap, see public/share.js). */
+export const shareBtn = (p) => `<button type="button" class="sh-btn" data-share="${p.id}" aria-label="Share ${esc(p.fullName)}'s game card">${SHARE_ICON} Share</button>`;
+
+/** Share buttons: the player cards and the game card open the share lightbox. The drawing code loads on the first tap. */
+export function mountShare(root, game) {
+  on(root, 'click', async (e) => {
+    const b = e.target.closest('[data-share], [data-share-game]');
+    if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    b.disabled = true;
+    try {
+      const [{ shareCard }, cards] = await Promise.all([import('../share.js'), import('../src/shareCards.js')]);
+      const ranked = [...allSkaters(game), ...allGoalies(game)].sort(byRating);
+      if (b.hasAttribute('data-share-game')) return await shareCard(cards.gameCard(game, { ranked }));
+      const p = ranked.find((x) => x.id === Number(b.dataset.share)) ?? [...allSkaters(game), ...allGoalies(game)].find((x) => x.id === Number(b.dataset.share));
+      if (p) await shareCard(p.position === 'G' ? cards.goalieGameCard(game, p, { ranked }) : cards.skaterGameCard(game, p, { ranked }));
+    } finally { b.disabled = false; }
+  });
+}
+
 export function scorecardControls(game) {
   return `<section class="s-controls" id="s-controls">
         <div class="s-seg" data-k="team"><button data-v="all" aria-pressed="true">Both teams</button><button data-v="away" aria-pressed="false">${esc(game.away.abbrev)}</button><button data-v="home" aria-pressed="false">${esc(game.home.abbrev)}</button></div>
         <div class="s-seg" data-k="pos"><button data-v="all" aria-pressed="true">All</button><button data-v="F" aria-pressed="false">Forwards</button><button data-v="D" aria-pressed="false">Defense</button><button data-v="G" aria-pressed="false">Goalies</button></div>
         <div class="s-seg" data-k="sort"><button data-v="rating" aria-pressed="true">By rating</button><button data-v="points" aria-pressed="false">By points</button><button data-v="toi" aria-pressed="false">By ice time</button></div>
+        <button type="button" class="sh-btn sh-game" data-share-game>${SHARE_ICON} Share game card</button>
       </section>`;
 }
 
@@ -306,6 +328,7 @@ export default {
   mount(root, game) {
     if (root.querySelector('#s-grid')) mountScorecards(root, game, colors(game));
     mountStars(root);
+    mountShare(root, game);
   },
 };
 
@@ -359,7 +382,7 @@ function starCard(game, c, p, i, players = []) {
   const [tier, kicker] = MEDAL[i];
   return `<article class="ss-card ${tier}" style="--team:${c[p.side]}">${kicker ? `<span class="ss-medal">${kicker}</span>` : ''}
     <div class="ss-top">${headshot(p, 'ss-mug')}<div class="ss-who"><strong>${esc(p.fullName)}</strong><span>#${p.number ?? ''} · ${esc(p.position)} · ${esc(game[p.side].name)}</span></div>
-      <div class="ss-rate" style="--r:${ratingColor(p.rating)}">${p.rating.toFixed(1)}<small>GAME SCORE ${sgn(p.gameScore, 1)}</small></div></div>
+      ${shareBtn(p)}<div class="ss-rate" style="--r:${ratingColor(p.rating)}">${p.rating.toFixed(1)}<small>GAME SCORE ${sgn(p.gameScore, 1)}</small></div></div>
     ${tieLine(p, players, i)}
     <div class="ss-tiles">${starTiles(p).map(([v, l]) => statTile(v, l)).join('')}</div>
     ${starBar(p)}
