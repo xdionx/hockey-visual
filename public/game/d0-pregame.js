@@ -5,6 +5,16 @@ import { esc } from './core.js';
 import { hero } from './d2-broadcast.js';
 import { colors, header } from './d6-story.js';
 import { pregameDek, pregameCards } from './d6-pregame.js';
+import { previewStory } from '../../src/gameStory.js';
+import { storyColumns } from './d6-storycols.js';
+
+/** Before puck drop: the written preview (article + storyline cards), then the tables as the proof. */
+function preview(game, c, dek) {
+  const story = game.status.state === 'pre' ? previewStory(game) : null;
+  if (!story) return `<div class="st-lede"><h1>${esc(game.away.commonName)} at ${esc(game.home.commonName)}</h1>${dek.map((d) => `<p>${esc(d)}</p>`).join('')}</div>${pregameCards(game, c)}`;
+  return `<div class="st-lede"><h1>${esc(story.headline)}</h1>${dek.map((d) => `<p>${esc(d)}</p>`).join('')}</div>
+    ${storyColumns(story, { articleTitle: 'Preview', cardsTitle: 'Storylines to watch', cardsTab: 'Storylines', extra: [{ id: 'matchup', tab: 'Matchup', html: pregameCards(game, c) }] })}`;
+}
 
 export default {
   id: 'pregame',
@@ -22,8 +32,7 @@ export default {
       ${hero(game, c, { strip: false, shots: true })}
       <section class="st-sec" id="st-pregame">
         ${header(0, 'pregame', 'Pregame', 'How the teams came into the game')}
-        <div class="st-lede"><h1>${esc(game.away.commonName)} at ${esc(game.home.commonName)}</h1>${dek.map((d) => `<p>${esc(d)}</p>`).join('')}</div>
-        ${pregameCards(game, c)}
+        ${preview(game, c, dek)}
       </section>
     </div>`;
   },
