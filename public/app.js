@@ -339,13 +339,45 @@ const lightbox = $('#lightbox');
 const lightboxFrame = $('#lightbox-frame');
 
 function openVideo(link) {
+  clearLightbox();
   resetLightbox();
   lightboxFrame.innerHTML = `<iframe src="${BRIGHTCOVE_PLAYER}?videoId=${encodeURIComponent(link.dataset.videoId)}&autoplay=true"
     title="${esc(link.dataset.videoTitle)}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
   $('#lightbox-title').textContent = link.dataset.videoTitle;
   $('#lightbox-nhl').href = link.href;
-  lightbox.showModal();
+  showLightbox();
 }
+
+// Step between a game's goals inside the lightbox (‹ › in its header, or the arrow keys).
+// The list is the goal links of the card that was clicked, taken when the lightbox opens.
+let lbGoals = [], lbAt = -1;
+function showLightbox() {
+  const steps = $('#lightbox-steps');
+  steps.hidden = lbGoals.length < 2;
+  if (!steps.hidden) {
+    $('#lightbox-pos').textContent = `${lbAt + 1} / ${lbGoals.length}`;
+    $('#lightbox-prev').disabled = lbAt <= 0;
+    $('#lightbox-next').disabled = lbAt >= lbGoals.length - 1;
+  }
+  if (!lightbox.open) lightbox.showModal();
+}
+function openGoal(link) {
+  if (link.dataset.goalReplay) openReplay(link); else openVideo(link);
+}
+function stepGoal(d) {
+  const i = lbAt + d;
+  if (!lightbox.open || i < 0 || i >= lbGoals.length) return;
+  lbAt = i;
+  openGoal(lbGoals[i]);
+}
+$('#lightbox-prev').addEventListener('click', () => stepGoal(-1));
+$('#lightbox-next').addEventListener('click', () => stepGoal(1));
+document.addEventListener('keydown', (e) => {
+  if (!lightbox.open || e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input, select, textarea')) return;
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); stepGoal(e.key === 'ArrowLeft' ? -1 : 1); }
+});
+/** Stop whatever the lightbox is playing (video or replay) before the next one loads. */
+function clearLightbox() { replayGen++; stopReplay?.(); stopReplay = null; lightboxFrame.innerHTML = ''; }
 
 /** Put the lightbox back to plain video (a goal replay adds a two-line title, a Share button and its own frame style). */
 function resetLightbox() {
@@ -359,12 +391,13 @@ let replayGen = 0, stopReplay = null;
 async function openReplay(link) {
   const replayId = link.dataset.goalReplay, gameId = replayId.split('/')[0];
   const ttl = $('#lightbox-title');
+  clearLightbox();
   resetLightbox();
   lightboxFrame.classList.add('replay');
   lightboxFrame.innerHTML = '<p class="rp-msg">Loading replay…</p>';
   ttl.textContent = 'Goal replay';
   $('#lightbox-nhl').href = `https://www.nhl.com/ppt-replay/goal/${replayId}`;
-  lightbox.showModal();
+  showLightbox();
   const gen = ++replayGen;
   try {
     const [game, data] = await Promise.all([getData(`games/${gameId}.json`), loadReplay(replayId)]);
@@ -391,16 +424,19 @@ async function openReplay(link) {
 }
 
 gamesEl.addEventListener('click', (e) => {
-  const rp = e.target.closest('a[data-goal-replay]');
-  if (rp && !(e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0)) { e.preventDefault(); openReplay(rp); return; }
-  const link = e.target.closest('a[data-video-id]');
+  const link = e.target.closest('a[data-goal-replay], a[data-video-id]');
   if (!link || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
   e.preventDefault();
-  openVideo(link);
+  // A goal (strip chip or tile) gets ‹ › to the game's other goals; recap and condensed open alone.
+  const list = link.closest('.gstrip, .gts');
+  lbGoals = list ? [...list.querySelectorAll('a[data-goal-replay], a[data-video-id]')] : [];
+  lbAt = lbGoals.indexOf(link);
+  if (lbAt < 0) lbGoals = [];
+  openGoal(link);
 });
 $('#lightbox-close').addEventListener('click', () => lightbox.close());
 lightbox.addEventListener('click', (e) => e.target === lightbox && lightbox.close()); // backdrop
-lightbox.addEventListener('close', () => { replayGen++; stopReplay?.(); stopReplay = null; lightboxFrame.innerHTML = ''; resetLightbox(); }); // stops playback
+lightbox.addEventListener('close', () => { clearLightbox(); resetLightbox(); lbGoals = []; lbAt = -1; }); // stops playback
 
 function teamBlock(game, side, tc, big) {
   const team = game[side];
@@ -431,7 +467,7 @@ function gameHtml(game) {
   const hasBox = game.status.state === 'live' || game.status.state === 'final' || (game.status.state === 'pre' && live);
   const open = openGames.has(game.id);
   const n = game.goals.length;
-  const head = `<div class="gh"><h3>Goals</h3><button type="button" class="more" aria-expanded="${open}" data-id="${game.id}">${open ? '▴ Hide' : `▾ Show all (${n})`}</button></div>`;
+  const head = `<div class="gh"><h3>Goals</h3><button type="button" class="more" aria-expanded="${open}" data-id="${game.id}">${open ? '▴ Hide' : `▾ Show all (${n})`}</button>${open ? '' : `<span class="gs-navs"><button type="button" class="gs-nav" data-step="-1" aria-label="Previous goals" disabled>${chev(-1)}</button><button type="button" class="gs-nav" data-step="1" aria-label="More goals">${chev(1)}</button></span>`}</div>`;
   const goals = !started(game) ? ''
     : !n ? '<p class="no-goals">No goals yet.</p>'
     : `${head}${open ? `<div class="gts">${game.goals.map((g) => goalTile(game, g, tc)).join('')}</div>
@@ -458,7 +494,38 @@ function restoreStrips() { gamesEl.querySelectorAll('.cd').forEach((c) => { cons
 /** The right-edge fade means "more goals this way"; at the end the last tile shows crisp.
  *  The fade is an overlay on the wrapper, never a mask on the scroller itself: iOS Safari can stop
  *  scrolling a strip whose mask changes mid-scroll, which left it stuck on the last goal. */
-function markStripEnds() { gamesEl.querySelectorAll('.gstrip').forEach((st) => st.parentElement?.classList.toggle('at-end', st.scrollLeft + st.clientWidth >= st.scrollWidth - 2)); }
+function markStripEnds() {
+  gamesEl.querySelectorAll('.gstrip').forEach((st) => {
+    const w = st.parentElement;
+    w?.classList.toggle('at-end', st.scrollLeft + st.clientWidth >= st.scrollWidth - 2);
+    const nav = st.closest('.cd')?.querySelectorAll('.gs-nav');
+    if (nav?.length === 2) {
+      nav[0].disabled = st.scrollLeft <= 2;
+      nav[1].disabled = st.scrollLeft + st.clientWidth >= st.scrollWidth - 2;
+      nav[0].parentElement.hidden = nav[0].disabled && nav[1].disabled; // every goal fits: no arrows
+    }
+  });
+}
+
+// Arrow buttons in the Goals header (mouse only, see styles.css) step the strip one screenful of goals, lining up on a goal's left edge.
+const chev = (dir) => `<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="${dir < 0 ? 'M9 2 4 7l5 5' : 'M5 2l5 5-5 5'}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+gamesEl.addEventListener('click', (e) => {
+  const btn = e.target.closest('.gs-nav');
+  if (!btn) return;
+  const st = btn.closest('.cd')?.querySelector('.gstrip');
+  if (!st) return;
+  const chips = [...st.querySelectorAll('.gc')];
+  const left = st.scrollLeft, base = st.getBoundingClientRect().left - left;
+  const x = (c) => c.getBoundingClientRect().left - base; // chip's left edge in strip coordinates
+  if (!chips.length) return;
+  const w = chips[0].offsetWidth, gap = chips[1] ? x(chips[1]) - x(chips[0]) - w : 6;
+  const perView = Math.max(1, Math.floor((st.clientWidth + gap) / (w + gap)));
+  const lead = Math.max(0, chips.findIndex((c) => x(c) + w / 2 > left)); // leftmost goal in view
+  const i = Math.min(chips.length - 1, Math.max(0, lead + perView * Number(btn.dataset.step)));
+  const to = i === 0 ? 0 : x(chips[i]);
+  settleTouch(); // hold live refreshes until the strip stops moving
+  st.scrollTo({ left: Math.max(0, to), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+});
 gamesEl.addEventListener('scroll', (e) => {
   if (!e.target.classList?.contains('gstrip')) return;
   markStripEnds();
