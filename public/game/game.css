@@ -937,6 +937,7 @@ main { padding: 0 0 48px; }
 .pr-detail .s-card { background: none; border: 0; padding: 0; box-shadow: none; transform: none; overflow: visible; border-radius: 0; }
 .pr-detail .s-card::before { display: none; }
 .pr-detail .s-top, .pr-detail .s-line { display: none; }
+.pr-share { display: flex; padding: 2px 0 10px; }
 @media (max-width: 1000px) { .pr-cols { grid-template-columns: 1fr; } }
 @media (max-width: 520px) { .pr summary { grid-template-columns: 20px 34px minmax(0, 1fr) 46px 12px; } .pr-stats { display: none; } .pr-bar { grid-column: 3 / 5; } }
 #s-grid.s-grid { display: block; }
