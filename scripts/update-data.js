@@ -24,6 +24,7 @@ import { onIceAttempts } from '../src/momentum.js';
 import { normalizeScoreboard } from '../src/normalize.js';
 import { satSummary } from '../src/sat.js';
 import { stintData } from '../src/stints.js';
+import { attachGameDefense } from '../src/defenseGame.js';
 import { fitDefense, pkTotals } from '../src/rapm.js';
 import { defFile } from '../src/defending.js';
 import { getShifts, getDZoneStarts } from '../src/nhlApi.js';
@@ -198,6 +199,8 @@ for (const f of (await readdir(join(outDir, 'games'))).filter((x) => x.endsWith(
         console.warn(`Stints ${g.id} failed: ${err.message}`);
       }
     }
+    // Per-game Defense rating for each defenseman (share card, box score), stamped on the saved game.
+    if (st?.rows?.length && attachGameDefense(g, st) && (await writeIfChanged(join(outDir, 'games', f), g))) changed++;
     if (st?.rows?.length) {
       for (const r of st.rows) stintAll.push(r);
       stintGamesAll.push({ home: g.home?.abbrev, away: g.away?.abbrev, rows: st.rows, pos: st.pos ?? {} });

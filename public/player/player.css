@@ -364,3 +364,5 @@ body.pc-page { --page: #0a0e17; --ink: #e8edf5; --mute: #8b95a7; --line: #1f2937
 .ag-leg .ag-dash { width: 18px; height: 0; border-top: 2.5px dashed; }
 .ag-leg .ag-bar { width: 12px; height: 3px; border-radius: 2px; }
 .ag-tiles .ag-tier .pq-v { font-size: 20px; line-height: 1.6; }
+
+.pc-hero .pc-share { margin: 8px 0 2px; color: #fff; }
