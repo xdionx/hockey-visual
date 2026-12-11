@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ratingColor, deepen, teamColors, TEAM_COLORS, GS_PARTS } from '../public/game/core.js';
 import { areaOf } from '../public/game/goalieMap.js';
-import { initShareCards, skaterSeasonCard, goalieSeasonCard, skaterGameCard, goalieGameCard, gameCard, shotStrength, attemptSplit, ord, cardDate, gameLine } from '../src/shareCards.js';
+import { fileName, initShareCards, skaterSeasonCard, goalieSeasonCard, skaterGameCard, goalieGameCard, gameCard, shotStrength, attemptSplit, ord, cardDate, gameLine } from '../src/shareCards.js';
 
 initShareCards({ ratingColor, deepen, teamColors, TEAM_COLORS, GS_PARTS, areaOf });
 
@@ -96,4 +96,12 @@ test('season cards: defenseman leads with Defense rating, goalie shows NHL ranks
   assert.equal(g.badge.value, '8.8');
   assert.ok(g.tags[0].text.startsWith('★ 1st NHL'));
   assert.ok(g.blocks.some((b) => b.t === 'bars'));
+});
+
+test('image file names are readable and safe', () => {
+  assert.equal(skaterGameCard(game, skater, { ranked: [skater] }).file, 'Boone Jenner - WSH at NYR - Dec 10 2026');
+  assert.equal(goalieGameCard(game, goalie, { ranked: [goalie] }).file, 'Joonas Korpisalo - WSH at NYR - Dec 10 2026');
+  assert.equal(gameCard(game, { ranked: [] }).file, 'WSH at NYR - Dec 10 2026');
+  assert.equal(fileName('A/B: "C"?', '', 'x'), 'A B C - x');
+  assert.equal(fileName('', null), 'card');
 });
