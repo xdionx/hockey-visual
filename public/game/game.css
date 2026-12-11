@@ -1262,3 +1262,29 @@ main { padding: 0 0 48px; }
 .sh-btn:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
 .sh-btn:disabled { opacity: .5; }
 .sh-btn.sh-game { margin-left: 0; align-self: center; }
+
+/* ── Written preview / recap: article left, storyline cards right; tabs on a phone ── */
+.gs { margin-bottom: 16px; max-width: 1168px; }
+.gs-tabs { display: none; }
+.gs-cols { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.gs .b-card { margin: 0; }
+.gs-extra { margin-top: 16px; }
+.gs h2 { margin: 0 0 10px; }
+.gs-art p { margin: 0 0 12px; font: 15.5px/1.55 Inter, sans-serif; color: #dbe3ec; max-width: 68ch; }
+.gs-art p:last-child { margin-bottom: 0; }
+.gs-card { padding: 10px 0; border-top: 1px solid var(--b-line, #2a3340); }
+.gs-card:first-of-type { border-top: 0; padding-top: 0; }
+.gs-card b { display: block; font: 700 13px "Barlow Condensed", sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--b-mute); margin-bottom: 2px; }
+.gs-card p { margin: 0; font: 14px/1.5 Inter, sans-serif; color: #dbe3ec; }
+.gs-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.gs-chips i { font: normal 600 11.5px Inter, sans-serif; background: #1e293b; color: #cbd5e1; border-radius: 6px; padding: 1px 7px; }
+.gs-trace { display: block; margin-top: 5px; font: 11.5px/1.35 Inter, sans-serif; color: var(--b-mute); }
+.st-details { margin-bottom: 16px; }
+/* Wide screens show every panel; the tab strip only exists on a phone. */
+@media (min-width: 761px) { .gs [data-panel][hidden] { display: block !important; } }
+@media (max-width: 760px) {
+  .gs-tabs { display: flex; }
+  .gs-tabs button { font-size: 16px; padding: 9px 4px; }
+  .gs-cols { display: block; }
+  .gs-art p { font-size: 15px; }
+}

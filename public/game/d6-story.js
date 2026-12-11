@@ -9,6 +9,8 @@ import { storyChapters, momentumTimeline } from './d6-chapters.js';
 import { storyBeats } from './d6-narrative.js';
 import { howWon } from './d6-won.js';
 import { pregameDek } from './d6-pregame.js';
+import { recapStory } from './d6-recap.js';
+import { storyColumns } from './d6-storycols.js';
 
 /** The goal's highlight clip (opens in the page's video player), or an empty slot so rows line up. */
 export function clipButton(clip) {
@@ -20,7 +22,7 @@ export function clipButton(clip) {
 function beatHtml(d, c) {
   if (typeof d === 'string') return `<p>${esc(d)}</p>`;
   const list = (items) => `<ul class="st-points">${items.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`;
-  const body = d.items.length === 1 ? `<p>${esc(d.items[0])}</p>` : list(d.items);
+  const body = !d.items.length ? '' : d.items.length === 1 ? `<p>${esc(d.items[0])}</p>` : list(d.items);
   const pens = d.penalty?.length ? `<div class="st-sub"><b>Penalties that led to goals</b>${list(d.penalty)}</div>` : '';
   const tl = d.periods?.length ? `<div class="st-tl">${d.periods.map((p) => `
     <div class="st-tl-p">
@@ -357,6 +359,17 @@ export function lineScore(game, c) {
     <tbody>${row('away')}${row('home')}</tbody></table></div></div>`;
 }
 
+// The beats the recap covers (the Penalties section and the penalty table further down hold the detail), so the Details keep the rest.
+const COVERED = new Set(['What decided it', 'The difference', 'Penalties', 'Special teams']);
+
+/** The lede: for a finished game the written recap (article + "What decided it" cards, tabs on a phone) with the long sections as Details; otherwise the plain beats. */
+function ledeHtml(game, story, c, recap) {
+  if (!recap) return `<div class="st-lede"><h1>${esc(story.headline)}</h1>${story.dek.map((d) => beatHtml(d, c)).join('')}</div>`;
+  const details = `<div class="st-lede st-details">${story.dek.filter((d) => !COVERED.has(d.label)).map((d) => beatHtml(d.label === 'How it unfolded' ? { ...d, items: [], penalty: [] } : d, c)).join('')}</div>${howWon(game, c)}`;
+  return `<div class="st-lede"><h1>${esc(story.headline)}</h1></div>
+    ${storyColumns(recap, { articleTitle: 'Recap', cardsTitle: 'What decided it', extra: [{ id: 'details', tab: 'Details', html: details }] })}`;
+}
+
 export default {
   id: 'story',
   name: 'Game Story',
@@ -365,6 +378,7 @@ export default {
   render(game) {
     const c = colors(game);
     const story = storyline(game);
+    const recap = game.status.state === 'final' ? recapStory(game) : null;
     const sk = allSkaters(game);
     const all = [...sk, ...allGoalies(game)].sort(byRating);
     const started = game.status.state === 'live' || game.status.state === 'final';
@@ -381,9 +395,9 @@ export default {
 
       <section class="st-sec" id="st-story">
         ${header(1, 'story', started ? 'The story' : 'Before the game')}
-        <div class="st-lede"><h1>${esc(story.headline)}</h1>${story.dek.map((d) => beatHtml(d, c)).join('')}</div>
+        ${ledeHtml(game, story, c, recap)}
         ${game.status.state === 'pre' ? '<p class="st-views-pre"><a href="?design=pregame" data-design="pregame"><span class="n">0</span>See the Pregame view</a> for our pick, the tale of the tape and each team&#8217;s scouting card.</p>' : storyChapters(game, c)}
-        ${started ? howWon(game, c) : ''}
+        ${recap ? '' : started ? howWon(game, c) : ''}
       </section>
       ${started ? viewLinks() : ''}
     </div>`;
