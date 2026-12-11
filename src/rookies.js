@@ -11,11 +11,12 @@ import { seasonRating, seasonAge, leagueAvg, today, agingSeasons } from './aging
 import { parseTier, smoothLevel, projectBand, placeInBand, edgesAt } from './agingBands.js';
 import { rookieStatus } from './player.js';
 
-export const ROOKIES_VERSION = 1;
+export const ROOKIES_VERSION = 2;
 export const FIRST_CLASS = 20102011; // 2009-10 has no earlier season to rule out veterans
 const MIN_GP_SKATER = 3;
 const MIN_GP_COMPARE = 10;
 const POOL_MIN_SEASONS = 3;
+const MIN_SA_COMPARE = 150;
 export const grp = (p) => (p === 'D' ? 'D' : 'F');
 const round2 = (v) => (v == null ? null : Math.round(v * 100) / 100);
 
@@ -160,8 +161,54 @@ export function goalieGsax(row, season, glg) {
   return row.sa > 0 && row.xga != null ? (100 * (row.xga - row.ga)) / row.sa - (glg?.[season] ?? fallback) : null;
 }
 
+
+/** A goalie's first-season numbers for the comparison: goals saved above expected per 100 shots (vs the season's NHL AVG), shots faced per game, share of starts. */
+export function goalieFeatures(row, season, glg) {
+  return { gsax100: goalieGsax(row, season, glg) ?? 0, spg: row.sa / row.gp, starts: (row.gs ?? row.gp) / row.gp, svPct: row.sa ? 1 - row.ga / row.sa : null };
+}
+
+/** Distance between two goalie rookie seasons (0 = identical). */
+export function goalieDistance(a, b) {
+  return Math.sqrt(((a.age - b.age) / 1.5) ** 2 + ((a.f.gsax100 - b.f.gsax100) / 0.8) ** 2 + ((a.f.spg - b.f.spg) / 4) ** 2 + ((a.f.starts - b.f.starts) / 0.25) ** 2);
+}
+
+/** Best season GSAx/100 (500+ shots) over a goalie's career so far, with the age it came at and how many such seasons. */
+export function goalieCareerBest(h, birth, glg) {
+  let best = null, n = 0;
+  for (const x of h) {
+    if (x.row.p !== 'G' || x.row.sa < 500) continue;
+    n++;
+    const v = goalieGsax(x.row, x.season, glg);
+    if (v != null && (!best || v > best.v)) best = { v, season: x.season };
+  }
+  return best ? { peak: best.v, peakAge: seasonAge(birth, best.season), seasons: n } : { peak: null, peakAge: null, seasons: n };
+}
+
+/** Earlier goalie rookie classes (200+ shots) as comparison candidates: {season: [...]}. */
+export function goalieClasses(hist, bio, seasons, aging) {
+  const out = {};
+  for (const s of seasons) {
+    if (s < FIRST_CLASS) continue;
+    out[s] = rookieIds(hist, bio, s).filter((r) => r.goalie && r.row.sa >= 200 && r.age != null).map((r) => {
+      const code = aging?.tiers?.[r.id] ? parseTier(aging.tiers[r.id]) : null;
+      return { id: r.id, name: r.row.n, age: r.age, f: goalieFeatures(r.row, s, aging?.glg), pick: bio[r.id]?.d?.[2] ?? null, label: code?.label ?? null, ...goalieCareerBest(hist[r.id], bio[r.id]?.b, aging?.glg) };
+    });
+  }
+  return out;
+}
+
+/** The 3 closest earlier goalie rookies (2+ seasons of 500+ shots, so we know how they ended up). */
+export function goalieClosest(me, gclasses, season, k = 3) {
+  const pool = [];
+  for (const [s, list] of Object.entries(gclasses)) if (Number(s) < season) for (const c of list) if (c.seasons >= 2 && c.label && c.id !== me.id) pool.push({ ...c, season: Number(s) });
+  return pool.map((c) => ({ c, d: goalieDistance(me, c) })).sort((a, b) => a.d - b.d).slice(0, k).map(({ c, d }) => ({
+    id: c.id, name: c.name, season: c.season, age: c.age, pick: c.pick, d: round2(d), label: c.label, peak: round2(c.peak), peakAge: c.peakAge, seasons: c.seasons,
+    m: { gsax100: round2(c.f.gsax100), spg: round2(c.f.spg), starts: round2(c.f.starts), svPct: round2(1000 * c.f.svPct) / 1000 },
+  }));
+}
+
 /** The goalies' entry. */
-export function goalieEntry(r, season, hist, bio, aging) {
+export function goalieEntry(r, season, hist, bio, aging, gclasses = {}) {
   const b = bio[r.id] ?? {};
   const h = hist[r.id];
   let proj = null;
@@ -178,8 +225,9 @@ export function goalieEntry(r, season, hist, bio, aging) {
     }
   }
   const row = r.row;
+  const comps = row.sa >= MIN_SA_COMPARE ? goalieClosest({ id: r.id, age: r.age, f: goalieFeatures(row, season, aging.glg) }, gclasses, season) : [];
   return { id: r.id, name: row.n, team: row.t, age: r.age, country: b.c ?? null, draft: draftOf(b), gp: row.gp, gs: row.gs ?? null, sa: row.sa, ga: row.ga,
-    svPct: row.sa ? round2(1000 * (1 - row.ga / row.sa)) / 1000 : null, gsax: round2(row.xga - row.ga), gsax100: round2(goalieGsax(row, season, aging.glg)), proj };
+    svPct: row.sa ? round2(1000 * (1 - row.ga / row.sa)) / 1000 : null, gsax: round2(row.xga - row.ga), gsax100: round2(goalieGsax(row, season, aging.glg)), spg: round2(row.sa / row.gp), proj, comps };
 }
 
 const draftOf = (b) => (b?.d ? { year: b.d[0], round: b.d[1], overall: b.d[2], team: b.d[3] } : null);
@@ -189,13 +237,14 @@ const draftOf = (b) => (b?.d ? { year: b.d[0], round: b.d[1], overall: b.d[2], t
  *   hist: buildHistory() of every season file; bio: {id: {b: birth date, c: country, d: [year, round, overall, team] | null}};
  *   aging: public/player/aging-data.json; classes: rookieClasses(); prev: the file as last saved (keeps each rookie's match log).
  */
-export function buildRookies({ season, hist, bio, aging, classes, prev = null, built = new Date().toISOString() }) {
+export function buildRookies({ season, hist, bio, aging, classes, gclasses = null, prev = null, built = new Date().toISOString() }) {
+  gclasses ??= goalieClasses(hist, bio, Object.keys(classes ?? {}).map(Number), aging);
   const ids = rookieIds(hist, bio, season);
   const log = prev?.log ?? {};
   const skaters = [], goalies = [];
   for (const r of ids) {
     if (r.age == null) continue;
-    if (r.goalie) { goalies.push(goalieEntry(r, season, hist, bio, aging)); continue; }
+    if (r.goalie) { goalies.push(goalieEntry(r, season, hist, bio, aging, gclasses)); continue; }
     const row = r.row, b = bio[r.id] ?? {};
     const f = features(row, season);
     const me = { id: r.id, pos: row.p, age: r.age, f };
