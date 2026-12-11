@@ -216,7 +216,7 @@ function playerRow(game, p, c, scale, rank) {
       <span class="pr-chev" aria-hidden="true"></span>
       ${g ? '' : `<span class="pr-bar">${breakdownBar(p, scale)}</span>`}
     </summary>
-    <div class="pr-detail">${detail}</div>
+    <div class="pr-detail"><div class="pr-share">${shareBtn(p)}</div>${detail}</div>
   </details>`;
 }
 
