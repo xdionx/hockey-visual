@@ -445,3 +445,21 @@ a.gc:hover .gc-play, a.gc:focus-visible .gc-play { transform: scale(1.08); filte
 .gt-face .logo { width: 16px; height: 16px; }
 /* Goal replay button (tracking is out, the highlight video isn't yet) */
 .gc-play.rp svg, .gt-play.rp svg { margin: 0; }
+
+/* Goal strip arrows in the Goals header: mouse only (touch swipes the strip). */
+.gs-navs { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .cd .gh .gs-navs { display: flex; gap: 6px; margin-left: auto; }
+  .cd .gh .gs-navs[hidden] { display: none; }
+  .gs-nav { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 1px solid #4a5f86; border-radius: 50%; background: #243249; color: #e2e8f0; cursor: pointer; transition: background .15s, opacity .15s; }
+  .gs-nav:hover:not(:disabled) { background: #2a3850; color: #fff; border-color: #7a90b8; }
+  .gs-nav:disabled { opacity: .3; cursor: default; }
+}
+
+/* Lightbox: ‹ 2 / 5 › between a game's goals */
+.lb-steps { display: flex; align-items: center; gap: 4px; flex: none; }
+.lb-steps[hidden] { display: none; }
+.lb-steps small { min-width: 36px; text-align: center; font-size: 12px; color: #aab4c5; font-variant-numeric: tabular-nums; }
+.lb-head .lb-steps button { font-size: 22px; line-height: 30px; padding: 0 0 2px; }
+.lb-head .lb-steps button:disabled { opacity: .3; cursor: default; background: rgba(255,255,255,.12); }
+@media (max-width: 480px) { .lb-steps small { display: none; } }
