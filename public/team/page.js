@@ -210,6 +210,7 @@ function hotCold(t) {
 }
 
 function next5(t) {
+  if (!t.next?.length) return `<p class="t-msg">${t.log.length ? 'No games left on the schedule this season.' : 'The schedule is not available right now.'}</p>`;
   return `<div class="t-next5">${t.next.map((g) => { const o = DATA.teams[g.opp]; return `<div class="t-ng"><div class="t-dt">${dateTxt(g.date)}</div><div class="t-op">${g.home ? 'vs' : '@'} ${tl(g.opp)}</div><div class="t-rr">${o.w}-${o.l}-${o.otl} · MOM% ${rkTxt(o.metrics.share)}</div></div>`; }).join('')}</div>`;
 }
 
