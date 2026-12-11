@@ -1255,3 +1255,9 @@ main { padding: 0 0 48px; }
   #horns .horn-btn.ico { width: 28px; height: 28px; font-size: 13px; }
   #horns .delay-btn { white-space: nowrap; }
 }
+
+/* Share button on player cards and the game card (draws a shareable image, public/share.js) */
+.sh-btn { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; padding: 5px 10px; border-radius: 999px; border: 1px solid color-mix(in srgb, currentColor 28%, transparent); background: transparent; color: inherit; font: 700 12px/1 Inter, system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
+.sh-btn:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
+.sh-btn:disabled { opacity: .5; }
+.sh-btn.sh-game { margin-left: 0; align-self: center; }

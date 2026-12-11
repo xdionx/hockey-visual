@@ -46,6 +46,7 @@ function hero(p) {
       <span class="pc-kicker">${p.number != null ? `#${p.number} · ` : ''}${esc(positionName(p.position))}${p.active ? '' : ' · Inactive'}</span>
       <h1>${esc(p.firstName)} <b>${esc(p.lastName)}</b></h1>
       <span class="pc-team">${esc(p.teamName ?? '')}</span>
+      <button type="button" class="sh-btn pc-share" data-share-card aria-label="Share ${esc(p.fullName)}'s card"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg> Share</button>
       <dl class="pc-facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
     </div>
     ${p.teamLogo ? `<img class="pc-logo" src="${esc(p.teamLogo)}" alt="${esc(p.teamName ?? '')}" onerror="this.remove()">` : ''}
@@ -264,6 +265,7 @@ async function load() {
       const lg = v.file ? leagueGoalies(v.file, v.playoffs ? 2 : undefined) : null;
       return lg && v.ours ? goalieSections({ id: p.id, name: p.fullName, lg, ours: v.ours, now: v.now, pick: v.pick, starts: body.starts, n: range, playoffs: v.playoffs }) : '';
     };
+    share.build = (cards) => (v.ours && v.file ? cards.goalieSeasonCard({ p, v, ours: v.ours, lg: leagueGoalies(v.file, v.playoffs ? 2 : undefined), id: p.id }) : null);
     const paint = () => {
       const html = body();
       main.querySelector('#gc-body').innerHTML = html || thisSeason(p, v.ours, v.pick, v);
@@ -282,6 +284,18 @@ async function load() {
     show(getStatsType());
   });
   installTips(main);
+  // Share: the card for what is on screen (this season or playoff run). The drawing code loads on the first tap.
+  const share = { };
+  main.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-share-card]');
+    if (!b || !share.build) return;
+    b.disabled = true;
+    try {
+      const [{ shareCard }, cards] = await Promise.all([import('../share.js'), import('../src/shareCards.js')]);
+      const spec = share.build(cards);
+      if (spec) await shareCard(spec);
+    } finally { b.disabled = false; }
+  });
   const sk = { tab: 'g', all: false, games: {}, clips: {}, past: {}, season: null, recent: null };
   const prevSeasonOf = (s) => Number(`${Math.floor(s / 10000) - 1}${Math.floor(s / 10000)}`);
   // This season's def file and the two before it (Defending blends all three).
@@ -314,6 +328,7 @@ async function load() {
       main.querySelector('#sk-last').innerHTML = lastGamesSection(sk.games[key], v.playoffs);
     };
     sk.repaint = paint;
+    share.build = (cards) => (seasonCard ? cards.skaterSeasonCard({ p, v, card: seasonCard, dimp: sk.dimp?.players?.[p.id] ?? null, nDrt: sk.dimp?.league?.nDrt ?? null }) : null);
     sk.v = v; sk.key = key; sk.type = type;
     const isD = p.position === 'D';
     if (!tabOrder(isD).includes(main.dataset.tab)) main.dataset.tab = 'ov';
@@ -322,6 +337,7 @@ async function load() {
     paint();
     // Defensive impact (defensemen, regular season) arrives on its own too.
     if (isD && !v.playoffs) getStatic(`seasons/${v.season}-dimpact.json`).then((f) => {
+      sk.dimp = f;
       const host = main.querySelector('#sk-dimp');
       if (host && getStatsType() === type) showElite(eliteDefender(f, p.id));
       if (host && getStatsType() === type) host.innerHTML = dImpactSection(f, p.id, Object.fromEntries(Object.entries(v.file?.players ?? {}).map(([k, x]) => [k, x.n])));
