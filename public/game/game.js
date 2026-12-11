@@ -7,6 +7,8 @@ import { hasRecentGoal } from '../src/liveClock.js';
 import { setStatusHtml, setHtmlFilter, filterHtml, esc, initVideo, makeSortable, makeTabs, upgradeShots, morphInner, setMountSignal, resetRinkIds, withFinishRate } from './core.js';
 import { loadSeason } from '../player/store.js';
 import { leagueRate } from '../src/seasonStats.js';
+import * as storyWords from '../src/gameStory.js';
+import { initRecap } from './d6-recap.js';
 import { tierVsSeason } from '../src/impact.js';
 import { getData, getStatic, LIVE_REFRESH_MS, later, cancelLater } from '../data.js';
 import { predictGame } from '../src/predict.js';
@@ -25,6 +27,7 @@ import { playerIndex, linkPlayers, installPlayerLinks } from '../player/link.js'
 
 // Views by key: 0 Pregame, 1 Game Story (the default), 2 Momentum, 3 Game Stats, 4 Scorecards.
 // Each holds its own part of the game, so swapping between them repeats as little as possible.
+initRecap(storyWords); // the recap text helpers (kept out of d6-recap's own imports so Node tests can load it)
 const DESIGNS = [pregame, story, momentum, analytics, scorecards];
 const params = new URLSearchParams(location.search);
 const gameId = params.get('id');
