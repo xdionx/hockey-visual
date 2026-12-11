@@ -1,6 +1,7 @@
 // Share button for player and game cards: draws a card spec (src/shareCards.js) on a canvas, shows it in a lightbox and
 // hands it to the phone's share sheet (or downloads a PNG on a computer). No libraries; everything is drawn with the
 // canvas 2D API so it never taints (the headshot is only used if its server allows cross-origin images).
+import { LIVE_API } from './config.js';
 import { CARD_W, SAT_COLORS, initShareCards } from './src/shareCards.js';
 import { ratingColor, deepen, teamColors, TEAM_COLORS, GS_PARTS } from './game/core.js';
 import { areaOf } from './game/goalieMap.js';
@@ -27,9 +28,8 @@ function text(ctx, str, x, y, { size = 13, weight = 500, color = '#000', align =
 }
 const upper = (s) => String(s ?? '').toUpperCase();
 
-function loadImage(url) {
+function tryImage(url) {
   return new Promise((res) => {
-    if (!url) return res(null);
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => res(img);
@@ -37,6 +37,16 @@ function loadImage(url) {
     img.src = url;
     setTimeout(() => res(null), 6000);
   });
+}
+
+// The NHL image server may not allow cross-origin canvas use, so if the direct load fails the headshot comes through our
+// Worker (/mug/..., which adds the CORS header). Only if both fail does the card fall back to initials.
+async function loadImage(url) {
+  if (!url) return null;
+  const direct = await tryImage(url);
+  if (direct) return direct;
+  const m = LIVE_API && String(url).match(/^https:\/\/assets\.nhle\.com\/mugs\/nhl\/(\d{8})\/([A-Z]{2,3})\/(\d{7,8})\.png$/);
+  return m ? tryImage(`${LIVE_API.replace(/\/$/, '')}/mug/${m[1]}/${m[2]}/${m[3]}.png`) : null;
 }
 
 // ---- rink drawing (svg-style coordinates: x along the ice, y = -rink y) ---------------------------------------------
