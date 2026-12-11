@@ -196,6 +196,18 @@ export default {
     if (request.method === 'OPTIONS') return new Response(null, { headers: CORS });
     if (request.method !== 'GET') return new Response('Method not allowed', { status: 405, headers: CORS });
     const url = new URL(request.url);
+    // Player headshots for the share image canvas: the NHL image server's own response can't be drawn onto a canvas we
+    // export, so pass it through with a CORS header. Only the mugs folder, only .png.
+    const mug = url.pathname.match(/^\/mug\/(\d{8})\/([A-Z]{2,3})\/(\d{7,8})\.png$/);
+    if (mug) {
+      try {
+        const up = await fetch(`https://assets.nhle.com/mugs/nhl/${mug[1]}/${mug[2]}/${mug[3]}.png`, { cf: { cacheTtl: 86400, cacheEverything: true } });
+        if (!up.ok) return new Response('not found', { status: up.status === 404 ? 404 : 502, headers: CORS });
+        return new Response(up.body, { headers: { ...CORS, 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
+      } catch (err) {
+        return new Response('bad gateway', { status: 502, headers: CORS });
+      }
+    }
     const cacheKey = new Request(`${url.origin}${url.pathname}?cv=${CACHE_VERSION}`, { method: 'GET' });
     const cache = globalThis.caches?.default;
 
