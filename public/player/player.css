@@ -366,3 +366,9 @@ body.pc-page { --page: #0a0e17; --ink: #e8edf5; --mute: #8b95a7; --line: #1f2937
 .ag-tiles .ag-tier .pq-v { font-size: 20px; line-height: 1.6; }
 
 .pc-hero .pc-share { margin: 8px 0 2px; color: #fff; }
+
+/* Game log (Games tab): filters on top, Load more underneath. */
+.gl-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 10px; }
+.gl-bar .pc-type button:disabled { opacity: .4; cursor: default; }
+.gl-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: 10px; }
+.gl-foot .pq-note { margin: 0; }

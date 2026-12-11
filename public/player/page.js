@@ -15,6 +15,7 @@ import { athleticSection } from './athletic.js';
 import { agingSection, goalieAgingSection, showElite } from './aging.js';
 import { eliteDefender } from '../src/agingBands.js';
 import { skaterSections, loadPlayerLog, loadSkaterGames, loadClips, loadSeasonClips, clipsHtml, lastGamesSection, rangeToggle as skRange, tabsHtml, tabOrder, TAB_OF } from './skater.js';
+import { installGameLog } from './gamelog.js';
 import { goalieSections, lastStartsSection, navHtml, rangeToggle } from './goalie.js';
 import { combineSeasons, goalieLine } from '../src/player.js';
 import { goalieRating, W } from '../src/predict.js';
@@ -255,7 +256,8 @@ async function load() {
   }
   document.title = `${p.fullName} · Player card`;
   // Last five games don't change with the toggle: load them once.
-  const last5 = p.goalie ? Promise.resolve('') : lastFive(p).catch(() => '');
+  let last5p = null; // only the cards without our season numbers show it (the Games tab has the full game log)
+  const last5 = { then: (f, r) => (last5p ??= (p.goalie ? Promise.resolve('') : lastFive(p).catch(() => ''))).then(f, r) };
   const views = {};
   let range = 0; // goalies: 0 = all games, 10 = last 10 starts
   let startsFor = null;
@@ -271,7 +273,8 @@ async function load() {
       main.querySelector('#gc-body').innerHTML = html || thisSeason(p, v.ours, v.pick, v);
       main.querySelector('#gc-last').innerHTML = lastStartsSection(body.starts, v.playoffs);
     };
-    main.innerHTML = `${hero(p)}${statLine(v, true, v.ours)}<div class="gc-bar">${typeToggle(type, 'pc-type-main')}${v.playoffs ? '' : rangeToggle(range)}</div>${navHtml()}<div class="pc-cols" id="gc-body"></div><div class="pc-cols" id="gc-hist">${v.playoffs ? '' : goalieAgingSection(p, v.rows)}${trend(v.rows, true, v.playoffs)}${seasonsTable(p, v.rows, v)}</div><div id="gc-last" class="pc-cols"></div>`;
+    main.innerHTML = `${hero(p)}${statLine(v, true, v.ours)}<div class="gc-bar">${typeToggle(type, 'pc-type-main')}${v.playoffs ? '' : rangeToggle(range)}</div>${navHtml()}<div class="pc-cols" id="gc-body"></div><div class="pc-cols" id="gc-hist">${v.playoffs ? '' : goalieAgingSection(p, v.rows)}${trend(v.rows, true, v.playoffs)}${seasonsTable(p, v.rows, v)}</div><div id="gc-last" class="pc-cols"></div><section class="pc-card gc-sec" id="gc-log"><h2>Game log <small>every game, newest first</small></h2><div id="gl-body"></div></section>`;
+    installGameLog(main.querySelector('#gl-body'), p).paint();
     document.querySelectorAll('.pt-scroll').forEach((el) => { el.scrollLeft = el.scrollWidth; });
     body.starts = null;
     paint();
@@ -332,7 +335,8 @@ async function load() {
     sk.v = v; sk.key = key; sk.type = type;
     const isD = p.position === 'D';
     if (!tabOrder(isD).includes(main.dataset.tab)) main.dataset.tab = 'ov';
-    main.innerHTML = `${hero(p)}${statLine(v)}<div id="sk-head"></div><div class="gc-bar">${typeToggle(type, 'pc-type-main')}${v.playoffs ? '' : skRange(rng)}</div>${tabsHtml(isD, main.dataset.tab)}<div class="pc-cols" id="sk-body"></div><div class="pc-cols" id="sk-dimp" data-tab="def"></div><div class="pc-cols" id="sk-edge" data-tab="ov"></div><div class="pc-cols" id="sk-hist" data-tab="hist">${v.playoffs ? '' : agingSection(p, v.rows)}${trend(v.rows, false, v.playoffs)}${seasonsTable(p, v.rows, v)}</div><div id="sk-last" class="pc-cols" data-tab="games"></div><div id="pc-last5" data-tab="games"></div>`;
+    main.innerHTML = `${hero(p)}${statLine(v)}<div id="sk-head"></div><div class="gc-bar">${typeToggle(type, 'pc-type-main')}${v.playoffs ? '' : skRange(rng)}</div>${tabsHtml(isD, main.dataset.tab)}<div class="pc-cols" id="sk-body"></div><div class="pc-cols" id="sk-dimp" data-tab="def"></div><div class="pc-cols" id="sk-edge" data-tab="ov"></div><div class="pc-cols" id="sk-hist" data-tab="hist">${v.playoffs ? '' : agingSection(p, v.rows)}${trend(v.rows, false, v.playoffs)}${seasonsTable(p, v.rows, v)}</div><div id="sk-last" class="pc-cols" data-tab="games"></div><section class="pc-card gc-sec" id="sk-log" data-tab="games"><h2>Game log <small>every game, newest first</small></h2><div id="gl-body"></div></section>`;
+    installGameLog(main.querySelector('#gl-body'), p).paint();
     document.querySelectorAll('.pt-scroll').forEach((el) => { el.scrollLeft = el.scrollWidth; });
     paint();
     // Defensive impact (defensemen, regular season) arrives on its own too.
@@ -353,8 +357,6 @@ async function load() {
         if (getStatsType() === type) paint();
       }).catch(() => { sk.games[key] = []; sk.clips[key] = []; if (getStatsType() === type) paint(); });
     }
-    const l5 = await last5;
-    document.querySelector('#pc-last5').outerHTML = l5 ? `<div id="pc-last5" data-tab="games">${l5}</div>` : '';
   };
   // Tabs: one group of sections at a time; the URL hash keeps the tab (or an old #section link opens its tab).
   const setTab = (k, push = true) => {

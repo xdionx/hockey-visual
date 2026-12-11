@@ -111,6 +111,11 @@ export function getPlayer(playerId) {
   return getJson(`player/${playerId}/landing`, 60 * 60_000);
 }
 
+/** One season's game-by-game log for a player (gameType 2 regular season, 3 playoffs). */
+export function getPlayerGameLog(playerId, season, gameType = 2) {
+  return getJson(`player/${playerId}/game-log/${season}/${gameType}`, 60 * 60_000);
+}
+
 /** League standings right now (api-web follows a redirect to the dated URL). */
 export function getStandings() {
   return getJson('standings/now', 60_000);
