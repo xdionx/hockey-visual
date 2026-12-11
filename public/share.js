@@ -77,6 +77,18 @@ const heading = (ctx, P, title, sub, x, y) => {
   if (sub) { ctx.font = f(11, 800); const tw = ctx.measureText(upper(title)).width; text(ctx, sub, x + tw + 8, y + 10, { size: 10.5, weight: 600, color: P.muted }); }
 };
 
+const measureCtx = document.createElement('canvas').getContext('2d');
+function wrap(b, w) {
+  measureCtx.font = f(b.strong ? 14.5 : 12.5, b.strong ? 700 : 600);
+  const lines = []; let cur = '';
+  for (const word of String(b.text).split(' ')) {
+    const t = cur ? `${cur} ${word}` : word;
+    if (cur && measureCtx.measureText(t).width > w) { lines.push(cur); cur = word; } else cur = t;
+  }
+  if (cur) lines.push(cur);
+  return lines;
+}
+
 const BLOCKS = {
   cols: {
     h: (b, w, P) => Math.max(BLOCKS[b.left.t].h(b.left, LEFT_W, P), BLOCKS[b.right.t].h(b.right, w - LEFT_W - 16, P)),
@@ -226,7 +238,10 @@ const BLOCKS = {
       });
     },
   },
-  text: { h: () => 22, draw: (ctx, b, x, y, w, P) => text(ctx, b.text, x, y + 14, { size: 12.5, weight: 600, color: P.muted, max: w }) },
+  text: {
+    h: (b, w) => wrap(b, w).length * (b.strong ? 20 : 18) + 4,
+    draw: (ctx, b, x, y, w, P) => wrap(b, w).forEach((ln, i) => text(ctx, ln, x, y + 15 + i * (b.strong ? 20 : 18), b.strong ? { size: 14.5, weight: 700, color: P.sub } : { size: 12.5, weight: 600, color: P.muted })),
+  },
   linescore: {
     h: (b) => 20 + b.rows.length * 26 + 4,
     draw: (ctx, b, x, y, w, P) => {

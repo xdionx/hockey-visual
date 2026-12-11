@@ -2,6 +2,8 @@
 // plain spec (header, rating badge, stat line, blocks), and public/share.js draws that spec on a canvas.
 // Pure functions, no DOM (tests in test/shareCards.test.js). Mockups: project files players/share-cards/.
 
+import { rankAmong } from './goalieCard.js';
+
 // The page helpers this module needs (rating colors, team colors, goalie areas) live in public/game/, which src/ must not
 // import (the site serves src/ on its own). public/share.js and the tests hand them in once with initShareCards().
 let D = {};
@@ -249,6 +251,87 @@ export function gameCard(game, opts = {}) {
     theme: { c1: teamTheme(game, 'away').c1, c2: teamTheme(game, 'home').c1 }, dark: true,
     scoreboard: { away: { abbrev: game.away.abbrev, name: game.away.commonName ?? game.away.name, score: t.away ?? 0, sub: 'Away' }, home: { abbrev: game.home.abbrev, name: game.home.commonName ?? game.home.name, score: t.home ?? 0, sub: 'Home' },
       status: game.status?.state === 'final' ? (game.status.label ?? 'Final') : game.status?.state === 'live' ? 'Live' : '', date: `${cardDate(game.gameDate)}${game.venue ? ` · ${game.venue}` : ''}` },
+    blocks,
+  };
+}
+
+// ---- Season cards (player page) -----------------------------------------------------------------------
+
+const seasonLabel = (s) => `${String(s).slice(0, 4)}-${String(s).slice(6, 8)}`;
+const pctRank = (rank, of) => Math.round(Math.max(0, Math.min(1, 1 - (rank - 1) / Math.max(1, of - 1))) * 100);
+
+function seasonHeader(p, ctx, abbrev) {
+  const last = p.lastName ?? String(p.fullName).split(' ').slice(-1)[0];
+  const first = String(p.fullName).slice(0, String(p.fullName).length - last.length).trim();
+  const th = D.TEAM_COLORS?.[abbrev] ?? ['#334155', '#64748b'];
+  return { theme: { c1: deepen(th[0], 4.5), c2: deepen(th[1] ?? th[0], 3.5) }, header: { kicker: `${p.number != null ? `#${p.number} · ` : ''}${POSITION[p.position] ?? p.position}${p.teamName ? ` · ${p.teamName}` : ''}`, first, last, ctx, photo: p.headshot ?? null, initials: initials(p.fullName) } };
+}
+
+/**
+ * A skater's season card. in: { p (profile), v ({ now, season, playoffs }), card (skaterCard result), dimp (his dimpact row, defensemen), nDrt }
+ * Forwards get percentile bars; defensemen lead with the Defense rating.
+ */
+export function skaterSeasonCard({ p, v, card, dimp = null, nDrt = null }) {
+  const isD = p.position === 'D';
+  const n = v.now ?? {};
+  const r = card.m.rating;
+  const bars = (items) => items.map((x) => ({ l: x.label, v: x.text ?? String(x.pct), w: x.pct, c: '#' + (isD ? '1e3a8a' : '1e3a8a') }));
+  const blocks = [];
+  const tags = [];
+  const verdict = `${card.summary.headline}. ${card.summary.offTier ? `${card.summary.offTier[0].toUpperCase()}${card.summary.offTier.slice(1)} offense` : ''}${card.summary.defTier ? `, ${card.summary.defTier} defense` : ''}.`.replace(/^(.*?)\. \./, '$1.');
+  blocks.push({ t: 'text', text: verdict, strong: true });
+  if (isD && dimp?.drt != null) {
+    const rk = dimp.rk?.drt;
+    if (rk && rk <= 10) tags.push({ text: rk === 1 ? '★ Best Defense rating in the NHL' : `★ ${ord(rk)} best Defense rating in the NHL`, kind: 'gold' });
+    blocks.push({ t: 'callout', big: dimp.drt.toFixed(1), label: 'Defense rating', lines: [['NHL defensemen', rk && nDrt ? `${ord(rk)} of ${nDrt}` : ''], ['Avg game rating', r ? r.value.toFixed(1) : '-'], ['7.0 is an average defenseman', '']] });
+    const rows = [...card.defBars.map((x) => ({ l: x.label, v: String(x.pct), w: x.pct, c: '#1e3a8a' }))];
+    for (const [key, label] of [['min5', '5v5 minutes'], ['end', 'Endurance'], ['hd', 'Holds opponents down']]) {
+      const k = dimp.rk?.[key];
+      if (k && nDrt) rows.push({ l: label, v: ord(k), w: pctRank(k, nDrt), c: '#1e3a8a' });
+    }
+    blocks.push({ t: 'bars', title: 'Percentile vs NHL defensemen, 100 = best', rows });
+    blocks.push({ t: 'tiles', title: 'Defense rating is built from', items: [['60%', 'Attempts against'], ['17%', '5v5 minutes'], ['15%', 'Holds opponents down'], ['8%', 'Endurance']] });
+  } else {
+    const rows = [...card.spider.map((x) => ({ l: x.label, v: String(x.pct), w: x.pct, c: '#1e3a8a' })), ...card.defBars.filter((x) => x.key === 'def').map((x) => ({ l: x.label, v: String(x.pct), w: x.pct, c: '#1e3a8a' }))];
+    blocks.push({ t: 'bars', title: 'Percentile vs NHL forwards, 100 = best', rows });
+  }
+  blocks.push({ t: 'tiles', title: 'Per game', items: [[card.pg?.scoringVsAvg != null ? sgn(card.pg.scoringVsAvg, 2) : '-', 'Scoring vs avg'], [card.pg?.satPerGame != null ? card.pg.satPerGame.toFixed(1) : '-', 'SAT/GP'], [card.pg?.momPerGame != null ? sgn(card.pg.momPerGame, 1) : '-', 'MOM/GP']] });
+  return {
+    kind: 'skater-season', file: `${p.lastName ?? p.fullName}-${v.season}`.replace(/\W+/g, '-'),
+    ...seasonHeader(p, `${seasonLabel(v.season)} ${v.playoffs ? 'playoffs' : 'season'} · ${card.gp ?? n.gp} games`, p.team), tags,
+    badge: { value: r ? r.value.toFixed(1) : '-', label: r ? `${ord(r.rank.rank)} NHL` : 'Avg rating', color: r ? ratingColor(r.value) : '#64748b' },
+    line: [['GP', n.gp ?? card.gp ?? '-'], ['G', n.goals ?? card.row?.g ?? '-'], ['A', n.assists ?? '-'], ['P', n.points ?? '-'], ['MOM/GP', card.pg?.momPerGame != null ? sgn(card.pg.momPerGame, 1) : '-']],
+    blocks,
+  };
+}
+
+/** A goalie's season card. in: { p, v, ours (our season numbers), lg (leagueGoalies result), id } */
+export function goalieSeasonCard({ p, v, ours, lg, id }) {
+  const me = lg?.rows?.find((g) => g.id === id);
+  const rows = lg?.rows ?? [];
+  const rk = (key, hi = true) => (me && me[key] != null ? rankAmong(rows.map((g) => g[key]), me[key], hi) : null);
+  const ranks = { rating: rk('rating'), sv: rk('sv'), gsax: rk('gsax'), qs: rk('qsPct'), inSv: rk('inSv'), outSv: rk('outSv') };
+  const of = rows.length;
+  const pct = (x) => (x ? pctRank(x.rank, x.of) : 0);
+  const n = v.now ?? {};
+  const barRows = [['Game rating', ranks.rating], ['SV%', ranks.sv], ['Goals saved above exp.', ranks.gsax], ['Quality starts', ranks.qs], ['Home-plate SV%', ranks.inSv], ['Outside-plate SV%', ranks.outSv]]
+    .filter(([, x]) => x).map(([l, x]) => ({ l, v: ord(x.rank), w: pct(x), c: '#1e3a8a' }));
+  const blocks = [];
+  blocks.push({ t: 'callout', big: me?.rating != null ? me.rating.toFixed(1) : '-', label: 'Avg game rating', lines: [['NHL goalies', ranks.rating ? `${ord(ranks.rating.rank)} of ${of}` : ''], ['Goals saved above expected', ours?.gsax != null ? sgn(ours.gsax, 1) : '-'], ['Expected vs allowed', ours?.xgaAvg != null ? `${ours.xgaAvg.toFixed(1)} vs ${ours.ga}` : '-']] });
+  if (barRows.length) blocks.push({ t: 'bars', title: `NHL rank among goalies (${of} qualified)`, rows: barRows });
+  const tiles = [];
+  if (me?.inSv != null) tiles.push([svFmt(me.inSv), 'Home plate SV%']);
+  if (me?.outSv != null) tiles.push([svFmt(me.outSv), 'Outside plate SV%']);
+  if (ours?.qs != null) tiles.push([`${ours.qs}/${ours.qsStarts ?? ours.starts}`, 'Quality starts']);
+  if (tiles.length) blocks.push({ t: 'tiles', title: 'Where he stops it', items: tiles });
+  const tags = [];
+  const best = Object.entries({ 'SV%': ranks.sv, 'GSAx': ranks.gsax, 'game rating': ranks.rating }).filter(([, x]) => x && x.rank <= 3).sort((a, b) => a[1].rank - b[1].rank)[0];
+  if (best) tags.push({ text: `★ ${best[1].rank === 1 ? '1st' : ord(best[1].rank)} NHL in ${best[0]}`, kind: 'gold' });
+  return {
+    kind: 'goalie-season', file: `${p.lastName ?? p.fullName}-${v.season}`.replace(/\W+/g, '-'),
+    ...seasonHeader(p, `${seasonLabel(v.season)} ${v.playoffs ? 'playoffs' : 'season'} · ${ours?.starts ?? n.gamesStarted ?? n.gp} starts`, p.team), tags,
+    badge: { value: me?.rating != null ? me.rating.toFixed(1) : '-', label: ranks.rating ? `${ord(ranks.rating.rank)} NHL` : 'Avg rating', color: me?.rating != null ? ratingColor(me.rating) : '#64748b' },
+    line: [['GS', ours?.starts ?? n.gamesStarted ?? '-'], ['SV%', svFmt(n.savePct)], ['GA', ours?.ga ?? n.goalsAgainst ?? '-'], ['GSAx', ours?.gsax != null ? sgn(ours.gsax, 1) : '-'], ['QS%', ours?.qsPct != null ? `${Math.round(ours.qsPct * 100)}%` : '-']],
     blocks,
   };
 }

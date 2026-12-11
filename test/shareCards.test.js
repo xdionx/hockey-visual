@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ratingColor, deepen, teamColors, TEAM_COLORS, GS_PARTS } from '../public/game/core.js';
 import { areaOf } from '../public/game/goalieMap.js';
-import { initShareCards, skaterGameCard, goalieGameCard, gameCard, shotStrength, attemptSplit, ord, cardDate, gameLine } from '../src/shareCards.js';
+import { initShareCards, skaterSeasonCard, goalieSeasonCard, skaterGameCard, goalieGameCard, gameCard, shotStrength, attemptSplit, ord, cardDate, gameLine } from '../src/shareCards.js';
 
 initShareCards({ ratingColor, deepen, teamColors, TEAM_COLORS, GS_PARTS, areaOf });
 
@@ -81,4 +81,19 @@ test('game card: scoreboard, stars with our ratings, compare rows', () => {
   assert.equal(stars.stars[1].rating, 10.6);
   assert.equal(stars.stars[0].rating, undefined);
   assert.equal(c.blocks.find((b) => b.t === 'compare').rows[0].a, 37);
+});
+
+test('season cards: defenseman leads with Defense rating, goalie shows NHL ranks', () => {
+  const prof = { fullName: 'Lane Hutson', lastName: 'Hutson', number: 48, position: 'D', team: 'MTL', teamName: 'Montreal Canadiens' };
+  const card = { gp: 33, m: { rating: { value: 8.6, rank: { rank: 20 } } }, summary: { headline: 'Two-way player', offTier: 'strong', defTier: 'elite' },
+    defBars: [{ key: 'def', label: 'Defending', pct: 98 }], spider: [], pg: { scoringVsAvg: 11.44, satPerGame: 5.5, momPerGame: 5.7 } };
+  const d = skaterSeasonCard({ p: prof, v: { season: '20262027', now: { gp: 33, goals: 6, assists: 23, points: 29 } }, card, dimp: { drt: 9.1, rk: { drt: 2 } }, nDrt: 235 });
+  assert.equal(d.blocks.find((b) => b.t === 'callout').big, '9.1');
+  assert.ok(d.tags.some((t) => /2nd best Defense rating/.test(t.text)));
+  assert.equal(d.badge.value, '8.6');
+  const lg = { rows: [{ id: 1, rating: 8.8, sv: 0.93, gsax: 14.7, qsPct: 0.85, inSv: 0.866, outSv: 0.978 }, { id: 2, rating: 7, sv: 0.9, gsax: 0, qsPct: 0.5, inSv: 0.8, outSv: 0.95 }] };
+  const g = goalieSeasonCard({ p: { fullName: 'Linus Ullmark', lastName: 'Ullmark', position: 'G', team: 'OTT' }, v: { season: '20262027', now: { savePct: 0.93 } }, ours: { starts: 20, ga: 33, gsax: 14.7, qs: 17, qsStarts: 20, qsPct: 0.85 }, lg, id: 1 });
+  assert.equal(g.badge.value, '8.8');
+  assert.ok(g.tags[0].text.startsWith('★ 1st NHL'));
+  assert.ok(g.blocks.some((b) => b.t === 'bars'));
 });
