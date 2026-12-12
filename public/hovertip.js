@@ -35,17 +35,18 @@ function show(el) {
   box.style.top = `${above ? r.top - 8 - h : r.bottom + 8}px`;
 }
 
-/** The element under the pointer that carries a tooltip, after moving a native title into data-tip. */
+/** The element under the pointer that carries a tooltip, after moving native titles (its own and its ancestors') into data-tip. */
 function target(e) {
-  let el = e.target;
-  if (!(el instanceof Element)) return null;
-  for (let n = el, i = 0; n && n !== document.body && i < 6; n = n.parentElement, i++) {
+  const start = e.target;
+  if (!(start instanceof Element)) return null;
+  let found = null;
+  for (let n = start, i = 0; n && n !== document.body && i < 6; n = n.parentElement, i++) {
     if (n.hasAttribute('title')) { const t = n.getAttribute('title'); n.removeAttribute('title'); if (t.trim() && !n.dataset.tip) n.dataset.tip = t; }
     const svgTitle = n.namespaceURI === 'http://www.w3.org/2000/svg' ? [...n.children].find((c) => c.localName === 'title') : null;
     if (svgTitle) { if (svgTitle.textContent.trim() && !n.dataset.tip) n.dataset.tip = svgTitle.textContent.trim(); svgTitle.remove(); }
-    if (n.dataset.tip) return n;
+    if (!found && (n.dataset.tip || n.dataset.tipHtml)) found = n; // the closest tooltip wins, but keep stripping ancestors' titles so the browser's own never shows
   }
-  return null;
+  return found;
 }
 
 if (typeof document !== 'undefined' && !window.__hovertip) {

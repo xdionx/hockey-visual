@@ -14,8 +14,6 @@ import { athleticSection } from './athletic.js';
 import { agingSection, goalieAgingSection, showElite } from './aging.js';
 import { eliteDefender } from '../src/agingBands.js';
 import { skaterSections, loadPlayerLog, loadSkaterGames, loadClips, loadSeasonClips, clipsHtml, lastGamesSection, rangeToggle as skRange, tabsHtml, tabOrder, TAB_OF } from './skater.js';
-import { formFromRatings } from '../src/hotHand.js';
-import { hotChip } from '../hothand.js';
 import { installGameLog } from './gamelog.js';
 import { goalieSections, lastStartsSection, navHtml, rangeToggle } from './goalie.js';
 import { combineSeasons, goalieLine } from '../src/player.js';
@@ -48,7 +46,6 @@ function hero(p) {
       <span class="pc-kicker">${p.number != null ? `#${p.number} · ` : ''}${esc(positionName(p.position))}${p.active ? '' : ' · Inactive'}</span>
       <h1>${esc(p.firstName)} <b>${esc(p.lastName)}</b></h1>
       <span class="pc-team">${esc(p.teamName ?? '')}</span>
-      <div class="pc-hot" id="pc-hot" hidden></div>
       <button type="button" class="sh-btn pc-share" data-share-card aria-label="Share ${esc(p.fullName)}'s card"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg> Share</button>
       <dl class="pc-facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
     </div>
@@ -340,12 +337,6 @@ async function load() {
     installGameLog(main.querySelector('#gl-body'), p).paint();
     document.querySelectorAll('.pt-scroll').forEach((el) => { el.scrollLeft = el.scrollWidth; });
     paint();
-    // Hot hand chip + last-5 bars (regular season, once his game log arrives).
-    if (!v.playoffs && v.ours) loadPlayerLog(p.id, v.season).then((log) => {
-      const f = formFromRatings((log?.games ?? []).slice().sort((a, b) => a.n - b.n).map((g) => g.rating));
-      const el = main.querySelector('#pc-hot');
-      if (el && f) { el.innerHTML = hotChip(f); el.hidden = !f.flag; }
-    });
     // Defensive impact (defensemen, regular season) arrives on its own too.
     if (isD && !v.playoffs) getStatic(`seasons/${v.season}-dimpact.json`).then((f) => {
       sk.dimp = f;
