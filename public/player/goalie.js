@@ -4,6 +4,8 @@
 import { esc, videoButton } from '../game/core.js';
 import { HOME_PLATE, RINK, halfRinkLines } from '../game/rink.js';
 import { fmt } from './store.js';
+import { formFromRatings } from '../src/hotHand.js';
+import { hotBars } from '../hothand.js';
 import { rankAmong, median, summarize, zoneVs, radarPoints } from '../src/goalieCard.js';
 import { GOALIE_SEASON_BASE, GOALIE_SEASON_SLOPE } from '../src/seasonStats.js';
 import { W } from '../src/predict.js';
@@ -173,9 +175,11 @@ const unavailable = (why) => `<p class="pq-note">${why}</p>`;
 function lastStarts(starts) {
   if (!starts) return pending();
   if (!starts.length) return unavailable('No finished starts yet.');
+  const form = formFromRatings(starts.map((s) => (s.gsax == null ? null : GOALIE_SEASON_BASE + GOALIE_SEASON_SLOPE * s.gsax)), true);
+  const strip = form ? `<div class="hf-strip"><span>Points per start, last 5 starts</span>${hotBars(form)}<small>${form.l5.map((v) => v.toFixed(1)).join(' · ')}</small></div>` : '';
   const rows = starts.slice(-10).reverse().map((s) => `<tr><td class="l"><a href="game.html?id=${s.id}">${day(s.date)}</a></td><td class="l">${s.home ? 'vs' : '@'} ${esc(s.opp)}</td><td class="${s.qs ? 'up' : 'down'}" title="${s.qs ? 'Quality start' : 'Not a quality start'}">${s.qs ? '✓' : '✗'}</td><td>${s.sa}</td><td>${s.ga}</td><td>${s.sa ? sv3(1 - s.ga / s.sa) : '-'}</td><td class="pc-o ${cls(s.gsax)}">${sg(s.gsax)}</td></tr>
     ${s.goals.length ? `<tr class="gc-goals"><td colspan="7"><ul>${s.goals.map((g) => `<li>${videoButton(g.clipId, `${g.scorer ?? 'Goal'} · ${day(s.date)} ${s.home ? 'vs' : '@'} ${s.opp} · ${g.period} ${g.time}`, '<span aria-hidden="true">&#9654;</span>', 'st-clip', g.clipHref ?? '') || '<span class="st-clip none" aria-hidden="true"></span>'}<span class="gc-gt">${/^\d$/.test(g.period) ? `P${esc(g.period)}` : esc(g.period)} ${esc(g.time)}</span> ${esc(g.scorer ?? 'Goal')}<small>${esc(g.type ?? '')}${g.p != null ? `, ${(g.p * 100).toFixed(0)}% chance` : ''}</small>${g.soft ? ' <span class="gc-soft">perimeter goal</span>' : ''}${g.inside ? '' : ' <small>outside the plate</small>'}</li>`).join('')}</ul></td></tr>` : ''}`).join('');
-  return `<div class="pc-scroll"><table class="pc-table"><thead><tr><th class="l">Date</th><th class="l">Opp</th><th title="Quality start">QS</th><th>SA</th><th>GA</th><th>SV%</th><th class="pc-o" title="Goals saved above expected that start">GSAx</th></tr></thead><tbody>${rows}</tbody></table></div>
+  return `${strip}<div class="pc-scroll"><table class="pc-table"><thead><tr><th class="l">Date</th><th class="l">Opp</th><th title="Quality start">QS</th><th>SA</th><th>GA</th><th>SV%</th><th class="pc-o" title="Goals saved above expected that start">GSAx</th></tr></thead><tbody>${rows}</tbody></table></div>
     <p class="pq-note">Under each start: the goals he let in. Tap &#9654; to watch the highlight; perimeter goals (outside the plate, under 6% chance) are marked.</p>`;
 }
 
@@ -211,7 +215,7 @@ export function goalieSections(ctx) {
   const spider = radarChart(pts, n);
   const rk0 = season && me && me.rating != null ? rankAmong(lg.rows.map((g) => g.rating), me.rating, true) : null;
   const l10Rating = b.last && b.n ? GOALIE_SEASON_BASE + GOALIE_SEASON_SLOPE * (b.gsax / b.n) : null;
-  const hl = `<div class="hl-strip"><div class="hl-c" tabindex="0" title="Game score from our scorecards (season, or the last 10 starts when selected): 7.3 for an average goalie, +2.0 per goal saved above expected per game. Single games use 7.0 +1.2 per goal saved above expected."><span class="hl-k">Game score</span><span class="hl-v">${rk0 ? me.rating.toFixed(1) : l10Rating != null ? l10Rating.toFixed(1) : '-'}</span><span class="hl-s">${rk0 ? `${rb(rk0)}<em>${me.rated} games</em>` : l10Rating != null ? `<em>${b.label}</em>` : 'builds as games are rated'}</span></div><div class="hl-c" tabindex="0" title="Goals saved above expected"><span class="hl-k">GSAx</span><span class="hl-v">${sg(b.gsax)}</span><span class="hl-s">${season && gl ? rb(gl) : b.label}</span></div></div>`;
+  const hl = `<div class="hl-strip"><div class="hl-c" tabindex="0" title="Game score from our scorecards (season, or the last 10 starts when selected): 7.3 for an average goalie, +2.0 per goal saved above expected per game. Single games use 7.0 +1.2 per goal saved above expected."><span class="hl-k">Game score</span><span class="hl-v">${rk0 ? me.rating.toFixed(1) : l10Rating != null ? l10Rating.toFixed(1) : '-'}${season && !playoffs && ctx.id != null ? `<span class="hh-slot" data-hot-id="${ctx.id}"></span>` : ''}</span><span class="hl-s">${rk0 ? `${rb(rk0)}<em>${me.rated} games</em>` : l10Rating != null ? `<em>${b.label}</em>` : 'builds as games are rated'}</span></div><div class="hl-c" tabindex="0" title="Goals saved above expected"><span class="hl-k">GSAx</span><span class="hl-v">${sg(b.gsax)}</span><span class="hl-s">${season && gl ? rb(gl) : b.label}</span></div></div>`;
   const out = [hl, verdict, spider || bars ? `<div class="gc-top sm-split"><div>${spider}</div><div>${bars}</div></div>` : ''];
   // Average game rating (our scorecard score; 7.5 = an average start), ranked among goalies with 5+ starts.
   const ratingTile = () => {
