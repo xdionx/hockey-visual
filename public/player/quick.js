@@ -58,9 +58,9 @@ function body(id, p, ours, season, type) {
   const label = playoffs ? (season ? `${fmt.season(season)} playoffs${season === p?.currentSeason ? '' : ' (latest)'}` : 'Playoffs') : `${fmt.season(season)} regular season`;
   const full = `player.html?id=${encodeURIComponent(id)}${typeQuery(type)}`;
   const grp = (title, items, cls = '') => (items.length ? `<div class="pq-grp"><h3>${title}</h3><div class="pq-grid ${cls}">${items.join('')}</div></div>` : '');
-  const big = (label, value, sub, tip) => `<div class="pq-big"${tip ? ` title="${tip}"` : ''}><span class="pq-bk">${label}</span><span class="pq-bv">${value}</span><span class="pq-bs">${sub || ''}</span></div>`;
+  const big = (label, value, sub, tip, after = '') => `<div class="pq-big"${tip ? ` title="${tip}"` : ''}><span class="pq-bk">${label}</span><span class="pq-bv">${value}${after}</span><span class="pq-bs">${sub || ''}</span></div>`;
   const RTIP = 'Average game score (0-10) from our scorecards. 6.0 is an average night, 9+ is a huge game.';
-  const rating = ours?.ratingAvg != null ? big('Game score', fmt.dec(ours.ratingAvg, 1), `${rankBit(ours.ratingRank) || ''}<em>${ours.row.rn} games</em>`, RTIP) : big('Game score', '-', '<em>not enough rated games</em>', RTIP);
+  const rating = ours?.ratingAvg != null ? big('Game score', fmt.dec(ours.ratingAvg, 1), `${rankBit(ours.ratingRank) || ''}<em>${ours.row.rn} games</em>`, RTIP, !goalie && !playoffs ? `<span class="hh-slot" data-hot-id="${esc(id)}"></span>` : '') : big('Game score', '-', '<em>not enough rated games</em>', RTIP);
   let heads; let groups;
   if (goalie) {
     heads = [rating, ours?.gsax != null ? big('GSAx', fmt.signed(ours.gsax, 1), rankBit(ours.gsaxRank), 'Goals saved above expected') : big('GSAx', '-', '')];

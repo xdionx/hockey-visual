@@ -79,6 +79,9 @@ export const seasonGames = (season) => ({ 20122013: 48, 20192020: 70, 20202021: 
 /** A season where he played under 90% of the games (injury or suspension usually); never for the season in progress. */
 export const missedGames = (season, gp, current) => season !== current && gp < 0.9 * seasonGames(season);
 
+/** A season of under 25% of the team's games: too small a sample to mean much; never for the season in progress. */
+export const lowGames = (season, gp, current) => season !== current && gp < 0.25 * seasonGames(season);
+
 /** Defensemen in the top 10% of NHL D by Defense rating (dimpact file with drt): { id, rank, n, label } or null. */
 export function eliteDefender(file, id) {
   const p = file?.players?.[id], n = file?.league?.nDrt, rank = p?.rk?.drt;

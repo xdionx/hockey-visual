@@ -8,6 +8,8 @@ import { rankBoxes } from './quick.js';
 import { getData, getStatic } from '../data.js';
 import { tierOf } from '../src/impact.js';
 import { METRIC, ofN, teamOrd, hoverText } from '../src/skaterCard.js';
+import { formFromRatings } from '../src/hotHand.js';
+import { hotBars } from '../hothand.js';
 import { skaterSummary } from '../src/playerSummary.js';
 import { summaryHtml } from './summary.js';
 
@@ -250,7 +252,7 @@ export async function loadClips(p, games) {
 }
 
 /** The grouped sections. games / clips are null until loaded. */
-const hlCell = (label, value, sub, tip) => `<div class="hl-c" title="${esc(tip)}" tabindex="0"><span class="hl-k">${label}</span><span class="hl-v">${value}</span><span class="hl-s">${sub}</span></div>`;
+const hlCell = (label, value, sub, tip, after = '') => `<div class="hl-c" title="${esc(tip)}" tabindex="0"><span class="hl-k">${label}</span><span class="hl-v">${value}${after}</span><span class="hl-s">${sub}</span></div>`;
 /** The two numbers that drive the site, big, at the top of the card. */
 export function headlineStrip(cells) { return `<div class="hl-strip">${cells.join('')}</div>`; }
 
@@ -265,7 +267,7 @@ export function skaterSections({ card, now: nowIn, games, clips, tab, all, playo
   const defHtml = card.defBars.length ? `<figure class="gc-defbars"><figcaption>${card.split ? 'Defending and puck control' : 'Defense'}: percentile vs NHL ${card.group === 'D' ? 'defensemen' : 'forwards'}, 100 = best</figcaption>${bars(card.defBars)}</figure>` : '<p class="pq-note">Defense numbers need more ice time.</p>';
   const gs = m.rating, mo = m.play;
   const head = headlineStrip([
-    hlCell('Game score', gs ? gs.value.toFixed(1) : '-', gs ? `${rkb(ofN(gs.rank))}<em>${card.row.rn} games</em>` : 'builds as games are rated', 'Average game score (0-10) from our scorecards. 6.0 is an average night, 9+ is a huge game.'),
+    hlCell('Game score', gs ? gs.value.toFixed(1) : '-', gs ? `${rkb(ofN(gs.rank))}<em>${card.row.rn} games</em>` : 'builds as games are rated', 'Average game score (0-10) from our scorecards. 6.0 is an average night, 9+ is a huge game.', !playoffs && !range && card.id != null ? `<span class="hh-slot" data-hot-id="${card.id}"></span>` : ''),
     hlCell('Momentum / GP', mo ? sg(mo.value) : '-', mo ? rkb(ofN(mo.rank)) : '', 'Momentum per game: our play-by-play model of the shifts in pressure the player creates or gives up.'),
   ]);
   out.push(`<div class="sk-ov" data-tab="ov">${summary(card)}<div class="gc-top sm-split" id="sk-top"><div>${spiderHtml}</div><div>${defHtml}</div></div>${stripSection(card)}</div>`);
@@ -335,5 +337,7 @@ export function lastGamesSection(games, playoffs) {
   if (!games) return sec('sk-last', 'Last 10 games', '', wait());
   const last = games.slice(-10).reverse();
   if (!last.length) return '';
-  return sec('sk-last', 'Last 10 games', 'newest first', `<div class="pc-scroll"><table class="pc-table"><thead><tr><th class="l">Game</th><th>G</th><th>A</th><th>SOG</th><th>SAT</th><th>MOM</th><th>Impact</th><th>Rating</th></tr></thead><tbody>${last.map((g) => `<tr><td class="l">${g.home ? 'vs' : '@'} ${esc(g.opp)}</td><td>${g.g}</td><td>${g.a}</td><td>${g.line.sog ?? 0}</td><td>${g.sat}</td><td class="${g.mom >= 0 ? 'up' : 'down'}">${sg(g.mom)}</td><td class="${g.tier > 0 ? 'up' : g.tier < 0 ? 'down' : ''}">${g.tier > 0 ? 'Above avg' : g.tier < 0 ? 'Below avg' : 'Average'}</td><td>${g.rating != null ? `<b class="${g.rating >= 6 ? 'up' : 'down'}">${g.rating.toFixed(1)}</b>` : '-'}</td></tr>`).join('')}</tbody></table></div>`);
+  const form = formFromRatings(games.map((g) => g.rating));
+  const strip = form ? `<div class="hf-strip"><span>Rating, last 5 games</span>${hotBars(form)}<small>${form.l5.map((v) => v.toFixed(1)).join(' · ')}</small></div>` : '';
+  return sec('sk-last', 'Last 10 games', 'newest first', `${strip}<div class="pc-scroll"><table class="pc-table"><thead><tr><th class="l">Game</th><th>G</th><th>A</th><th>SOG</th><th>SAT</th><th>MOM</th><th>Impact</th><th>Rating</th></tr></thead><tbody>${last.map((g) => `<tr><td class="l">${g.home ? 'vs' : '@'} ${esc(g.opp)}</td><td>${g.g}</td><td>${g.a}</td><td>${g.line.sog ?? 0}</td><td>${g.sat}</td><td class="${g.mom >= 0 ? 'up' : 'down'}">${sg(g.mom)}</td><td class="${g.tier > 0 ? 'up' : g.tier < 0 ? 'down' : ''}">${g.tier > 0 ? 'Above avg' : g.tier < 0 ? 'Below avg' : 'Average'}</td><td>${g.rating != null ? `<b class="${g.rating >= 6 ? 'up' : 'down'}">${g.rating.toFixed(1)}</b>` : '-'}</td></tr>`).join('')}</tbody></table></div>`);
 }

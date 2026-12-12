@@ -6,7 +6,7 @@ import { fmt } from './store.js';
 const UP = '#4ade80', DOWN = '#f87171', HIM = '#38bdf8', AVG = '#8b95a7';
 const sg = (n, d = 1) => fmt.signed(n, d);
 const tone = (v) => (v == null ? '' : v >= 0 ? ` style="color:${UP}"` : ` style="color:${DOWN}"`);
-const rk = (p, k, n) => (p.rk?.[k] ? `<span class="rkb">${fmt.ord(p.rk[k])} of ${n} NHL D</span>` : '');
+const rk = (p, k, n) => (p.rk?.[k] ? `<span class="rkb">${fmt.ord(p.rk[k])} of ${n} NHL D</span>` : '<span class="rkb" style="visibility:hidden">-</span>');
 
 function tile(label, value, good, sub, tip) {
   return `<div class="pq-t pq-ours di-t" tabindex="0" title="${esc(`${label}\n${tip}`)}"><span class="pq-k">${label}</span><span class="pq-v"${good == null ? '' : tone(good)}>${value}</span><span class="pq-s">${sub}</span></div>`;

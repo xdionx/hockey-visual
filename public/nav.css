@@ -52,3 +52,37 @@ dialog.tp-dlg::backdrop { background: rgba(2, 6, 14, .7); }
 .tp-float { position: fixed; top: calc(54px + 8px); right: 12px; z-index: 55; display: none; box-shadow: 0 6px 18px rgba(0, 0, 0, .5); border: 1px solid #334155; background: #111827; border-radius: 10px; padding: 4px 10px 4px 10px; }
 .tp-float.tp-on { display: inline-flex; }
 .tp-float > span { font: 600 11px Inter, system-ui, sans-serif; letter-spacing: .04em; text-transform: uppercase; color: #94a3b8; margin-right: 2px; }
+
+/* Hover card (hovertip.js): the styled replacement for every plain browser tooltip. */
+.ht-tip { position: fixed; z-index: 1000; width: max-content; max-width: min(280px, calc(100vw - 16px)); background: #222d3a; color: #e8edf2; border: 1px solid #34465a; border-radius: 8px; padding: 9px 11px; font: 400 12px/1.4 Inter, system-ui, sans-serif; text-align: left; text-transform: none; letter-spacing: 0; box-shadow: 0 8px 24px #000a; pointer-events: none; white-space: normal; }
+.ht-tip[hidden] { display: none; }
+.ht-tip b { display: block; margin-bottom: 3px; font-size: 12px; font-weight: 700; color: #e8edf2; }
+.ht-tip .ht-m { color: #8b98a5; font-size: 11px; margin-top: 4px; }
+.ht-tip dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; margin: 7px 0 0; padding-top: 6px; border-top: 1px solid #34465a; font-size: 12px; }
+.ht-tip dt { color: #8b98a5; } .ht-tip dd { margin: 0; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* Hot hand chip + last-5 bars. Dark text on the bright fill, never white on the light color. */
+.hh { display: inline-flex; align-items: center; gap: 3px; border-radius: 999px; padding: 1px 7px 1px 5px; font: 700 11px/1.4 Inter, system-ui, sans-serif; letter-spacing: 0; text-transform: none; vertical-align: middle; margin-left: 6px; cursor: help; white-space: nowrap; }
+.hh svg { width: 12px; height: 12px; }
+.hh.hot { background: #ff8a2b; color: #2a1200; }
+.hh.cold { background: #7cc4ff; color: #06223a; }
+.hform { display: inline-flex; align-items: flex-end; gap: 2px; height: 22px; position: relative; vertical-align: middle; }
+.hform i { display: block; width: 5px; background: #3c4d60; border-radius: 1px; }
+.hform i.up { background: #ff8a2b; } .hform i.dn { background: #7cc4ff; }
+.hform u { position: absolute; left: -1px; right: -1px; border-top: 1px dashed #8b98a5; opacity: .7; }
+
+/* Last-5 graph inside the hover card (hothand.js hotGraph) */
+.ht-tip .hg { margin-top: 8px; padding-top: 8px; border-top: 1px solid #34465a; }
+.hg-bars { position: relative; display: flex; align-items: flex-end; gap: 6px; padding: 0 2px; }
+.hg-bars i { flex: 1; display: block; background: #3c4d60; border-radius: 2px; } .hg-bars i.up { background: #ff8a2b; } .hg-bars i.dn { background: #7cc4ff; }
+.hg-bars u { position: absolute; left: -2px; right: -2px; border-top: 1px dashed #8b98a5; opacity: .8; }
+.hg-v { display: flex; gap: 6px; margin-top: 3px; padding: 0 2px; } .hg-v span { flex: 1; text-align: center; font-size: 11px; font-variant-numeric: tabular-nums; color: #c4cdd6; }
+.hg-k { margin-top: 5px; color: #8b98a5; font-size: 10.5px; }
+/* Last-5 strip on the player card's Games tab */
+.hf-strip { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; color: #8b95a7; font-size: 12px; } .hf-strip .hform { margin-left: 0; } .hf-strip small { font-variant-numeric: tabular-nums; }
+
+/* Hot hand chip beside a big rating number (player card Game score tile, quick card) */
+.hl-v, .pq-bv { position: relative; }
+.hl-v .hh-slot, .pq-bv .hh-slot { position: absolute; left: 100%; top: 6px; margin-left: 6px; line-height: 1; }
+.hl-v .hh, .pq-bv .hh { margin-left: 0; font-size: 12px; padding: 2px 8px 2px 6px; }
+@media (max-width: 480px) { .hl-v .hh-slot { top: 2px; } }

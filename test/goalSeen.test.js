@@ -58,3 +58,23 @@ test('a record older than ten minutes is a new baseline', () => {
 test('a record saved by the old count-only code still works', () => {
   assert.equal(compareGoals({ n: 1, t: 0 }, [LAK1, LAK2], 1000).newCount, 1);
 });
+
+test('a goal time corrected after review does not honk again', () => {
+  const polls = [[LAK1], [LAK1, LAK2], [LAK1, { ...LAK2, time: '10:01' }]];
+  assert.deepEqual(run('LAK', polls), [0, 1, 0]);
+});
+
+test('a goal without a scorer yet waits, and honks once when the name arrives', () => {
+  const pending = { ...LAK2, scorer: {} };
+  assert.deepEqual(run('LAK', [[LAK1], [LAK1, pending], [LAK1, LAK2]]), [0, 0, 1]);
+});
+
+test('the same player scoring twice in a period honks for each goal', () => {
+  const again = { ...LAK2, time: '15:30' };
+  assert.deepEqual(run('LAK', [[LAK2], [LAK2, again]]), [0, 1]);
+});
+
+test('newKeys names the goals to claim', () => {
+  const r1 = compareGoals(null, [LAK1], 0).record;
+  assert.deepEqual(compareGoals(r1, [LAK1, LAK2], 1000).newKeys, ['2|3|1']);
+});

@@ -9,7 +9,6 @@ import { rankBit } from './quick.js';
 import { getData, getStatic } from '../data.js';
 import { FIRST_FULL_SEASON, leagueRate, leagueSavePct, recentFile, recentAll } from '../src/seasonStats.js';
 import { leagueGoalies, teamGameIds, startFromGame } from '../src/goalieCard.js';
-import { installTips } from './tips.js';
 import { skaterCard } from '../src/skaterCard.js';
 import { athleticSection } from './athletic.js';
 import { agingSection, goalieAgingSection, showElite } from './aging.js';
@@ -286,7 +285,6 @@ async function load() {
     range = Number(b.dataset.gcRange);
     show(getStatsType());
   });
-  installTips(main);
   // Share: the card for what is on screen (this season or playoff run). The drawing code loads on the first tap.
   const share = { };
   main.addEventListener('click', async (e) => {

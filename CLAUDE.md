@@ -24,7 +24,7 @@ Browser code imports `../src/...` directly, so keep `src/` modules browser-safe 
 | Standings | `public/standings.html`, `public/standings/` | `standings.js` |
 | Goal replay, simulator | `public/replay.html` + `replay/page.js`, `public/game/replay.js`, `public/sim.html` + `sim/picker.js`, `public/game/sim.js` | `replay.js`, `replayShare.js` |
 | Horns, radio, data delay | `public/horn.js`, `goalSeen.js`, `delay.js`, `audio/horns/` | `delayBuffer.js` |
-| Shared UI | `nav.js`/`nav.css` (menu), `modal.js` (all lightboxes), `teamPicker.js`, `player/tips.js` (hover cards), `player/link.js` | |
+| Shared UI | `nav.js`/`nav.css` (menu), `modal.js` (all lightboxes), `teamPicker.js`, `hovertip.js` (hover cards, replaces every plain title tooltip; loaded by nav.js), `player/link.js` | |
 | Data access | `public/data.js`, `config.js`, `player/store.js` | `nhlApi.js`, `pbpSlim.js` |
 
 ## Data and hosting
