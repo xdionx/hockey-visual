@@ -8,7 +8,7 @@ import { parseTier, smoothLevel, edgesAt, placeInBand, projectBand, missedGames,
 
 let DATA = null;
 let ELITE = null;
-const eliteHtml = (e) => `<span class="pq-s ag-elite">Elite defender: ${e.label}</span>`;
+const eliteHtml = (e) => `<div class="ag-elite"><b>Elite defender</b> ${e.label}</div>`;
 const READY = fetch(new URL('./aging-data.json', import.meta.url)).then((r) => (r.ok ? r.json() : null)).then((d) => { DATA = d; return d; }).catch(() => null);
 
 const PAST = '#fbbf24';
@@ -94,13 +94,13 @@ function bandPanel(p, data, group, code, seasons, prior, unit, note) {
   const tile = (v, k, s = '', cls = '', extra = '') => `<div class="pq-t ${cls}"><span class="pq-v">${v}</span><span class="pq-k">${k}</span>${s ? `<span class="pq-s">${s}</span>` : ''}${extra}</div>`;
   const next = m.ahead[0], in3 = m.ahead[2] ?? m.ahead.at(-1);
   const tiles = `<div class="pq-grid pc-grid ag-tiles">
-    ${tile(esc(m.t.label), m.t.potential ? 'Early read' : 'Career tier', (m.t.potential ? 'fewer than 3 full seasons so far' : 'set by his best 3 seasons'), 'ag-tier', group === 'D' && ELITE?.id === p.id ? eliteHtml(ELITE) : '')}
+    ${tile(esc(m.t.label), m.t.potential ? 'Early read' : 'Career tier', (m.t.potential ? 'fewer than 3 full seasons so far' : 'set by his best 3 seasons'), 'ag-tier')}
     ${tile(PLACE[m.place], 'Right now', `adjusted level ${m.line.at(-1).y.toFixed(2)} at ${m.line.at(-1).age}`)}
     ${tile(next.x.toFixed(2), `Projected at ${next.age}`, unit)}
     ${tile(in3.x.toFixed(2), `Projected at ${in3.age}`, unit)}
     ${m.record ? tile(`±${m.record.mae.toFixed(2)}`, 'Past projections', `average miss over ${m.record.n} season${m.record.n === 1 ? '' : 's'}`) : ''}</div>`;
   const legend = `<div class="ag-leg"><span><i class="ag-line"></i>His level (smoothed)</span><span><i class="ag-dash" style="border-color:#f1f5f9"></i>Projected</span><span><i class="ag-dot"></i>Season</span>${group === 'G' ? '' : '<span><i class="ag-half"></i>Missed games (under 90%)</span><span><i class="ag-low"></i>Under 25% of games (small sample)</span>'}<span><i class="ag-box"></i>His band</span><span><i class="ag-bar" style="background:${PAST}"></i>Projected before that season</span></div>`;
-  return `<div class="ag-panel" data-ag-panel="rtg">${tiles}${legend}${bandChart(data, group, m, seasons, p.currentSeason, unit)}<p class="pq-note">${note}</p></div>`;
+  return `<div class="ag-panel" data-ag-panel="rtg">${tiles}${group === 'D' && ELITE?.id === p.id ? eliteHtml(ELITE) : ''}${legend}${bandChart(data, group, m, seasons, p.currentSeason, unit)}<p class="pq-note">${note}</p></div>`;
 }
 
 /** Skater rating band panel (needs DATA). */
@@ -143,8 +143,8 @@ export function agingSection(p, viewRows) {
 /** Defensemen: the Defense rating's top 10% get an "Elite defender" note on the tier tile (info from eliteDefender()). */
 export function showElite(info) {
   ELITE = info;
-  const tile = document.querySelector('#sk-age .ag-tier');
-  if (tile && info && !tile.querySelector('.ag-elite')) tile.insertAdjacentHTML('beforeend', eliteHtml(info));
+  const tiles = document.querySelector('#sk-age .ag-tiles');
+  if (tiles && info && !document.querySelector('#sk-age .ag-elite')) tiles.insertAdjacentHTML('afterend', eliteHtml(info));
 }
 const seasonAgeOf = (p, season) => { if (!p.birthDate) return null; const [y, m, d] = p.birthDate.split('-').map(Number); return Number(String(season).slice(4, 8)) - y - (m > 2 || (m === 2 && d > 1) ? 1 : 0); };
 
