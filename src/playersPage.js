@@ -13,6 +13,16 @@ export const RECENT_MIN_GS = 3;
 
 export const grp = (p) => (p === 'D' ? 'D' : p === 'G' ? 'G' : 'F');
 
+/**
+ * A goalie's GAA (goals against per 60 minutes), SV% (saves over shots, as on the goalie card) and SV% vs exp (the gap, in
+ * percentage points, between his SV% and the save % an average goalie would have on the same shots, from xGA). null when unknown.
+ */
+export function goalieStats(r) {
+  const sv = r.sa ? 1 - (r.sg ?? r.ga ?? 0) / r.sa : null;
+  const expSv = r.sa && r.xga != null ? 1 - r.xga / r.sa : null;
+  return { gaa: r.toi ? ((r.ga ?? 0) * 3600) / r.toi : null, sv, svx: sv != null && expSv != null ? (sv - expSv) * 100 : null };
+}
+
 /** One ranked row per player with a rating: { id, name, team, pos (F/D/G), gp, rtg, g, a, rookie }. */
 function rows(total, { minGp, minGs, rookies }) {
   const rate = leagueRate(total);
@@ -24,7 +34,7 @@ function rows(total, { minGp, minGs, rookies }) {
     if (a?.ratingAvg == null) continue;
     const pos = grp(r.p);
     if (pos === 'G' ? (r.gs ?? r.gp) < minGs : r.gp < minGp) continue;
-    out.push({ id: String(id), name: r.n, team: r.t, pos, gp: r.gp, rtg: a.ratingAvg, g: r.g ?? 0, a: (r.a1 ?? 0) + (r.a2 ?? 0), rookie: rookies?.has(String(id)) ?? false });
+    out.push({ id: String(id), name: r.n, team: r.t, pos, gp: r.gp, rtg: a.ratingAvg, g: r.g ?? 0, a: (r.a1 ?? 0) + (r.a2 ?? 0), rookie: rookies?.has(String(id)) ?? false, ...(pos === 'G' ? goalieStats(r) : {}) });
   }
   return out;
 }
