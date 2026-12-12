@@ -1,6 +1,7 @@
 // Design 4 "Analytics": shot map, shot-attempt flow and heat-mapped player stats.
 // Inspired by HockeyStats and NHL EDGE style analytics pages.
 import { iceKey, ICE_CREDIT } from './rink.js';
+import { spreadMarks } from './markSpread.js';
 import { hero, statBars, stars } from './d2-broadcast.js';
 import { scoringTimeline } from './d4-timeline.js';
 import { colors, header as secHeader, lineScore } from './d6-story.js';
@@ -66,7 +67,7 @@ export function shotMap(game, c) {
       <svg class="a-rink" viewBox="-101 -43.5 202 87" role="img" aria-label="Shot locations">${rinkMarkup({ abbrev: game.home.abbrev, logo: game.home.logo, color: c.home, ice: iceKey(game) })}<clipPath id="a-zone-clip"><rect x="-100" y="-42.5" width="200" height="85" rx="28" ry="28"/></clipPath><g id="a-zones" data-js clip-path="url(#a-zone-clip)"></g><g id="a-shots" data-js></g><g id="a-zone-labels" data-js></g></svg></div>
     ${iceKey(game) ? `<p class="a-credit">${ICE_CREDIT}</p>` : ''}
     <div class="a-legend" id="a-dot-legend"><span><svg viewBox="-3 -3 6 6"><circle r="2.6" fill="currentColor"/></svg>Goal</span><span><svg viewBox="-3 -3 6 6"><circle r="2" fill="none" stroke="currentColor" stroke-width=".9"/></svg>On goal</span><span><svg viewBox="-3 -3 6 6"><path d="M-1.6-1.6l3.2 3.2M1.6-1.6l-3.2 3.2" stroke="currentColor" stroke-width=".8"/></svg>Missed</span><span><svg viewBox="-3 -3 6 6"><rect x="-1.4" y="-1.4" width="2.8" height="2.8" fill="currentColor" opacity=".5"/></svg>Blocked</span><span><svg viewBox="-3 -3 6 6"><path d="M-2.5 2V-2H2.5" fill="none" stroke="#facc15" stroke-width=".6" stroke-dasharray="1 .8"/></svg>Home plate (1.5x)</span></div>
-    ${fold('How to read the zone map', `Big number = shot attempts (SAT) in the zone, with goals in yellow. Below it: <b>SOG</b> on goal (including goals), <b>MISS</b> missed the net, <b>BLK</b> blocked. <b>Home plate</b> (yellow outline) is the most dangerous area to shoot from: 8 ft either side of the net at the goal line, widening to 19 ft, out to the top of the circles. Attempts there count more toward momentum and on-ice shot share (more in the outer plate than right at the net), and shots from wide of the circles count half. Discs are goals, numbered with the scorer's sweater number: hover for the scorer, assists and goalie, click to watch the highlight.`, { cls: 'a-zone-key', attrs: 'id="a-zone-key" hidden' })}
+    ${fold('How to read the zone map', `Big number = shot attempts (SAT) in the zone, with goals in yellow. Below it: <b>SOG</b> on goal (including goals), <b>MISS</b> missed the net, <b>BLK</b> blocked. <b>Home plate</b> (yellow outline) is the most dangerous area to shoot from: 8 ft either side of the net at the goal line, widening to 19 ft, out to the top of the circles. Attempts there count more toward momentum and on-ice shot share (more in the outer plate than right at the net), and shots from wide of the circles count half. Discs are goals, placed where each was scored and numbered with the scorer's sweater number (goals scored from the same spot are nudged apart): hover for the scorer, assists and goalie, click to watch the highlight.`, { cls: 'a-zone-key', attrs: 'id="a-zone-key" hidden' })}
     <div id="a-zone-table" data-js hidden></div>
   </section>`;
 }
@@ -201,9 +202,10 @@ export function goalies(game, c) {
 /** Draws the shot map dots and wires its team/period filters. */
 // Kept outside the render so live refreshes don't reset the filters.
 const shotFilter = { view: 'zones', team: 'all', period: 'all' };
+const ZONE_GOAL_R = 1.9;
 
 /** Zone rectangles shaded by attempts, with "attempts · goals" labels, for one team's attacking end. */
-function zoneLayer(game, shots, team, color) {
+function zoneLayer(game, shots, team, color, spots = []) {
   const flip = team === 'away' ? -1 : 1;
   const counts = {};
   for (const s of shots) {
@@ -215,32 +217,59 @@ function zoneLayer(game, shots, team, color) {
   }
   const drawn = ZONES.filter((z) => z[2]);
   const max = Math.max(1, ...drawn.map(([k]) => counts[k]?.att ?? 0));
-  const out = { rects: '', labels: '', goals: '' };
+  const out = { rects: '', labels: '' };
   const P = ([x, y]) => [x * flip, -y * flip]; // svg y is flipped
   for (const [k, label, pts, anchor, tall] of drawn) {
     const n = counts[k] ?? { att: 0, goals: 0, sog: 0, miss: 0, block: 0 };
     const op = n.att ? 0.12 + 0.7 * (n.att / max) : 0.03;
-    const [cx, cy] = P(anchor);
+    // Home plate's label block goes to whichever spot inside the plate has the fewest goal discs on it.
     const plate = k === 'home-plate';
-    out.rects += `<polygon class="a-zone${plate ? ' plate-zone' : ''}" points="${pts.map(P).map((p) => p.join(',')).join(' ')}" fill="${color}" fill-opacity="${op.toFixed(2)}" stroke="${plate ? '#facc15' : 'rgba(255,255,255,.25)'}" stroke-width="${plate ? 0.7 : 0.4}"><title>${esc(`${label}: ${n.att} attempts, ${n.goals} goals`)}</title></polygon>`;
-    // Label block: zone name, attempts (with goals), then the attempt types. Goal discs sit underneath.
-    const goals = shots.filter((x) => x.kind === 'goal' && x.zone === k);
+    let [cx, cy] = P(anchor);
+    let compact = false; // crowded plate: drop the SOG/MISS/BLK line (it's in the table below and the hover) so the label stays clear of goal discs
+    if (plate) {
+      const poly = pts.map(P);
+      const inside = (x, y) => { // point in polygon
+        let c = false;
+        for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+          const [xi, yi] = poly[i];
+          const [xj, yj] = poly[j];
+          if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+        }
+        return c;
+      };
+      // Score a spot: the label block must sit fully inside the plate (light text on a team color, never on the ice), then clear of goal discs.
+      const hit = (x, y, hw, y0, y1) => spots.filter(([gx, gy]) => gx > x - hw - 1.5 && gx < x + hw + 1.5 && gy > y + y0 - 1.5 && gy < y + y1 + 1.5).length;
+      const fits = (x, y, hw, y0, y1) => [[-hw, y0], [hw, y0], [-hw, y1], [hw, y1], [0, y0], [0, y1]].every(([ox, oy]) => inside(x + ox, y + oy));
+      const search = (dxs, hw, y0, y1) => {
+        let best = [Infinity];
+        for (const dx of dxs) {
+          for (let dy = -14; dy <= 14; dy += 1) {
+            const [x, y] = P([anchor[0] + dx, anchor[1] + dy]);
+            const score = (fits(x, y, hw, y0, y1) ? 0 : 1000) + hit(x, y, hw, y0, y1) * 100 + Math.hypot(dx - 2, dy - 13.8) * 0.1;
+            if (score < best[0]) best = [score, x, y];
+          }
+        }
+        return best;
+      };
+      const full = search([-3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7], 12.5, -8, 6.5);
+      if (full[0] < 100) [, cx, cy] = full;
+      else {
+        const small = search([-6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7], 8.5, -8, 2);
+        compact = small[0] < full[0];
+        [, cx, cy] = compact ? small : full;
+      }
+    }
+    out.rects += `<polygon class="a-zone${plate ? ' plate-zone' : ''}" points="${pts.map(P).map((p) => p.join(',')).join(' ')}" fill="${color}" fill-opacity="${op.toFixed(2)}" stroke="${plate ? '#facc15' : 'rgba(255,255,255,.25)'}" stroke-width="${plate ? 0.7 : 0.4}"><title>${esc(`${label}: ${n.att} attempts, ${n.goals} goals${plate ? ` (${n.sog} on goal, ${n.miss} missed, ${n.block} blocked)` : ''}`)}</title></polygon>`;
+    // Label block: zone name, attempts (with goals), then the attempt types. Goal discs sit where they were scored.
     const zero = (n.att ? '' : ' zero') + (iceKey(game) && zoneTextDark(color, op) ? ' dk' : '');
     if (tall) {
-      const top = cy - (goals.length ? 7.5 : 5);
+      const top = cy - 5;
       out.labels += `<text x="${cx}" y="${top}" text-anchor="middle" class="a-zone-l${zero}">${esc(label.toUpperCase())}</text>`;
       out.labels += `<text x="${cx}" y="${top + 6.4}" text-anchor="middle" class="a-zone-n${zero}">${n.att}${n.goals ? `<tspan class="a-zone-g" dx="1.2">${n.goals}G</tspan>` : ''}</text>`;
-      if (n.att) out.labels += `<text x="${cx}" y="${top + 10.2}" text-anchor="middle" class="a-zone-k${zero.includes(' dk') ? ' dk' : ''}">${n.sog}<tspan> SOG</tspan><tspan class="sep"> · </tspan>${n.miss}<tspan> MISS</tspan><tspan class="sep"> · </tspan>${n.block}<tspan> BLK</tspan></text>`;
+      if (n.att && !compact) out.labels += `<text x="${cx}" y="${top + 10.2}" text-anchor="middle" class="a-zone-k${zero.includes(' dk') ? ' dk' : ''}">${n.sog}<tspan> SOG</tspan><tspan class="sep"> · </tspan>${n.miss}<tspan> MISS</tspan><tspan class="sep"> · </tspan>${n.block}<tspan> BLK</tspan></text>`;
     } else {
       out.labels += `<text x="${cx}" y="${cy + 2}" text-anchor="middle" class="a-zone-n sm${zero}">${n.att}${n.goals ? `<tspan class="a-zone-g" dx="0.8">${n.goals}G</tspan>` : ''}</text>`;
     }
-    // Goals sit in their zone as a row of scorer-number discs (two rows when there are many).
-    const perRow = plate ? 5 : 4;
-    goals.forEach((g, i) => {
-      const row = Math.floor(i / perRow);
-      const inRow = Math.min(perRow, goals.length - row * perRow);
-      out.goals += goalMark(game, g, color, 1.9, [cx + ((i % perRow) - (inRow - 1) / 2) * 4.3, (tall ? cy + 6.2 : cy + 5) + row * 4.3]);
-    });
   }
   return out;
 }
@@ -338,14 +367,16 @@ export function mountShotMap(root, game, c) {
     const shots = game.shots.filter((s) => (state.team === 'all' || s.team === state.team) && (state.period === 'all' || s.period === state.period));
     const zones = state.view === 'zones';
     const teams = state.team === 'all' ? ['away', 'home'] : [state.team];
-    const layers = zones ? teams.map((t) => zoneLayer(game, shots.filter((s) => s.team === t), t, c[t])) : [];
+    const goals = zones ? shots.filter((s) => s.kind === 'goal') : [];
+    const spot = spreadMarks(goals.map((s) => ({ x: s.x, y: -s.y })), 2 * ZONE_GOAL_R + 0.4, { xMax: 97.5, yMax: 40.5 });
+    const layers = zones ? teams.map((t) => zoneLayer(game, shots.filter((s) => s.team === t), t, c[t], spot.filter((_, i) => goals[i].team === t))) : [];
     morphInner(root.querySelector('#a-zones'), layers.map((l) => l.rects).join(''));
-    morphInner(root.querySelector('#a-zone-labels'), layers.map((l) => l.labels).join('') + `<g pointer-events="all">${layers.map((l) => l.goals).join('')}</g>`);
-    // Draw goals last so they sit on top. In zone view only goals stay, to show where scoring came from.
+    // Zone view: every goal sits where it was scored (x,y), drawn above the labels; overlapping discs get nudged apart.
+    morphInner(root.querySelector('#a-zone-labels'), layers.map((l) => l.labels).join('') + `<g pointer-events="all">${goals.map((s, i) => goalMark(game, s, c[s.team], ZONE_GOAL_R, spot[i])).join('')}</g>`);
+    // Shot map view: every attempt, goals drawn last so they sit on top.
     const order = { block: 0, miss: 1, sog: 2, goal: 3 };
-    // In zone view goals are drawn inside their zone; only goals from outside the zone keep their spot.
-    const dots = zones ? shots.filter((s) => s.kind === 'goal' && !ZONES.find((z) => z[0] === s.zone && z[2])) : shots;
-    morphInner(root.querySelector('#a-shots'), dots.sort((a, b) => order[a.kind] - order[b.kind]).map((s) => (s.kind === 'goal' ? goalMark(game, s, c[s.team], zones ? 2.4 : 2.9) : shotMark(s, c[s.team], 2.2))).join(''));
+    const dots = zones ? [] : shots;
+    morphInner(root.querySelector('#a-shots'), dots.sort((a, b) => order[a.kind] - order[b.kind]).map((s) => (s.kind === 'goal' ? goalMark(game, s, c[s.team], 2.9) : shotMark(s, c[s.team], 2.2))).join(''));
     root.querySelector('#a-dot-legend').hidden = zones;
     root.querySelector('#a-zone-key').hidden = !zones;
     const table = root.querySelector('#a-zone-table');

@@ -65,28 +65,28 @@ function body(id, p, ours, season, type) {
   if (goalie) {
     heads = [rating, ours?.gsax != null ? big('GSAx', fmt.signed(ours.gsax, 1), rankBit(ours.gsaxRank), 'Goals saved above expected') : big('GSAx', '-', '')];
     groups = [
-      grp('Record', [tile('GP', now?.gp ?? ours?.gp ?? 0), tile('W', now?.wins ?? '-'), tile('L', now?.losses ?? '-'), ...(playoffs ? [] : [tile('OTL', now?.otLosses ?? '-')]), tile('SO', now?.shutouts ?? '-'), tile('TOI/GP', fmt.toi(now?.toiPerGame))]),
+      grp('Record', [tile('GP', now?.gp ?? ours?.gp ?? 0), tile('W', now?.wins ?? '-'), tile('L', now?.losses ?? '-'), ...(playoffs ? [] : [tile('OTL', now?.otLosses ?? '-')]), tile('SO', now?.shutouts ?? '-'), tile('TOI/GP', fmt.toi(now?.toiPerGame))], 'pq-g6'),
       grp('Results', [tile('SV%', fmt.sv(now?.savePct)), tile('GAA', fmt.dec(now?.gaa, 2)),
         ...(ours?.gsax != null && now?.shotsAgainst ? [tile('SV% vs exp', `${fmt.signed((ours.gsax / now.shotsAgainst) * 100, 1)}%`, `expected ${fmt.sv(1 - ours.xgaAvg / now.shotsAgainst)}`, 'pq-ours')] : []),
-        ...(ours?.qs != null ? [tile('QS', `${ours.qs} <small>${fmt.pct(ours.qsPct, 0)}</small>`, rankBit(ours.qsRank) || 'quality starts', 'pq-ours', `Quality start: save % at least the league average this season${ours.lgSv ? ` (${fmt.sv(ours.lgSv)})` : ''}, or under 20 shots with 2 goals or fewer allowed and a save % of .885+. A pulled starter is judged on the shots he faced; relief appearances don't count.`)] : [])], 'pq-g3'),
+        ...(ours?.qs != null ? [tile('QS', `${ours.qs} <small>${fmt.pct(ours.qsPct, 0)}</small>`, rankBit(ours.qsRank) || 'quality starts', 'pq-ours', `Quality start: save % at least the league average this season${ours.lgSv ? ` (${fmt.sv(ours.lgSv)})` : ''}, or under 20 shots with 2 goals or fewer allowed and a save % of .885+. A pulled starter is judged on the shots he faced; relief appearances don't count.`)] : [])], 'pq-g4'),
     ];
   } else {
     heads = [rating, big('Momentum / GP', fmt.signed(ours?.momPerGame, 1), rankBit(ours?.momRank), 'Momentum per game from our play-by-play model')];
     groups = [
-      grp('Production', [tile('GP', now?.gp ?? ours?.gp ?? 0), tile('G', now?.goals ?? '-', rankBoxes(ours?.prod?.g)), tile('A', now?.assists ?? '-', rankBoxes(ours?.prod?.a)), tile('P', now?.points ?? '-', rankBoxes(ours?.prod?.p), 'pq-hl'), tile('PIM', now?.pim ?? '-', rankBoxes(ours?.prod?.pim)), tile('TOI/GP', fmt.toi(now?.toiPerGame ?? ours?.toiPerGame), rankBoxes(ours?.prod?.toi))], 'pq-g3'),
+      grp('Production', [tile('GP', now?.gp ?? ours?.gp ?? 0), tile('G', now?.goals ?? '-', rankBoxes(ours?.prod?.g)), tile('A', now?.assists ?? '-', rankBoxes(ours?.prod?.a)), tile('P', now?.points ?? '-', rankBoxes(ours?.prod?.p), 'pq-hl'), tile('PIM', now?.pim ?? '-', rankBoxes(ours?.prod?.pim)), tile('TOI/GP', fmt.toi(now?.toiPerGame ?? ours?.toiPerGame), rankBoxes(ours?.prod?.toi))], 'pq-g6'),
       grp('Our model', [
         tile('SAT/GP', fmt.dec(ours?.satPerGame), rankBit(ours?.satRank), 'pq-ours'),
-        ...(ours?.gaa != null ? [tile('Goals vs avg', fmt.signed(ours.gaa, 1), rankBit(ours.finRank), 'pq-ours')] : []),
-        ...(ours?.scoringVsAvg != null ? [tile('Scoring vs avg', fmt.signed(ours.scoringVsAvg, 1), 'goals and assists', 'pq-ours')] : []),
+        ...(ours?.gaa != null ? [tile('Goals vs avg', fmt.signed(ours.gaa, 1), rankBit(ours.finRank), 'pq-ours', 'Goals scored minus what an average shooter would score from the same shots')] : []),
+        ...(ours?.scoringVsAvg != null ? [tile('Scoring vs avg', fmt.signed(ours.scoringVsAvg, 1), 'goals + assists', 'pq-ours')] : []),
         ...(ours?.abovePct != null ? [tile('Above avg', fmt.pct(ours.abovePct, 0), `below ${fmt.pct(ours.belowPct, 0)}`, 'pq-ours')] : []),
-      ], 'pq-g3'),
+      ], 'pq-g4'),
     ];
   }
   const tiles = [`<div class="pq-heads">${heads.join('')}</div>`, ...groups];
   const sub = [p?.number != null ? `#${p.number}` : null, positionName(p?.position ?? ours?.row?.p), p?.teamName ?? team].filter(Boolean).join(' · ');
   const span = playoffs ? 'these playoffs' : 'this season';
   const note = playoffs && !now && !ours ? `${esc(name)} hasn't played an NHL playoff game yet.` : goalie ? (ours?.gsax != null ? `GSAx (goals saved above expected) is goals kept out beyond what an average NHL goalie would allow on the same shots, from our own play-by-play model across ${ours.gp} games ${span}. Ranks are among goalies with 5+ starts.` : '') : ours
-    ? `SAT, MOM and Goals vs avg (goals scored minus what an average shooter would score from the same shots) come from our own play-by-play model, across ${ours.gp} of ${ours.games} finished games ${span}. Ranks are among skaters with ${ours.minGp}+ games.`
+    ? `SAT, MOM and Goals vs avg (vs an average shooter on the same shots) are from our play-by-play model: ${ours.gp} of ${ours.games} finished games ${span}. Ranks: skaters with ${ours.minGp}+ games.`
     : `No SAT or momentum yet: this player hasn't played a finished game ${span}.`;
   return `
     <div class="pq-head" style="--team:${color}">
@@ -96,13 +96,12 @@ function body(id, p, ours, season, type) {
       <button class="pq-icon" type="button" data-pq-close aria-label="Close">&times;</button>
     </div>
     <div class="pq-body">
-      ${typeToggle(type, 'pc-type-quick')}
-      <div class="pq-label">${esc(label)}</div>
+      <div class="pq-top"><div class="pq-label">${esc(label)}</div>${typeToggle(type, 'pc-type-quick')}</div>
       ${playoffs && !now && !ours ? '' : `${tiles.join('')}`}
       ${!p ? '<p class="pq-note">NHL season stats couldn\'t load right now.</p>' : ''}
       ${note ? `<p class="pq-note">${note}</p>` : ''}
-      <a class="pq-full" href="${full}" target="_blank" rel="noopener">Full player card ${ICONS.pop}</a>
-    </div>`;
+    </div>
+    <div class="pq-foot"><a class="pq-full" href="${full}" target="_blank" rel="noopener">Full player card ${ICONS.pop}</a></div>`;
 }
 
 export async function openQuickView(id) {
@@ -123,7 +122,8 @@ export async function openQuickView(id) {
     loadEdge(id).then((e) => {
       const html = athleticChips(e);
       if (!html || mine !== token || !d.open) return;
-      d.querySelector('.pq-note, .pq-full')?.insertAdjacentHTML('beforebegin', html);
+      const at = d.querySelector('.pq-body .pq-note');
+      if (at) at.insertAdjacentHTML('beforebegin', html); else d.querySelector('.pq-body')?.insertAdjacentHTML('beforeend', html);
     });
   }
 }
