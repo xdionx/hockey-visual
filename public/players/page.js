@@ -1,0 +1,83 @@
+// Players page: season top 10 forwards / 5 defensemen / 5 goalies, the past two weeks (each team's last 6 games), and player search.
+// Ranking is the scorecard rating (src/playersPage.js). Design: project files players-page/ (mockup C).
+import { getStatic } from '../data.js';
+import { loadSeason, currentSeason } from '../player/store.js';
+import { esc, logo, headshot } from '../game/core.js';
+import { playerUrl } from '../player/link.js';
+import { recentFile } from '../src/seasonStats.js';
+import { seasonLists, recentLists, teamsOf, searchPlayers, RECENT_WINDOW, RECENT_MIN_GP, RECENT_MIN_GS, seasonMins } from '../src/playersPage.js';
+
+const root = document.getElementById('players');
+const params = new URLSearchParams(location.search);
+const SEASON = currentSeason();
+const st = { team: '', rookie: params.get('rookies') === '1', active: true, tab: params.get('tab') === 'recent' ? 'recent' : 'season' };
+let total = null, recent = null, rookies = new Set(), index = null, ratings = {}, mins = null;
+
+const POS = { F: 'Forward', D: 'Defense', G: 'Goalie' };
+const mugOf = (id, team, name) => headshot({ fullName: name, headshot: `https://assets.nhle.com/mugs/nhl/${SEASON}/${team}/${id}.png` }, 'pl-mug');
+const logoOf = (team) => logo({ abbrev: team, logo: `https://assets.nhle.com/logos/nhl/svg/${team}_light.svg`, darkLogo: `https://assets.nhle.com/logos/nhl/svg/${team}_dark.svg` }, 'pl-logo', true);
+
+function row(r, i) {
+  return `<a class="pl-row" href="${playerUrl(r.id)}"><span class="pl-rk">${i + 1}</span>${mugOf(r.id, r.team, r.name)}<span class="pl-nm"><b>${esc(r.name)}</b>${r.rookie ? '<i class="pl-rookie" title="Rookie">ROOKIE</i>' : ''}</span><span class="pl-tm" title="${esc(r.team)}">${logoOf(r.team)}</span><span class="pl-gp">${r.gp} GP</span><span class="pl-v">${r.rtg.toFixed(2)}</span></a>`;
+}
+function card(title, note, list) {
+  const body = list.length ? list.map(row).join('') : '<p class="pl-empty">No players match these filters.</p>';
+  return `<section class="pl-card"><h2>${title}</h2><p class="pl-note">${note}</p><div class="pl-hd"><span>#</span><span></span><span>Player</span><span>Team</span><span>GP</span><span>RTG</span></div>${body}</section>`;
+}
+function columns() {
+  const opts = { rookies, team: st.team, rookiesOnly: st.rookie };
+  const s = seasonLists(total, opts);
+  const r = recentLists(recent, opts);
+  const m = mins;
+  return `<div class="pl-cols" data-tab="${st.tab}">
+    <div class="pl-col pl-col-season"><h2 class="pl-colh">Season</h2>
+      ${card('Top 10 forwards', `Season rating, min ${m.minGp} GP`, s.F)}${card('Top 5 defensemen', `Season rating, min ${m.minGp} GP`, s.D)}${card('Top 5 goalies', `Season rating, min ${m.minGs} starts`, s.G)}</div>
+    <div class="pl-col pl-col-recent"><h2 class="pl-colh">Past 2 weeks <small>(last ${RECENT_WINDOW} team games)</small></h2>
+      ${card('Forwards', `Average rating, min ${RECENT_MIN_GP} played`, r.F)}${card('Defensemen', `Average rating, min ${RECENT_MIN_GP} played`, r.D)}${card('Goalies', `Average rating, min ${RECENT_MIN_GS} played`, r.G)}</div></div>`;
+}
+
+function shell() {
+  const teams = teamsOf(total);
+  root.innerHTML = `<div class="pl-filters">
+    <div class="pl-search"><input id="pl-q" type="search" placeholder="Search any player" autocomplete="off" aria-label="Search players"><div class="pl-hit" id="pl-hit" hidden></div></div>
+    <select id="pl-team" aria-label="Team"><option value="">All teams</option>${teams.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join('')}</select>
+    <label class="pl-chip"><input type="checkbox" id="pl-act" checked> Active players only</label>
+    <button type="button" class="pl-chip${st.rookie ? ' on' : ''}" id="pl-rk" aria-pressed="${st.rookie}">Rookies only</button></div>
+    <div class="pl-tabs" role="tablist"><button type="button" data-tab="season">Season</button><button type="button" data-tab="recent">Past 2 weeks</button></div>
+    <div id="pl-body"></div>`;
+  const tabs = () => root.querySelectorAll('.pl-tabs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === st.tab)));
+  const draw = () => { document.getElementById('pl-body').innerHTML = columns(); tabs(); };
+  document.getElementById('pl-team').onchange = (e) => { st.team = e.target.value; draw(); };
+  document.getElementById('pl-rk').onclick = (e) => { st.rookie = !st.rookie; e.currentTarget.classList.toggle('on', st.rookie); e.currentTarget.setAttribute('aria-pressed', String(st.rookie)); draw(); };
+  root.querySelector('.pl-tabs').onclick = (e) => { const b = e.target.closest('button'); if (b) { st.tab = b.dataset.tab; draw(); } };
+  const q = document.getElementById('pl-q'), hit = document.getElementById('pl-hit'), act = document.getElementById('pl-act');
+  const search = async () => {
+    const text = q.value.trim();
+    if (text.length < 2) { hit.hidden = true; return; }
+    if (!act.checked && !index) index = (await getStatic('seasons/players-index.json').catch(() => null))?.players ?? [];
+    const res = searchPlayers(text, { current: total.players, past: index ?? [], activeOnly: act.checked, ratings, rookies });
+    const line = (r) => `<a class="pl-sr" href="${playerUrl(r.id)}">${mugOf(r.id, r.team, r.name)}<span class="pl-sn"><b>${esc(r.name)}</b><small>${POS[r.pos]} · ${esc(r.team)}${r.rookie ? ' · Rookie' : ''}</small></span>${logoOf(r.team)}<span class="pl-sv"><b>${r.rtg != null ? r.rtg.toFixed(2) : '-'}</b><small>${r.gp} GP</small></span></a>`;
+    const old = (r) => `<a class="pl-sr old" href="${playerUrl(r.id)}"><span class="pl-mug mug-fallback">${esc(r.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join(''))}</span><span class="pl-sn"><b>${esc(r.name)}</b><small>${POS[r.pos]} · last team ${esc(r.team)} · ${r.from}-${String(r.to).slice(2)}</small></span><span class="pl-lim">Limited profile</span><span class="pl-sv"><small>${r.gp} GP</small></span></a>`;
+    hit.innerHTML = (res.active.length ? `<div class="pl-sh">Active players</div>${res.active.map(line).join('')}` : '') + (res.past.length ? `<div class="pl-sh">Past players</div>${res.past.map(old).join('')}` : '')
+      + (!res.active.length && !res.past.length ? `<p class="pl-empty">No match${act.checked ? '. Untick "Active players only" to search past players.' : '. We only have players since 2009-10.'}</p>` : '');
+    hit.hidden = false;
+  };
+  q.oninput = search;
+  act.onchange = () => { st.active = act.checked; search(); };
+  document.addEventListener('click', (e) => { if (!e.target.closest('.pl-search')) hit.hidden = true; });
+  q.addEventListener('focus', () => { if (q.value.trim().length >= 2) search(); });
+  draw();
+}
+
+async function init() {
+  [total, recent] = await Promise.all([loadSeason(SEASON), getStatic(`seasons/${recentFile(SEASON)}`).catch(() => null)]);
+  if (!total?.players) { root.innerHTML = '<p class="pl-msg">Season totals are not available yet.</p>'; return; }
+  const rk = await getStatic(`seasons/${SEASON}-rookies.json`).catch(() => null);
+  rookies = new Set([...(rk?.skaters ?? []), ...(rk?.goalies ?? [])].map((r) => String(r.id)));
+  mins = seasonMins(total);
+  for (const list of Object.values(seasonLists(total, { rookies, size: {} }))) for (const r of list) ratings[r.id] = r.rtg;
+  recent ??= { season: SEASON, names: {}, teams: {} };
+  document.getElementById('asof').textContent = `${SEASON.toString().slice(0, 4)}-${SEASON.toString().slice(6)} season · ${total.games} games`;
+  shell();
+}
+init().catch((err) => { console.error(err); root.innerHTML = '<p class="pl-msg">Could not load players.</p>'; });
