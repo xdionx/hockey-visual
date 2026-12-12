@@ -32,9 +32,9 @@ export function formFromTotals(last5, rt, rn, goalie = false) {
 }
 
 /** Form from every rated game of the season, oldest first (the player card's game log). */
-export function formFromRatings(all) {
+export function formFromRatings(all, goalie = false) {
   const r = (all ?? []).filter((x) => x != null);
-  return formFromTotals(r.slice(-HOT_WINDOW), r.reduce((a, b) => a + b, 0), r.length);
+  return formFromTotals(r.slice(-HOT_WINDOW), r.reduce((a, b) => a + b, 0), r.length, goalie);
 }
 
 /** A player's last `n` game ratings (oldest first) from the recent file (each team's last 10 games, game number n). */

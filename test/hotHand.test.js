@@ -32,3 +32,18 @@ test('recentRatings and formsFor read the recent file, skaters only, newest 5 by
   assert.equal(m.get('1').flag, 'hot');
   assert.equal(m.has('9'), false);
 });
+
+test('goalie form: wider gaps, 10+ starts', async () => {
+  const { formFromTotals } = await import('../src/hotHand.js');
+  const hot = formFromTotals([10, 10, 10, 10, 10], 8 * 7 + 50, 13, true);
+  assert.equal(hot.flag, 'hot');
+  const mid = formFromTotals([9, 9, 9, 9, 9], 8 * 7 + 45, 13, true); // +2 vs 7 -> hot edge
+  assert.equal(mid.flag, 'hot');
+  const warm = formFromTotals([8.5, 8.5, 8.5, 8.5, 8.5], 8 * 7 + 42.5, 13, true);
+  assert.equal(warm.flag, '');
+  const cold = formFromTotals([3, 3, 3, 3, 3], 8 * 7 + 15, 13, true);
+  assert.equal(cold.flag, 'cold');
+  const mild = formFromTotals([5, 5, 5, 5, 5], 8 * 7 + 25, 13, true); // -2: not cold for a goalie
+  assert.equal(mild.flag, '');
+  assert.equal(formFromTotals([10, 10, 10, 10, 10], 100, 9, true), null);
+});
