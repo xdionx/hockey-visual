@@ -205,7 +205,7 @@ const shotFilter = { view: 'zones', team: 'all', period: 'all' };
 const ZONE_GOAL_R = 1.9;
 
 /** Zone rectangles shaded by attempts, with "attempts · goals" labels, for one team's attacking end. */
-function zoneLayer(game, shots, team, color) {
+function zoneLayer(game, shots, team, color, spots = []) {
   const flip = team === 'away' ? -1 : 1;
   const counts = {};
   for (const s of shots) {
@@ -222,17 +222,39 @@ function zoneLayer(game, shots, team, color) {
   for (const [k, label, pts, anchor, tall] of drawn) {
     const n = counts[k] ?? { att: 0, goals: 0, sog: 0, miss: 0, block: 0 };
     const op = n.att ? 0.12 + 0.7 * (n.att / max) : 0.03;
-    // Home plate's label sits along its top edge so goals scored in the slot don't cover it.
+    // Home plate's label block goes to whichever spot inside the plate has the fewest goal discs on it.
     const plate = k === 'home-plate';
-    const [cx, cy] = P(plate ? [anchor[0] - 2, anchor[1] + 13.8] : anchor);
-    out.rects += `<polygon class="a-zone${plate ? ' plate-zone' : ''}" points="${pts.map(P).map((p) => p.join(',')).join(' ')}" fill="${color}" fill-opacity="${op.toFixed(2)}" stroke="${plate ? '#facc15' : 'rgba(255,255,255,.25)'}" stroke-width="${plate ? 0.7 : 0.4}"><title>${esc(`${label}: ${n.att} attempts, ${n.goals} goals`)}</title></polygon>`;
+    let [cx, cy] = P(anchor);
+    let compact = false; // crowded plate: drop the SOG/MISS/BLK line (it's in the table below and the hover) so the label stays clear of goal discs
+    if (plate) {
+      const hit = (x, y, hw, y0, y1) => spots.filter(([gx, gy]) => gx > x - hw && gx < x + hw && gy > y + y0 && gy < y + y1).length;
+      const search = (dxs, hw, y0, y1) => {
+        let best = [Infinity];
+        for (const dx of dxs) {
+          for (let dy = -14; dy <= 14; dy += 2) {
+            const [x, y] = P([anchor[0] + dx, anchor[1] + dy]);
+            const score = hit(x, y, hw, y0, y1) * 100 + Math.hypot(dx - 2, dy - 13.8);
+            if (score < best[0]) best = [score, x, y];
+          }
+        }
+        return best;
+      };
+      const full = search([-1, 0.5, 2, 3.5, 5, 6], 13.5, -9.5, 8.5);
+      if (full[0] < 100) [, cx, cy] = full;
+      else {
+        const small = search([-6, -4, -2, 0, 2, 4, 6], 9, -9.5, 2.5);
+        compact = small[0] < full[0];
+        [, cx, cy] = compact ? small : full;
+      }
+    }
+    out.rects += `<polygon class="a-zone${plate ? ' plate-zone' : ''}" points="${pts.map(P).map((p) => p.join(',')).join(' ')}" fill="${color}" fill-opacity="${op.toFixed(2)}" stroke="${plate ? '#facc15' : 'rgba(255,255,255,.25)'}" stroke-width="${plate ? 0.7 : 0.4}"><title>${esc(`${label}: ${n.att} attempts, ${n.goals} goals${plate ? ` (${n.sog} on goal, ${n.miss} missed, ${n.block} blocked)` : ''}`)}</title></polygon>`;
     // Label block: zone name, attempts (with goals), then the attempt types. Goal discs sit where they were scored.
     const zero = (n.att ? '' : ' zero') + (iceKey(game) && zoneTextDark(color, op) ? ' dk' : '');
     if (tall) {
       const top = cy - 5;
       out.labels += `<text x="${cx}" y="${top}" text-anchor="middle" class="a-zone-l${zero}">${esc(label.toUpperCase())}</text>`;
       out.labels += `<text x="${cx}" y="${top + 6.4}" text-anchor="middle" class="a-zone-n${zero}">${n.att}${n.goals ? `<tspan class="a-zone-g" dx="1.2">${n.goals}G</tspan>` : ''}</text>`;
-      if (n.att) out.labels += `<text x="${cx}" y="${top + 10.2}" text-anchor="middle" class="a-zone-k${zero.includes(' dk') ? ' dk' : ''}">${n.sog}<tspan> SOG</tspan><tspan class="sep"> · </tspan>${n.miss}<tspan> MISS</tspan><tspan class="sep"> · </tspan>${n.block}<tspan> BLK</tspan></text>`;
+      if (n.att && !compact) out.labels += `<text x="${cx}" y="${top + 10.2}" text-anchor="middle" class="a-zone-k${zero.includes(' dk') ? ' dk' : ''}">${n.sog}<tspan> SOG</tspan><tspan class="sep"> · </tspan>${n.miss}<tspan> MISS</tspan><tspan class="sep"> · </tspan>${n.block}<tspan> BLK</tspan></text>`;
     } else {
       out.labels += `<text x="${cx}" y="${cy + 2}" text-anchor="middle" class="a-zone-n sm${zero}">${n.att}${n.goals ? `<tspan class="a-zone-g" dx="0.8">${n.goals}G</tspan>` : ''}</text>`;
     }
@@ -333,11 +355,11 @@ export function mountShotMap(root, game, c) {
     const shots = game.shots.filter((s) => (state.team === 'all' || s.team === state.team) && (state.period === 'all' || s.period === state.period));
     const zones = state.view === 'zones';
     const teams = state.team === 'all' ? ['away', 'home'] : [state.team];
-    const layers = zones ? teams.map((t) => zoneLayer(game, shots.filter((s) => s.team === t), t, c[t])) : [];
-    morphInner(root.querySelector('#a-zones'), layers.map((l) => l.rects).join(''));
-    // Zone view: every goal sits where it was scored (x,y), drawn above the labels; overlapping discs get nudged apart.
     const goals = zones ? shots.filter((s) => s.kind === 'goal') : [];
     const spot = spreadMarks(goals.map((s) => ({ x: s.x, y: -s.y })), 2 * ZONE_GOAL_R + 0.4, { xMax: 97.5, yMax: 40.5 });
+    const layers = zones ? teams.map((t) => zoneLayer(game, shots.filter((s) => s.team === t), t, c[t], spot.filter((_, i) => goals[i].team === t))) : [];
+    morphInner(root.querySelector('#a-zones'), layers.map((l) => l.rects).join(''));
+    // Zone view: every goal sits where it was scored (x,y), drawn above the labels; overlapping discs get nudged apart.
     morphInner(root.querySelector('#a-zone-labels'), layers.map((l) => l.labels).join('') + `<g pointer-events="all">${goals.map((s, i) => goalMark(game, s, c[s.team], ZONE_GOAL_R, spot[i])).join('')}</g>`);
     // Shot map view: every attempt, goals drawn last so they sit on top.
     const order = { block: 0, miss: 1, sog: 2, goal: 3 };
