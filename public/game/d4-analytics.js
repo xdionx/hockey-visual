@@ -227,22 +227,34 @@ function zoneLayer(game, shots, team, color, spots = []) {
     let [cx, cy] = P(anchor);
     let compact = false; // crowded plate: drop the SOG/MISS/BLK line (it's in the table below and the hover) so the label stays clear of goal discs
     if (plate) {
-      const hit = (x, y, hw, y0, y1) => spots.filter(([gx, gy]) => gx > x - hw && gx < x + hw && gy > y + y0 && gy < y + y1).length;
+      const poly = pts.map(P);
+      const inside = (x, y) => { // point in polygon
+        let c = false;
+        for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+          const [xi, yi] = poly[i];
+          const [xj, yj] = poly[j];
+          if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+        }
+        return c;
+      };
+      // Score a spot: the label block must sit fully inside the plate (light text on a team color, never on the ice), then clear of goal discs.
+      const hit = (x, y, hw, y0, y1) => spots.filter(([gx, gy]) => gx > x - hw - 1.5 && gx < x + hw + 1.5 && gy > y + y0 - 1.5 && gy < y + y1 + 1.5).length;
+      const fits = (x, y, hw, y0, y1) => [[-hw, y0], [hw, y0], [-hw, y1], [hw, y1], [0, y0], [0, y1]].every(([ox, oy]) => inside(x + ox, y + oy));
       const search = (dxs, hw, y0, y1) => {
         let best = [Infinity];
         for (const dx of dxs) {
-          for (let dy = -14; dy <= 14; dy += 2) {
+          for (let dy = -14; dy <= 14; dy += 1) {
             const [x, y] = P([anchor[0] + dx, anchor[1] + dy]);
-            const score = hit(x, y, hw, y0, y1) * 100 + Math.hypot(dx - 2, dy - 13.8);
+            const score = (fits(x, y, hw, y0, y1) ? 0 : 1000) + hit(x, y, hw, y0, y1) * 100 + Math.hypot(dx - 2, dy - 13.8) * 0.1;
             if (score < best[0]) best = [score, x, y];
           }
         }
         return best;
       };
-      const full = search([-1, 0.5, 2, 3.5, 5, 6], 13.5, -9.5, 8.5);
+      const full = search([-3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7], 12.5, -8, 6.5);
       if (full[0] < 100) [, cx, cy] = full;
       else {
-        const small = search([-6, -4, -2, 0, 2, 4, 6], 9, -9.5, 2.5);
+        const small = search([-6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7], 8.5, -8, 2);
         compact = small[0] < full[0];
         [, cx, cy] = compact ? small : full;
       }
