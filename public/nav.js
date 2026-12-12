@@ -1,6 +1,7 @@
 // Site menu, shared by every page: Scores, Standings, Momentum stats (Leaders, Compare, Weak spots, Model) and the Simulator.
 import './modal.js';
 import './hovertip.js';
+import './hotdecor.js';
 import './teamPicker.js';
 import { GROUPS, resolve, hrefFor, firstOf } from './src/statsNav.js';
 // Injected at the top of <body>; links are relative, so it works at the site root and under /test/.
