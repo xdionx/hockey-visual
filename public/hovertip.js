@@ -21,12 +21,12 @@ function html(text) {
 function hide() { clearTimeout(timer); timer = null; if (box) box.hidden = true; cur = null; }
 function show(el) {
   const text = el.dataset.tip;
-  if (!text) return;
+  if (!text && !el.dataset.tipHtml) return;
   if (!box) { box = document.createElement('div'); box.className = 'ht-tip'; box.setAttribute('role', 'tooltip'); box.hidden = true; }
   const host = document.querySelector('dialog[open]') ?? document.body; // a lightbox (dialog) is above everything else
   if (box.parentNode !== host) host.append(box);
   cur = el;
-  box.innerHTML = html(text);
+  box.innerHTML = html(text) + (el.dataset.tipHtml ?? ''); // tipHtml: trusted markup built by our own code (hothand.js graph)
   box.hidden = false;
   const r = el.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight;
   const left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2));

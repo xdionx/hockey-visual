@@ -15,7 +15,7 @@ import { agingSection, goalieAgingSection, showElite } from './aging.js';
 import { eliteDefender } from '../src/agingBands.js';
 import { skaterSections, loadPlayerLog, loadSkaterGames, loadClips, loadSeasonClips, clipsHtml, lastGamesSection, rangeToggle as skRange, tabsHtml, tabOrder, TAB_OF } from './skater.js';
 import { formFromRatings } from '../src/hotHand.js';
-import { hotChip, hotBars } from '../hothand.js';
+import { hotChip } from '../hothand.js';
 import { installGameLog } from './gamelog.js';
 import { goalieSections, lastStartsSection, navHtml, rangeToggle } from './goalie.js';
 import { combineSeasons, goalieLine } from '../src/player.js';
@@ -344,7 +344,7 @@ async function load() {
     if (!v.playoffs && v.ours) loadPlayerLog(p.id, v.season).then((log) => {
       const f = formFromRatings((log?.games ?? []).slice().sort((a, b) => a.n - b.n).map((g) => g.rating));
       const el = main.querySelector('#pc-hot');
-      if (el && f) { el.innerHTML = `${hotChip(f)}${hotBars(f)}`; el.hidden = false; }
+      if (el && f) { el.innerHTML = hotChip(f); el.hidden = !f.flag; }
     });
     // Defensive impact (defensemen, regular season) arrives on its own too.
     if (isD && !v.playoffs) getStatic(`seasons/${v.season}-dimpact.json`).then((f) => {
