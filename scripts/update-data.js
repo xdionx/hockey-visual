@@ -30,6 +30,7 @@ import { defFile } from '../src/defending.js';
 import { getShifts, getDZoneStarts } from '../src/nhlApi.js';
 import { dImpact, addDefenseRatings } from '../src/dImpact.js';
 import { writeRookies } from './rookies-data.js';
+import { writePlayersIndex } from './players-index.js';
 import { emptyRecent, addRecent, recentFile, emptySeason, addGame, fromPbp, linesFromDetail, seasonOf, seasonFile, SEASON_VERSION } from '../src/seasonStats.js';
 import { getPlayByPlay } from '../src/nhlApi.js';
 import { parsePartner, mergeOdds } from '../src/odds.js';
@@ -277,6 +278,12 @@ try {
   changed += await writeRookies({ season, outDir, pastDir: opt('seasons', 'seasons/seasons') });
 } catch (err) {
   console.warn(`Rookies failed: ${err.message}`);
+}
+// Past players for the Players page search (only changes when a season ends). A failure here must not stop the publish.
+try {
+  changed += await writePlayersIndex({ season, outDir, pastDir: opt('seasons', 'seasons/seasons') });
+} catch (err) {
+  console.warn(`Players index failed: ${err.message}`);
 }
 // Each team's last 10 games of player lines, for the Team deficiencies "Last 10 games" view.
 if (totals[2].games) {
