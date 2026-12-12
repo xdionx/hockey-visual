@@ -542,6 +542,16 @@ function otherTabOnScreen(now) {
   try { const f = JSON.parse(store(FRONT)); return f?.id !== frontId && now - f.t < FRONT_MS; } catch { return false; }
 }
 
+/** True for the first caller to claim a goal (any tab); the claim is kept for ten minutes. */
+function claimGoal(id, now) {
+  const k = `hornPlayed:${id}`;
+  const t = Number(store(k) ?? seenMem.get(k));
+  if (Number.isFinite(t) && now - t < 10 * 60_000) return false;
+  seenMem.set(k, String(now)); store(k, String(now));
+  try { for (const x of Object.keys(localStorage)) if (x.startsWith('hornPlayed:') && now - Number(localStorage.getItem(x)) > 10 * 60_000) localStorage.removeItem(x); } catch { /* storage off */ }
+  return true;
+}
+
 /** Compare each horned game with its saved goal counts and sound the horn for new goals. */
 export function checkGoals(games, now = Date.now()) {
   const yield_ = document.hidden && otherTabOnScreen(now);
@@ -552,10 +562,12 @@ export function checkGoals(games, now = Date.now()) {
       const a = g[side].abbrev;
       if (!hornOn(g.id, a)) continue;
       const k = SEEN(g.id, a);
-      const { newCount, record } = compareGoals(readSeen(k), teamGoals(g, a), now);
+      const { newCount, newKeys, record } = compareGoals(readSeen(k), teamGoals(g, a), now);
       if (newCount && yield_) continue; // leave this goal to the tab on screen
       writeSeen(k, record);
-      if (newCount && HORNS.has(a)) play(alertFor(g, side));
+      // Claim each goal in storage before sounding it: two windows on screen at once can't both honk for it.
+      const claimed = newKeys.length ? newKeys.filter((x) => claimGoal(`${g.id}:${a}:${x}`, now)) : newCount ? [''] : [];
+      if (claimed.length && HORNS.has(a)) play(alertFor(g, side));
     }
   }
 }
