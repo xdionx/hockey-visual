@@ -49,3 +49,12 @@ test('players index and search', () => {
   assert.equal(searchPlayers('old tim', { current, past: idx, activeOnly: false }).past[0].team, 'YYY');
   assert.equal(searchPlayers('o', { current, past: idx, activeOnly: false }).active.length, 0); // too short
 });
+
+test('recent goalies show the average of their game ratings, not the season-line scale', () => {
+  const g = (rating) => ({ id: 9, pos: 'G', rating, xga: 4, ga: 0, sa: 30, sg: 0, st: 1, toi: 3600 });
+  const recent = { season: 20262027, names: { 9: 'Hot Goalie' }, teams: { AAA: [1, 2, 3, 4].map((n) => ({ n, l: [g(9.9)] })) } };
+  recent.teams.AAA[0].l[0].rating = 5.9;
+  const l = recentLists(recent);
+  assert.equal(l.G[0].gp, 4);
+  assert.equal(l.G[0].rtg.toFixed(2), '8.90'); // (5.9 + 3 x 9.9) / 4; the season-line scale would give 15.3
+});

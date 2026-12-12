@@ -58,6 +58,13 @@ export function recentLists(recent, { rookies = new Set(), team = '', rookiesOnl
   const total = recentAll(recent, window) ?? emptySeason(recent?.season ?? 0);
   // Rate and the league save% come from the window itself, which is what a goalie's season-rating formula needs per game.
   const all = rows(total, { minGp: RECENT_MIN_GP, minGs: RECENT_MIN_GS, rookies });
+  // A goalie's season total uses the season-line scale (goalieSeasonPoints, 7.3 + 2.0 per goal saved above expected, which runs
+  // above 10 on a hot week). The past-2-weeks list shows the average of the game ratings instead, the numbers in his game log.
+  const games = new Map();
+  for (const list of Object.values(recent?.teams ?? {})) {
+    for (const g of list.slice(-window)) for (const l of g.l) if (l.pos === 'G' && l.rating != null) { const a = games.get(String(l.id)) ?? [0, 0]; games.set(String(l.id), [a[0] + l.rating, a[1] + 1]); }
+  }
+  for (const r of all) if (r.pos === 'G' && games.has(r.id)) { const [s, n] = games.get(r.id); r.rtg = s / n; }
   return pick(all, { team, rookiesOnly, size });
 }
 
