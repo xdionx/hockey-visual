@@ -18,11 +18,12 @@ const mugOf = (id, team, name) => headshot({ fullName: name, headshot: `https://
 const logoOf = (team) => logo({ abbrev: team, logo: `https://assets.nhle.com/logos/nhl/svg/${team}_light.svg`, darkLogo: `https://assets.nhle.com/logos/nhl/svg/${team}_dark.svg` }, 'pl-logo', true);
 
 function row(r, i) {
-  return `<a class="pl-row" href="${playerUrl(r.id)}"><span class="pl-rk">${i + 1}</span>${mugOf(r.id, r.team, r.name)}<span class="pl-nm"><b>${esc(r.name)}</b>${r.rookie ? '<i class="pl-rookie" title="Rookie">ROOKIE</i>' : ''}</span><span class="pl-tm" title="${esc(r.team)}">${logoOf(r.team)}</span><span class="pl-gp">${r.gp} GP</span><span class="pl-v">${r.rtg.toFixed(2)}</span></a>`;
+  const pts = r.pos === 'G' ? '' : `<span class="pl-s">${r.g}</span><span class="pl-s">${r.a}</span><span class="pl-s">${r.g + r.a}</span>`;
+  return `<a class="pl-row${r.pos === 'G' ? '' : ' sk'}" href="${playerUrl(r.id)}"><span class="pl-rk">${i + 1}</span>${mugOf(r.id, r.team, r.name)}<span class="pl-nm"><b>${esc(r.name)}</b>${r.rookie ? '<i class="pl-rookie" title="Rookie">ROOKIE</i>' : ''}</span><span class="pl-tm" title="${esc(r.team)}">${logoOf(r.team)}</span><span class="pl-gp">${r.gp}</span>${pts}<span class="pl-v">${r.rtg.toFixed(2)}</span></a>`;
 }
-function card(title, note, list) {
+function card(title, note, list, skater = true) {
   const body = list.length ? list.map(row).join('') : '<p class="pl-empty">No players match these filters.</p>';
-  return `<section class="pl-card"><h2>${title}</h2><p class="pl-note">${note}</p><div class="pl-hd"><span>#</span><span></span><span>Player</span><span>Team</span><span>GP</span><span>RTG</span></div>${body}</section>`;
+  return `<section class="pl-card"><h2>${title}</h2><p class="pl-note">${note}</p><div class="pl-hd${skater ? ' sk' : ''}"><span>#</span><span></span><span>Player</span><span>Team</span><span>GP</span>${skater ? '<span>G</span><span>A</span><span>P</span>' : ''}<span>RTG</span></div>${body}</section>`;
 }
 function columns() {
   const opts = { rookies, team: st.team, rookiesOnly: st.rookie };
@@ -31,9 +32,9 @@ function columns() {
   const m = mins;
   return `<div class="pl-cols" data-tab="${st.tab}">
     <div class="pl-col pl-col-season"><h2 class="pl-colh">Season</h2>
-      ${card('Top 10 forwards', `Season rating, min ${m.minGp} GP`, s.F)}${card('Top 5 defensemen', `Season rating, min ${m.minGp} GP`, s.D)}${card('Top 5 goalies', `Season rating, min ${m.minGs} starts`, s.G)}</div>
+      ${card('Top 10 forwards', `Season rating, min ${m.minGp} GP`, s.F)}${card('Top 5 defensemen', `Season rating, min ${m.minGp} GP`, s.D)}${card('Top 5 goalies', `Season rating, min ${m.minGs} starts`, s.G, false)}</div>
     <div class="pl-col pl-col-recent"><h2 class="pl-colh">Past 2 weeks <small>(last ${RECENT_WINDOW} team games)</small></h2>
-      ${card('Forwards', `Average rating, min ${RECENT_MIN_GP} played`, r.F)}${card('Defensemen', `Average rating, min ${RECENT_MIN_GP} played`, r.D)}${card('Goalies', `Average rating, min ${RECENT_MIN_GS} played`, r.G)}</div></div>`;
+      ${card('Forwards', `Average rating, min ${RECENT_MIN_GP} played`, r.F)}${card('Defensemen', `Average rating, min ${RECENT_MIN_GP} played`, r.D)}${card('Goalies', `Average rating, min ${RECENT_MIN_GS} played`, r.G, false)}</div></div>`;
 }
 
 function shell() {

@@ -48,3 +48,10 @@
 .pl-mug { width: 34px; height: 34px; border-radius: 50%; background: #2c3948; object-fit: cover; display: grid; place-items: center; font-size: 11px; color: var(--mute); overflow: hidden; }
 .pl-logo { width: 24px; height: 24px; object-fit: contain; justify-self: center; }
 .pl-tm { display: grid; place-items: center; font-size: 9px; color: var(--mute); }
+
+/* Forwards and defensemen also show goals, assists and points after GP. */
+.pl-hd.sk, .pl-row.sk { grid-template-columns: 20px 34px 1fr 28px 46px 24px 24px 28px 50px; }
+.pl-hd.sk span:nth-child(n+6):not(:last-child) { text-align: right; }
+.pl-s { text-align: right; font-size: 12px; font-variant-numeric: tabular-nums; color: #c3cbd8; }
+.pl-row.sk .pl-s:nth-of-type(3) { color: var(--ink); font-weight: 600; }
+@media (max-width: 480px) { .pl-hd.sk, .pl-row.sk { gap: 5px; grid-template-columns: 14px 28px 1fr 20px 34px 18px 18px 22px 40px; } .pl-mug { width: 28px; height: 28px; } .pl-gp { font-size: 11px; } .pl-gp::after { content: ""; } .pl-nm b { font-size: 13px; } .pl-s { font-size: 11px; } .pl-logo { width: 20px; height: 20px; } }
