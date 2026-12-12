@@ -13,13 +13,16 @@ const total = {
     5: sk('Rookie Wing', 'BBB', 'R', 30, 8.0),
   },
 };
-total.players[6] = { n: 'Goalie One', t: 'AAA', p: 'G', gp: 25, gs: 24, rt: 8.5 * 25, rn: 25, xga: 70, ga: 60 };
+total.players[6] = { n: 'Goalie One', t: 'AAA', p: 'G', gp: 25, gs: 24, rt: 8.5 * 25, rn: 25, xga: 70, ga: 60, sa: 700, sg: 60, toi: 36000 };
 
 test('season lists rank by average rating and respect minimum games', () => {
   const l = seasonLists(total);
   assert.deepEqual(l.F.map((r) => r.name), ['Star One', 'Star Two', 'Rookie Wing']); // 3 GP player is below the minimum
   assert.equal(l.D.length, 1);
   assert.equal(l.G[0].name, 'Goalie One');
+  assert.equal(l.G[0].gaa.toFixed(2), '6.00'); // 60 GA in 600 minutes, per 60
+  assert.equal(l.G[0].sv.toFixed(3), '0.914');
+  assert.equal(l.G[0].svx.toFixed(2), '1.43'); // 0.9143 vs 0.9000 expected, in points
 });
 
 test('team and rookie filters', () => {
