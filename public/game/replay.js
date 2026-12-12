@@ -235,7 +235,8 @@ export function replayShareUrl(replayId) {
 function toast(text) {
   const el = document.createElement('div');
   el.className = 'hv-toast'; el.setAttribute('role', 'status'); el.textContent = text;
-  document.body.appendChild(el);
+  // A modal <dialog> sits in the top layer above everything else on the page, so a toast on <body> would hide behind it.
+  (document.querySelector('dialog[open]') ?? document.body).appendChild(el);
   requestAnimationFrame(() => el.classList.add('on'));
   setTimeout(() => { el.classList.remove('on'); setTimeout(() => el.remove(), 300); }, 1800);
 }
@@ -246,7 +247,7 @@ export async function shareReplay(replayId, head) {
   if (navigator.share) {
     try { await navigator.share({ title, url }); return; } catch (e) { if (e?.name === 'AbortError') return; }
   }
-  try { await navigator.clipboard.writeText(url); toast('Link copied'); }
+  try { await navigator.clipboard.writeText(url); toast('Link copied. Paste it in a message or post.'); }
   catch { window.prompt('Copy this link', url); }
 }
 
