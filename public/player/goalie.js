@@ -5,6 +5,7 @@ import { esc, videoButton } from '../game/core.js';
 import { HOME_PLATE, RINK, halfRinkLines } from '../game/rink.js';
 import { fmt } from './store.js';
 import { rankAmong, median, summarize, zoneVs, radarPoints } from '../src/goalieCard.js';
+import { GOALIE_SEASON_BASE, GOALIE_SEASON_SLOPE } from '../src/seasonStats.js';
 import { W } from '../src/predict.js';
 import { goalieSummary } from '../src/playerSummary.js';
 import { summaryHtml } from './summary.js';
@@ -209,7 +210,8 @@ export function goalieSections(ctx) {
 
   const spider = radarChart(pts, n);
   const rk0 = season && me && me.rating != null ? rankAmong(lg.rows.map((g) => g.rating), me.rating, true) : null;
-  const hl = `<div class="hl-strip"><div class="hl-c" tabindex="0" title="Season game score from our scorecards: 7.3 for an average goalie, +2.0 per goal saved above expected per game. Single games use 7.0 +1.2 per goal saved above expected."><span class="hl-k">Game score</span><span class="hl-v">${rk0 ? me.rating.toFixed(1) : '-'}</span><span class="hl-s">${rk0 ? `${rb(rk0)}<em>${me.rated} games</em>` : 'builds as games are rated'}</span></div><div class="hl-c" tabindex="0" title="Goals saved above expected"><span class="hl-k">GSAx</span><span class="hl-v">${sg(b.gsax)}</span><span class="hl-s">${season && gl ? rb(gl) : b.label}</span></div></div>`;
+  const l10Rating = b.last && b.n ? GOALIE_SEASON_BASE + GOALIE_SEASON_SLOPE * (b.gsax / b.n) : null;
+  const hl = `<div class="hl-strip"><div class="hl-c" tabindex="0" title="Game score from our scorecards (season, or the last 10 starts when selected): 7.3 for an average goalie, +2.0 per goal saved above expected per game. Single games use 7.0 +1.2 per goal saved above expected."><span class="hl-k">Game score</span><span class="hl-v">${rk0 ? me.rating.toFixed(1) : l10Rating != null ? l10Rating.toFixed(1) : '-'}</span><span class="hl-s">${rk0 ? `${rb(rk0)}<em>${me.rated} games</em>` : l10Rating != null ? `<em>${b.label}</em>` : 'builds as games are rated'}</span></div><div class="hl-c" tabindex="0" title="Goals saved above expected"><span class="hl-k">GSAx</span><span class="hl-v">${sg(b.gsax)}</span><span class="hl-s">${season && gl ? rb(gl) : b.label}</span></div></div>`;
   const out = [hl, verdict, spider || bars ? `<div class="gc-top sm-split"><div>${spider}</div><div>${bars}</div></div>` : ''];
   // Average game rating (our scorecard score; 7.5 = an average start), ranked among goalies with 5+ starts.
   const ratingTile = () => {
