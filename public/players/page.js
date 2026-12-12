@@ -5,13 +5,15 @@ import { loadSeason, currentSeason } from '../player/store.js';
 import { esc, logo, headshot } from '../game/core.js';
 import { playerUrl } from '../player/link.js';
 import { recentFile } from '../src/seasonStats.js';
+import { formsFor } from '../src/hotHand.js';
+import { hotChip, hotBars } from '../hothand.js';
 import { seasonLists, recentLists, teamsOf, searchPlayers, RECENT_WINDOW, RECENT_MIN_GP, RECENT_MIN_GS, seasonMins } from '../src/playersPage.js';
 
 const root = document.getElementById('players');
 const params = new URLSearchParams(location.search);
 const SEASON = currentSeason();
 const st = { team: '', rookie: params.get('rookies') === '1', active: true, tab: params.get('tab') === 'recent' ? 'recent' : 'season' };
-let total = null, recent = null, rookies = new Set(), index = null, ratings = {}, mins = null;
+let forms = new Map(), total = null, recent = null, rookies = new Set(), index = null, ratings = {}, mins = null;
 
 const POS = { F: 'Forward', D: 'Defense', G: 'Goalie' };
 const mugOf = (id, team, name) => headshot({ fullName: name, headshot: `https://assets.nhle.com/mugs/nhl/${SEASON}/${team}/${id}.png` }, 'pl-mug');
@@ -20,7 +22,7 @@ const logoOf = (team) => logo({ abbrev: team, logo: `https://assets.nhle.com/log
 function row(r, i) {
   const sv3 = (v) => (v == null ? '-' : v.toFixed(3).replace(/^0/, ''));
   const pts = r.pos === 'G' ? `<span class="pl-s">${r.gaa == null ? '-' : r.gaa.toFixed(2)}</span><span class="pl-s">${sv3(r.sv)}</span><span class="pl-s ${r.svx > 0 ? 'up' : r.svx < 0 ? 'down' : ''}">${r.svx == null ? '-' : `${r.svx > 0 ? '+' : ''}${r.svx.toFixed(1)}`}</span>` : `<span class="pl-s">${r.g}</span><span class="pl-s">${r.a}</span><span class="pl-s">${r.g + r.a}</span>`;
-  return `<a class="pl-row ${r.pos === 'G' ? 'gl' : 'sk'}" href="${playerUrl(r.id)}"><span class="pl-rk">${i + 1}</span>${mugOf(r.id, r.team, r.name)}<span class="pl-nm"><b>${esc(r.name)}</b>${r.rookie ? '<i class="pl-rookie" title="Rookie">ROOKIE</i>' : ''}</span><span class="pl-tm" title="${esc(r.team)}">${logoOf(r.team)}</span><span class="pl-gp">${r.gp}</span>${pts}<span class="pl-v">${r.rtg.toFixed(2)}</span></a>`;
+  return `<a class="pl-row ${r.pos === 'G' ? 'gl' : 'sk'}" href="${playerUrl(r.id)}"><span class="pl-rk">${i + 1}</span>${mugOf(r.id, r.team, r.name)}<span class="pl-nm"><span class="pl-nl"><b>${esc(r.name)}</b>${hotChip(forms.get(r.id))}${r.rookie ? '<i class="pl-rookie" title="Rookie">ROOKIE</i>' : ''}</span>${hotBars(forms.get(r.id))}</span><span class="pl-tm" title="${esc(r.team)}">${logoOf(r.team)}</span><span class="pl-gp">${r.gp}</span>${pts}<span class="pl-v">${r.rtg.toFixed(2)}</span></a>`;
 }
 function card(title, note, list, skater = true) {
   const body = list.length ? list.map(row).join('') : '<p class="pl-empty">No players match these filters.</p>';
@@ -76,6 +78,7 @@ async function init() {
   if (!total?.players) { root.innerHTML = '<p class="pl-msg">Season totals are not available yet.</p>'; return; }
   const rk = await getStatic(`seasons/${SEASON}-rookies.json`).catch(() => null);
   rookies = new Set([...(rk?.skaters ?? []), ...(rk?.goalies ?? [])].map((r) => String(r.id)));
+  forms = formsFor(total, recent);
   mins = seasonMins(total);
   for (const list of Object.values(seasonLists(total, { rookies, size: {} }))) for (const r of list) ratings[r.id] = r.rtg;
   recent ??= { season: SEASON, names: {}, teams: {} };
