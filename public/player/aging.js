@@ -91,10 +91,10 @@ function bandChart(data, group, m, seasons, current, unit) {
 function bandPanel(p, data, group, code, seasons, prior, unit, note) {
   const m = bandModel(data, group, code, seasons, prior, p.currentSeason);
   if (!m) return '';
-  const tile = (v, k, s = '', cls = '') => `<div class="pq-t ${cls}"><span class="pq-v">${v}</span><span class="pq-k">${k}</span>${s ? `<span class="pq-s">${s}</span>` : ''}</div>`;
+  const tile = (v, k, s = '', cls = '', extra = '') => `<div class="pq-t ${cls}"><span class="pq-v">${v}</span><span class="pq-k">${k}</span>${s ? `<span class="pq-s">${s}</span>` : ''}${extra}</div>`;
   const next = m.ahead[0], in3 = m.ahead[2] ?? m.ahead.at(-1);
   const tiles = `<div class="pq-grid pc-grid ag-tiles">
-    ${tile(esc(m.t.label), m.t.potential ? 'Early read' : 'Career tier', (m.t.potential ? 'fewer than 3 full seasons so far' : 'set by his best 3 seasons') + (group === 'D' && ELITE?.id === p.id ? eliteHtml(ELITE) : ''), 'ag-tier')}
+    ${tile(esc(m.t.label), m.t.potential ? 'Early read' : 'Career tier', (m.t.potential ? 'fewer than 3 full seasons so far' : 'set by his best 3 seasons'), 'ag-tier', group === 'D' && ELITE?.id === p.id ? eliteHtml(ELITE) : '')}
     ${tile(PLACE[m.place], 'Right now', `adjusted level ${m.line.at(-1).y.toFixed(2)} at ${m.line.at(-1).age}`)}
     ${tile(next.x.toFixed(2), `Projected at ${next.age}`, unit)}
     ${tile(in3.x.toFixed(2), `Projected at ${in3.age}`, unit)}
