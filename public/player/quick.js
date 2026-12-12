@@ -91,7 +91,7 @@ function body(id, p, ours, season, type) {
   return `
     <div class="pq-head" style="--team:${color}">
       ${mug(p ?? { fullName: name })}
-      <div class="pq-who"><h2>${esc(name)}</h2><span>${esc(sub)}</span></div>
+      <div class="pq-who"><h2>${esc(name)}${!goalie && !playoffs ? `<span class="hh-slot" data-hot-id="${esc(id)}"></span>` : ''}</h2><span>${esc(sub)}</span></div>
       <a class="pq-icon" href="${full}" target="_blank" rel="noopener" title="Open full player card in a new tab" aria-label="Open full player card in a new tab">${ICONS.pop}</a>
       <button class="pq-icon" type="button" data-pq-close aria-label="Close">&times;</button>
     </div>

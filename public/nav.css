@@ -60,3 +60,23 @@ dialog.tp-dlg::backdrop { background: rgba(2, 6, 14, .7); }
 .ht-tip .ht-m { color: #8b98a5; font-size: 11px; margin-top: 4px; }
 .ht-tip dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; margin: 7px 0 0; padding-top: 6px; border-top: 1px solid #34465a; font-size: 12px; }
 .ht-tip dt { color: #8b98a5; } .ht-tip dd { margin: 0; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* Hot hand chip + last-5 bars. Dark text on the bright fill, never white on the light color. */
+.hh { display: inline-flex; align-items: center; gap: 3px; border-radius: 999px; padding: 1px 7px 1px 5px; font: 700 11px/1.4 Inter, system-ui, sans-serif; letter-spacing: 0; text-transform: none; vertical-align: middle; margin-left: 6px; cursor: help; white-space: nowrap; }
+.hh svg { width: 12px; height: 12px; }
+.hh.hot { background: #ff8a2b; color: #2a1200; }
+.hh.cold { background: #7cc4ff; color: #06223a; }
+.hform { display: inline-flex; align-items: flex-end; gap: 2px; height: 22px; position: relative; vertical-align: middle; }
+.hform i { display: block; width: 5px; background: #3c4d60; border-radius: 1px; }
+.hform i.up { background: #ff8a2b; } .hform i.dn { background: #7cc4ff; }
+.hform u { position: absolute; left: -1px; right: -1px; border-top: 1px dashed #8b98a5; opacity: .7; }
+
+/* Last-5 graph inside the hover card (hothand.js hotGraph) */
+.ht-tip .hg { margin-top: 8px; padding-top: 8px; border-top: 1px solid #34465a; }
+.hg-bars { position: relative; display: flex; align-items: flex-end; gap: 6px; padding: 0 2px; }
+.hg-bars i { flex: 1; display: block; background: #3c4d60; border-radius: 2px; } .hg-bars i.up { background: #ff8a2b; } .hg-bars i.dn { background: #7cc4ff; }
+.hg-bars u { position: absolute; left: -2px; right: -2px; border-top: 1px dashed #8b98a5; opacity: .8; }
+.hg-v { display: flex; gap: 6px; margin-top: 3px; padding: 0 2px; } .hg-v span { flex: 1; text-align: center; font-size: 11px; font-variant-numeric: tabular-nums; color: #c4cdd6; }
+.hg-k { margin-top: 5px; color: #8b98a5; font-size: 10.5px; }
+/* Last-5 strip on the player card's Games tab */
+.hf-strip { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; color: #8b95a7; font-size: 12px; } .hf-strip .hform { margin-left: 0; } .hf-strip small { font-variant-numeric: tabular-nums; }

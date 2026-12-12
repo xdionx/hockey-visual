@@ -8,6 +8,8 @@ import { rankBoxes } from './quick.js';
 import { getData, getStatic } from '../data.js';
 import { tierOf } from '../src/impact.js';
 import { METRIC, ofN, teamOrd, hoverText } from '../src/skaterCard.js';
+import { formFromRatings } from '../src/hotHand.js';
+import { hotBars } from '../hothand.js';
 import { skaterSummary } from '../src/playerSummary.js';
 import { summaryHtml } from './summary.js';
 
@@ -335,5 +337,7 @@ export function lastGamesSection(games, playoffs) {
   if (!games) return sec('sk-last', 'Last 10 games', '', wait());
   const last = games.slice(-10).reverse();
   if (!last.length) return '';
-  return sec('sk-last', 'Last 10 games', 'newest first', `<div class="pc-scroll"><table class="pc-table"><thead><tr><th class="l">Game</th><th>G</th><th>A</th><th>SOG</th><th>SAT</th><th>MOM</th><th>Impact</th><th>Rating</th></tr></thead><tbody>${last.map((g) => `<tr><td class="l">${g.home ? 'vs' : '@'} ${esc(g.opp)}</td><td>${g.g}</td><td>${g.a}</td><td>${g.line.sog ?? 0}</td><td>${g.sat}</td><td class="${g.mom >= 0 ? 'up' : 'down'}">${sg(g.mom)}</td><td class="${g.tier > 0 ? 'up' : g.tier < 0 ? 'down' : ''}">${g.tier > 0 ? 'Above avg' : g.tier < 0 ? 'Below avg' : 'Average'}</td><td>${g.rating != null ? `<b class="${g.rating >= 6 ? 'up' : 'down'}">${g.rating.toFixed(1)}</b>` : '-'}</td></tr>`).join('')}</tbody></table></div>`);
+  const form = formFromRatings(games.map((g) => g.rating));
+  const strip = form ? `<div class="hf-strip"><span>Rating, last 5 games</span>${hotBars(form)}<small>${form.l5.map((v) => v.toFixed(1)).join(' · ')}</small></div>` : '';
+  return sec('sk-last', 'Last 10 games', 'newest first', `${strip}<div class="pc-scroll"><table class="pc-table"><thead><tr><th class="l">Game</th><th>G</th><th>A</th><th>SOG</th><th>SAT</th><th>MOM</th><th>Impact</th><th>Rating</th></tr></thead><tbody>${last.map((g) => `<tr><td class="l">${g.home ? 'vs' : '@'} ${esc(g.opp)}</td><td>${g.g}</td><td>${g.a}</td><td>${g.line.sog ?? 0}</td><td>${g.sat}</td><td class="${g.mom >= 0 ? 'up' : 'down'}">${sg(g.mom)}</td><td class="${g.tier > 0 ? 'up' : g.tier < 0 ? 'down' : ''}">${g.tier > 0 ? 'Above avg' : g.tier < 0 ? 'Below avg' : 'Average'}</td><td>${g.rating != null ? `<b class="${g.rating >= 6 ? 'up' : 'down'}">${g.rating.toFixed(1)}</b>` : '-'}</td></tr>`).join('')}</tbody></table></div>`);
 }
