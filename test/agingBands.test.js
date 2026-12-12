@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseTier, smoothLevel, edgesAt, stripMid, placeInBand, projectBand, seasonGames, missedGames } from '../src/agingBands.js';
+import { parseTier, smoothLevel, edgesAt, stripMid, placeInBand, projectBand, seasonGames, missedGames, lowGames } from '../src/agingBands.js';
 
 const data = JSON.parse(readFileSync(new URL('../public/player/aging-data.json', import.meta.url)));
 
@@ -56,4 +56,10 @@ test('elite defender = top 10% of ranked D by Defense rating', () => {
   assert.equal(eliteDefender(file, 'b'), null);
   assert.equal(eliteDefender(file, 'c'), null);
   assert.equal(eliteDefender(null, 'a'), null);
+});
+
+test('lowGames: under 25% of team games, never the current season', () => {
+  assert.equal(lowGames(20232024, 20, 20262027), true);
+  assert.equal(lowGames(20232024, 21, 20262027), false);
+  assert.equal(lowGames(20262027, 5, 20262027), false);
 });
