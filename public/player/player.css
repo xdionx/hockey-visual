@@ -356,6 +356,7 @@ body.pc-page { --page: #0a0e17; --ink: #e8edf5; --mute: #8b95a7; --line: #1f2937
 .ag-end.mine { fill: #f1f5f9; }
 .ag-end.faint { fill: #475569; }
 .ag-leg .ag-line { width: 18px; height: 0; border-top: 2.5px solid #f1f5f9; }
+.ag-leg .ag-low { width: 7px; height: 7px; border-radius: 50%; border: 1.5px dashed rgba(241,245,249,.6); }
 .ag-leg .ag-half { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid #f1f5f9; background: linear-gradient(90deg, #f1f5f9 50%, transparent 50%); }
 .ag-leg .ag-box { width: 14px; height: 8px; border: 1.5px dashed #fbbf24; }
 .ag-leg { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px; font: 12px Inter, sans-serif; color: var(--mute); }
