@@ -324,6 +324,7 @@ function mountGoalTips(root, game, c) {
   const show = (el) => {
     const s = game.shots[+el.dataset.goal];
     if (!s) return;
+    document.querySelectorAll('.ht-tip').forEach((t) => { t.hidden = true; }); // the goal card replaces the zone hover card under it
     const g = scoringFor(game, s);
     const scorer = idx.get(s.shooterId);
     const assists = (s.assistIds ?? []).map((id) => idx.get(id)).filter(Boolean);

@@ -54,6 +54,7 @@ if (typeof document !== 'undefined' && !window.__hovertip) {
   const canHover = () => matchMedia('(hover: hover)').matches;
   document.addEventListener('mouseover', (e) => {
     if (!canHover()) return;
+    if (e.target instanceof Element && e.target.closest('.goal-mark')) { hide(); return; } // goals have their own card (d4-analytics.js)
     const el = target(e);
     if (el === cur) return;
     hide();
