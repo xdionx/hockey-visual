@@ -372,3 +372,6 @@ body.pc-page { --page: #0a0e17; --ink: #e8edf5; --mute: #8b95a7; --line: #1f2937
 .gl-bar .pc-type button:disabled { opacity: .4; cursor: default; }
 .gl-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: 10px; }
 .gl-foot .pq-note { margin: 0; }
+
+/* Hot hand chip + last-5 bars under the team name */
+.pc-hot { display: flex; align-items: center; gap: 10px; margin: 6px 0 2px; } .pc-hot[hidden] { display: none; } .pc-hot .hh { margin-left: 0; font-size: 13px; padding: 2px 9px 2px 7px; } .pc-hot .hh svg { width: 14px; height: 14px; }
