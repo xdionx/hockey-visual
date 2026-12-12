@@ -737,7 +737,8 @@ async function load(date, { quiet = false } = {}) {
     // Keep live games fresh: every few seconds while a game is on, every minute before puck drop.
     const states = data.games.map((g) => g.status.state);
     if (states.includes('live') || data.games.some((g) => g.status.imminent)) refreshTimer = later(() => load(data.date, { quiet: true }), LIVE_REFRESH_MS);
-    else if (states.includes('pre') || data.games.some((g) => g.status.settling)) refreshTimer = later(() => load(data.date, { quiet: true }), 60_000);
+    // A minute at a time too while a finished game's post-game radio buttons are up, so they go when it's over.
+    else if (states.includes('pre') || data.games.some((g) => g.status.settling || (g.status.state === 'final' && radioOpen(g)))) refreshTimer = later(() => load(data.date, { quiet: true }), 60_000);
   } catch (err) {
     if (!quiet) gamesEl.innerHTML = `<p class="msg">Couldn't load scores: ${esc(err.message)}</p>`;
     else if (current?.date) refreshTimer = later(() => load(current.date, { quiet: true }), LIVE_REFRESH_MS); // a blip: keep trying
