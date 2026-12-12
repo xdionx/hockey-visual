@@ -330,15 +330,25 @@ body.pc-page { --page: #0a0e17; --ink: #e8edf5; --mute: #8b95a7; --line: #1f2937
 
 /* Defensive impact (D card) */
 .di-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.di-t { text-align: left; align-items: flex-start; }
+.di-t { text-align: left; align-items: flex-start; justify-content: flex-start; gap: 0; }
+.di-t .pq-k { margin-bottom: 4px; }
+.di-t .pq-s { align-items: flex-start; text-align: left; margin-top: 8px; }
 .di-t .pq-s i { display: block; font-style: normal; margin-top: 4px; }
-.di-ctx { margin: 10px 0 4px; font-size: 13px; color: #aab4c5; }
+@supports (grid-template-rows: subgrid) {
+  .di-grid .di-t { display: grid; grid-row: span 4; grid-template-rows: subgrid; row-gap: 0; justify-items: start; grid-template-columns: minmax(0, 1fr); align-content: start; }
+  .di-grid { grid-auto-flow: row; }
+  .di-t .pq-s { display: contents; }
+  .di-t .pq-s .rkb { margin-top: 8px; align-self: start; }
+  .di-t .pq-s i { margin-top: 6px; align-self: start; }
+  .di-t .pq-k { align-self: start; }
+}
+.di-ctx { margin: 12px 0 4px; font-size: 13px; line-height: 26px; color: #aab4c5; }
+.di-ctx .rkb { vertical-align: middle; }
 .di-ctx b { color: #e5e7eb; }
 .di-charts { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .di-charts svg text, #sk-dimp .sk-tw svg text { fill: #8b95a7; font-size: 11px; }
 @media (max-width: 720px) { .di-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .di-charts { grid-template-columns: 1fr; } }
 .di-grid.di-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.di-grid .di-t:first-child .pq-v { font-size: 30px; }
 @media (max-width: 720px) { .di-grid.di-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .di-grid.di-5 .di-t:first-child { grid-column: 1 / -1; } }
 
 /* Aging curve (History tab) */
@@ -366,3 +376,10 @@ body.pc-page { --page: #0a0e17; --ink: #e8edf5; --mute: #8b95a7; --line: #1f2937
 .gl-bar .pc-type button:disabled { opacity: .4; cursor: default; }
 .gl-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: 10px; }
 .gl-foot .pq-note { margin: 0; }
+
+/* Aligned tiles: every tile in a grid row shares value / label / chip rows, so chips and numbers line up across the row */
+@supports (grid-template-rows: subgrid) {
+  .pc-grid:not(.di-grid) > .pq-t { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 1px; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; text-align: center; }
+  .pc-grid:not(.di-grid) > .pq-t > .pq-s { align-self: start; }
+}
+.pc-grid:not(.di-grid) > .pq-t { justify-content: flex-start; }
