@@ -6,12 +6,15 @@ const FLAKE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 const f1 = (x) => x.toFixed(1);
 const sg = (x) => `${x > 0 ? '+' : ''}${f1(x)}`;
 
-const tipText = (f) => `${f.flag === 'hot' ? 'Hot hand' : f.flag === 'cold' ? 'Ice cold' : 'Form'}: last 5 games ${f1(f.l5avg)} RTG vs ${f1(f.early)} in the games before (${sg(f.dev)}). Last 5: ${f.l5.map(f1).join(', ')}. Shows at ${sg(1)} or more / -1.0 or less with 15+ GP. Hot players beat their own average in the next game 62% of the time, cold players 41%.`;
+const tipText = (f) => `${f.flag === 'hot' ? 'Hot hand' : 'Ice cold'}: last 5 games ${f1(f.l5avg)} RTG
+Games before that: ${f1(f.early)} (${sg(f.dev)}).
+Last 5: ${f.l5.map(f1).join(' · ')}
+~Shows when the last 5 games are 1.0 or more above or below the games before them (15+ GP). Hot players beat their own average in the next game 62% of the time, cold players 41%.`;
 
 /** The flame (hot) or snowflake (cold) chip with the gap, or '' when the player is neither. */
 export function hotChip(f) {
   if (!f?.flag) return '';
-  return `<span class="hh ${f.flag}" title="${esc(tipText(f))}" tabindex="0">${f.flag === 'hot' ? FLAME : FLAKE}${sg(f.dev)}</span>`;
+  return `<span class="hh ${f.flag}" data-tip="${esc(tipText(f))}" tabindex="0">${f.flag === 'hot' ? FLAME : FLAKE}${sg(f.dev)}</span>`;
 }
 
 /** Five bars for the last 5 games, oldest to newest. Orange / blue when a game is 1.0 above / below his earlier average; dashed line = that average. */
@@ -20,5 +23,5 @@ export function hotBars(f) {
   const lo = 5, hi = 11, H = 22;
   const y = (v) => Math.max(2, Math.round(((Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo)) * H));
   const bars = f.l5.map((v) => `<i class="${v >= f.early + 1 ? 'up' : v <= f.early - 1 ? 'dn' : ''}" style="height:${y(v)}px"></i>`).join('');
-  return `<span class="hform" title="${esc(`Last 5 games (oldest to newest): ${f.l5.map(f1).join(', ')}. Dashed line: ${f1(f.early)}, his average before them.`)}" role="img" aria-label="Last 5 game ratings">${bars}<u style="bottom:${y(f.early)}px"></u></span>`;
+  return `<span class="hform" data-tip="${esc(`Last 5 games\nOldest to newest: ${f.l5.map(f1).join(' · ')}\n~Dashed line: ${f1(f.early)}, his average before them. Orange or blue bars are 1.0 above or below it.`)}" tabindex="0">${bars}<u style="bottom:${y(f.early)}px"></u></span>`;
 }

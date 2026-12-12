@@ -6,6 +6,7 @@ import { esc, logo, headshot } from '../game/core.js';
 import { playerUrl } from '../player/link.js';
 import { recentFile } from '../src/seasonStats.js';
 import { formsFor } from '../src/hotHand.js';
+import '../hovertip.js';
 import { hotChip, hotBars } from '../hothand.js';
 import { seasonLists, recentLists, teamsOf, searchPlayers, RECENT_WINDOW, RECENT_MIN_GP, RECENT_MIN_GS, seasonMins } from '../src/playersPage.js';
 
@@ -22,11 +23,11 @@ const logoOf = (team) => logo({ abbrev: team, logo: `https://assets.nhle.com/log
 function row(r, i) {
   const sv3 = (v) => (v == null ? '-' : v.toFixed(3).replace(/^0/, ''));
   const pts = r.pos === 'G' ? `<span class="pl-s">${r.gaa == null ? '-' : r.gaa.toFixed(2)}</span><span class="pl-s">${sv3(r.sv)}</span><span class="pl-s ${r.svx > 0 ? 'up' : r.svx < 0 ? 'down' : ''}">${r.svx == null ? '-' : `${r.svx > 0 ? '+' : ''}${r.svx.toFixed(1)}`}</span>` : `<span class="pl-s">${r.g}</span><span class="pl-s">${r.a}</span><span class="pl-s">${r.g + r.a}</span>`;
-  return `<a class="pl-row ${r.pos === 'G' ? 'gl' : 'sk'}" href="${playerUrl(r.id)}"><span class="pl-rk">${i + 1}</span>${mugOf(r.id, r.team, r.name)}<span class="pl-nm"><span class="pl-nl"><b>${esc(r.name)}</b>${hotChip(forms.get(r.id))}${r.rookie ? '<i class="pl-rookie" title="Rookie">ROOKIE</i>' : ''}</span>${hotBars(forms.get(r.id))}</span><span class="pl-tm" title="${esc(r.team)}">${logoOf(r.team)}</span><span class="pl-gp">${r.gp}</span>${pts}<span class="pl-v">${r.rtg.toFixed(2)}</span></a>`;
+  return `<a class="pl-row ${r.pos === 'G' ? 'gl' : 'sk'}" href="${playerUrl(r.id)}"><span class="pl-rk">${i + 1}</span>${mugOf(r.id, r.team, r.name)}<span class="pl-nm"><span class="pl-nl"><b>${esc(r.name)}</b>${hotChip(forms.get(r.id))}${r.rookie ? '<i class="pl-rookie" data-tip="Rookie">ROOKIE</i>' : ''}</span>${hotBars(forms.get(r.id))}</span><span class="pl-tm" data-tip="${esc(r.team)}">${logoOf(r.team)}</span><span class="pl-gp">${r.gp}</span>${pts}<span class="pl-v">${r.rtg.toFixed(2)}</span></a>`;
 }
 function card(title, note, list, skater = true) {
   const body = list.length ? list.map(row).join('') : '<p class="pl-empty">No players match these filters.</p>';
-  return `<section class="pl-card"><h2>${title}</h2><p class="pl-note">${note}</p><div class="pl-hd ${skater ? 'sk' : 'gl'}"><span>#</span><span></span><span>Player</span><span>Team</span><span>GP</span>${skater ? '<span>G</span><span>A</span><span>P</span>' : '<span title="Goals against per 60 minutes">GAA</span><span>SV%</span><span title="Save % minus the save % an average goalie would have on the same shots, in points">vs exp</span>'}<span>RTG</span></div>${body}</section>`;
+  return `<section class="pl-card"><h2>${title}</h2><p class="pl-note">${note}</p><div class="pl-hd ${skater ? 'sk' : 'gl'}"><span>#</span><span></span><span>Player</span><span>Team</span><span>GP</span>${skater ? '<span>G</span><span>A</span><span>P</span>' : '<span data-tip="Goals against per 60 minutes">GAA</span><span>SV%</span><span data-tip="Save % minus the save % an average goalie would have on the same shots, in points">vs exp</span>'}<span>RTG</span></div>${body}</section>`;
 }
 function columns() {
   const opts = { rookies, team: st.team, rookiesOnly: st.rookie };
