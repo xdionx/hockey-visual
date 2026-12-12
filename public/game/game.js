@@ -417,7 +417,7 @@ async function load(quiet = false) {
     await showDue();
     fullAt = Date.now();
     if (data.status.state === 'live' || data.status.imminent) timer = later(() => fastCheck(), LIVE_REFRESH_MS);
-    else if (data.status.state === 'pre' || data.status.settling) timer = later(() => load(true), 60_000);
+    else if (data.status.state === 'pre' || data.status.settling || (data.status.state === 'final' && radioOpen(data))) timer = later(() => load(true), 60_000);
   } catch (err) {
     if (!quiet) box.innerHTML = `<p class="msg">Couldn't load this box score: ${esc(err.message)}</p>`;
     else timer = later(() => load(true), 5_000);
