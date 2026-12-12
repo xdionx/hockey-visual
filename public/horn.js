@@ -1,5 +1,6 @@
 import { getData, later, cancelLater, LIVE_REFRESH_MS } from './data.js';
 import { compareGoals, teamGoals } from './goalSeen.js';
+import { radioWindowOpen } from './src/radioWindow.js';
 import { delayScores, getDelay, delayable, onDelayChange, delayedByDate, delayBuffer } from './delay.js';
 
 // Goal horns: per team and per game, off by default, remembered in this browser.
@@ -59,16 +60,14 @@ const gamePage = (game) => {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(d).map((x) => [x.type, x.value]));
   return `https://www.nhl.com/gamecenter/${game.away.abbrev.toLowerCase()}-vs-${game.home.abbrev.toLowerCase()}/${p.year}/${p.month}/${p.day}/${game.id}`;
 };
-// Many teams' radio broadcasts start with a pregame show, so the buttons show up this long before puck drop.
-export const RADIO_PREGAME_MS = 30 * 60_000;
-/** True while a game's radio could be on: live, or within RADIO_PREGAME_MS of its start time (UTC from the feed). */
-export function radioOpen(game, now = Date.now()) {
-  const state = game.status?.state;
-  if (state === 'live') return true;
-  if (state !== 'pre') return false;
-  const start = Date.parse(game.startTimeUTC ?? game.status?.startTimeUTC ?? '');
-  return Number.isFinite(start) && now >= start - RADIO_PREGAME_MS;
-}
+export { RADIO_PREGAME_MS, RADIO_POSTGAME_MS } from './src/radioWindow.js';
+// Remembered in localStorage, so every tab and page on the site agrees on when a game ended.
+const radioStore = {
+  get(key) { try { const v = JSON.parse(localStorage.getItem(key) ?? '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; } },
+  set(key, map) { try { localStorage.setItem(key, JSON.stringify(map)); } catch { /* storage blocked: next look re-estimates */ } },
+};
+/** True while a game's radio could be on: 30 min before puck drop, live, and 30 min after the game ends (src/radioWindow.js). */
+export const radioOpen = (game, now = Date.now()) => radioWindowOpen(game, now, radioStore);
 const teamName = (game, a) => { const t = game.away.abbrev === a ? game.away : game.home; return t.name || t.abbrev; };
 const radioAvailable = (game) => radioOpen(game) && !!game.season && !/[?&]sim\b/.test(location.search);
 function listenButton(game, a, ico) {
