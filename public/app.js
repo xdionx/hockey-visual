@@ -178,7 +178,7 @@ async function loadLineups(data) {
 
 // Sportsbook lines the data script saved before puck drop (DraftKings, FanDuel), shown next to our pick.
 let odds = null;
-// Team records (W-L-OTL) and points from the NHL standings file; shown on today's cards (older dates would show today's numbers).
+// Team records (W-L-OTL) and points from the NHL standings file; shown for today and the next 2 days (other dates would show today's numbers).
 let records = null;
 getStatic('standings.json').then((st) => {
   records = Object.fromEntries((st?.teams ?? []).map((t) => [t.a, { rec: `${t.w}-${t.l}-${t.otl}`, pts: t.pts }]));
@@ -187,8 +187,9 @@ getStatic('standings.json').then((st) => {
 function recordOf(game, team) {
   const r = records?.[team.abbrev];
   if (!r || game.gameType !== 2) return '';
-  const age = (Date.now() - Date.parse(`${game.gameDate}T12:00:00Z`)) / 864e5;
-  if (age > 2) return '';
+  const now = new Date();
+  const days = Math.round((Date.parse(`${game.gameDate}T00:00:00Z`) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5);
+  if ((days < 0 || days > 2) && game.status.state !== 'live') return ''; // today and the next 2 days (a game still on after midnight keeps it)
   return `<small title="NHL standings: wins-losses-overtime losses, and points">${r.rec} · ${r.pts} pts</small>`;
 }
 getStatic('odds.json').then((o) => { odds = o; if (current?.games) render(current); }).catch(() => {});
