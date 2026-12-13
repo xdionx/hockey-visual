@@ -178,6 +178,19 @@ async function loadLineups(data) {
 
 // Sportsbook lines the data script saved before puck drop (DraftKings, FanDuel), shown next to our pick.
 let odds = null;
+// Team records (W-L-OTL) and points from the NHL standings file; shown on today's cards (older dates would show today's numbers).
+let records = null;
+getStatic('standings.json').then((st) => {
+  records = Object.fromEntries((st?.teams ?? []).map((t) => [t.a, { rec: `${t.w}-${t.l}-${t.otl}`, pts: t.pts }]));
+  if (current?.games) render(current);
+}).catch(() => {});
+function recordOf(game, team) {
+  const r = records?.[team.abbrev];
+  if (!r || game.gameType !== 2) return '';
+  const age = (Date.now() - Date.parse(`${game.gameDate}T12:00:00Z`)) / 864e5;
+  if (age > 2) return '';
+  return `<small title="NHL standings: wins-losses-overtime losses, and points">${r.rec} · ${r.pts} pts</small>`;
+}
 getStatic('odds.json').then((o) => { odds = o; if (current?.games) render(current); }).catch(() => {});
 /** Each book's chance for one side of a game, margin removed: [{ name, pct }] (pct for the away team). */
 function bookChances(game) {
@@ -446,7 +459,7 @@ function teamBlock(game, side, tc, big) {
   return `<div class="tb ${side}${loser ? ' loser' : ''}${big ? ' big' : ''}" style="--team:${tc[side]}">
     ${big ? teamAudio(game, team.abbrev, { horn: game.status.state !== 'final' }) : ''}
     <img src="${esc(team.logo.replace('_light.', '_dark.'))}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
-    <span class="nm">${teamLink(team.abbrev, esc(team.name || team.abbrev))}${team.record && big ? `<small>${esc(team.record)}</small>` : ''}</span>
+    <span class="nm">${teamLink(team.abbrev, esc(team.name || team.abbrev))}${big ? recordOf(game, team) : ''}</span>
     <button type="button" class="fav${favorites.has(team.abbrev) ? ' on' : ''}" data-fav="${esc(team.abbrev)}" aria-pressed="${favorites.has(team.abbrev)}" title="${favorites.has(team.abbrev) ? 'Remove from' : 'Add to'} favorites: ${esc(team.abbrev)} games stay at the top (saved in this browser)" aria-label="Favorite ${esc(team.name || team.abbrev)}">${favorites.has(team.abbrev) ? '★' : '☆'}</button>
     <b class="tot">${started(game) ? ls.totals[side] : ''}</b>
   </div>`;
