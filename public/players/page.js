@@ -8,13 +8,14 @@ import { recentFile } from '../src/seasonStats.js';
 import { formsFor } from '../src/hotHand.js';
 import '../hovertip.js';
 import { hotChip, hotBars } from '../hothand.js';
+import { milestoneTiles, recentDone, markLabel } from '../src/milestones.js';
 import { seasonLists, recentLists, teamsOf, searchPlayers, RECENT_WINDOW, RECENT_MIN_GP, RECENT_MIN_GS, seasonMins } from '../src/playersPage.js';
 
 const root = document.getElementById('players');
 const params = new URLSearchParams(location.search);
 const SEASON = currentSeason();
-const st = { team: '', rookie: params.get('rookies') === '1', active: true, tab: params.get('tab') === 'recent' ? 'recent' : 'season' };
-let forms = new Map(), total = null, recent = null, rookies = new Set(), index = null, ratings = {}, mins = null;
+const st = { team: '', rookie: params.get('rookies') === '1', active: true, tab: params.get('tab') === 'recent' ? 'recent' : 'season', view: params.get('view') === 'milestones' ? 'ms' : 'leaders', seg: 'close', allClose: false, allDone: false };
+let ms = null, forms = new Map(), total = null, recent = null, rookies = new Set(), index = null, ratings = {}, mins = null;
 
 const POS = { F: 'Forward', D: 'Defense', G: 'Goalie' };
 const mugOf = (id, team, name) => headshot({ fullName: name, headshot: `https://assets.nhle.com/mugs/nhl/${SEASON}/${team}/${id}.png` }, 'pl-mug');
@@ -41,6 +42,37 @@ function columns() {
       ${card('Forwards', `Average rating, min ${RECENT_MIN_GP} played`, r.F)}${card('Defensemen', `Average rating, min ${RECENT_MIN_GP} played`, r.D)}${card('Goalies', `Average rating, min ${RECENT_MIN_GS} played`, r.G, false)}</div></div>`;
 }
 
+const ord = (n) => { const t = n % 100; return n.toLocaleString('en-US') + (t >= 11 && t <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th')); };
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const dayOf = (d) => `${MON[+d.slice(5, 7) - 1]} ${+d.slice(8, 10)}`;
+const NOUN = { goals: 'goal', assists: 'assist', points: 'point', gamesPlayed: 'game', wins: 'win', shutouts: 'shutout' };
+const eta = (r) => (r.need === 1 && r.s === 'gamesPlayed' ? '<small class="now">next game</small>' : r.s === 'gamesPlayed' ? `<small>in ${r.need} games</small>` : `<small>about ${r.eta} ${r.eta === 1 ? 'game' : 'games'}</small>`);
+const msWho = (r, what) => `<span class="ms-who"><span class="top"><b>${esc(r.n)}</b><span class="ms-tm">${esc(r.t ?? '')}</span></span>${what}</span>`;
+function closeRow(r) {
+  const pct = Math.max(4, Math.min(100, ((r.c - r.lo) / (r.m - r.lo)) * 100));
+  return `<a class="ms-row" href="${playerUrl(r.id)}">${mugOf(r.id, r.t, r.n)}${msWho(r, `<span class="ms-what"><em>${ord(r.m)}</em> career ${NOUN[r.s]} · has ${r.c.toLocaleString('en-US')}</span><span class="ms-bar"><i style="width:${pct}%"></i></span>`)}<span class="ms-r"><b>${r.need} to go</b>${eta(r)}</span></a>`;
+}
+function doneRow(r) {
+  return `<a class="ms-row" href="${playerUrl(r.id)}">${mugOf(r.id, r.t, r.n)}${msWho(r, `<span class="ms-what"><em>${ord(r.m)}</em> career ${NOUN[r.s]}</span>`)}<span class="ms-r"><b style="font-size:12px">${dayOf(r.d)}</b><small>${r.ha === 'H' ? 'vs' : '@'} ${esc(r.o)}</small></span></a>`;
+}
+function milestones() {
+  if (!ms) return '<p class="pl-msg">Milestones are not available yet.</p>';
+  const keep = (r) => (!st.team || r.t === st.team) && (!st.rookie || rookies.has(String(r.id)));
+  const close = ms.close.filter(keep);
+  const done = recentDone(ms.done.filter(keep), ms.asof);
+  const doneAll = ms.done.filter(keep);
+  const doneShown = st.allDone ? doneAll : done;
+  const closeShown = st.allClose ? close : close.slice(0, 12);
+  const tiles = milestoneTiles(ms.close.filter(keep)).map((r) => `<a class="ms-tile" href="${playerUrl(r.id)}">${mugOf(r.id, r.t, r.n)}<div><div class="big">${r.m.toLocaleString('en-US')}</div><div class="lbl">${esc(r.n)} · career ${markLabel(r.s)}</div><div class="to">${r.need} to go · ${r.s === 'gamesPlayed' && r.need === 1 ? 'next game' : `about ${r.eta} ${r.eta === 1 ? 'game' : 'games'}`}</div></div></a>`).join('');
+  const more = (n, shown, key, text) => (n > shown ? `<button type="button" class="ms-more" data-more="${key}">${text}</button>` : '');
+  return `${tiles ? `<div class="ms-tile-big">${tiles}</div>` : ''}
+    <div class="ms-seg" role="tablist"><button type="button" data-seg="close" aria-pressed="${st.seg === 'close'}">Close</button><button type="button" data-seg="done" aria-pressed="${st.seg === 'done'}">Recently reached</button></div>
+    <div class="ms-two" data-seg="${st.seg}">
+      <section class="ms-card ms-c1"><h2>Close</h2><p class="pl-note">Next career mark, due before the season ends at this season's pace (last season counts half). Career totals from NHL.com.</p>${closeShown.length ? closeShown.map(closeRow).join('') : '<p class="pl-empty">Nobody is close to a mark with these filters.</p>'}${more(close.length, closeShown.length, 'close', `Show all ${close.length} due this season`)}</section>
+      <section class="ms-card ms-c2"><h2>Recently reached</h2><p class="pl-note">${st.allDone ? 'All this season' : 'Past 2 weeks'}. Tap a name for the player card.</p>${doneShown.length ? doneShown.map(doneRow).join('') : '<p class="pl-empty">No milestones reached in this window.</p>'}${more(doneAll.length, doneShown.length, 'done', `Show all ${doneAll.length} this season`)}</section>
+    </div>`;
+}
+
 function shell() {
   const teams = teamsOf(total);
   root.innerHTML = `<div class="pl-filters">
@@ -48,13 +80,22 @@ function shell() {
     <select id="pl-team" aria-label="Team"><option value="">All teams</option>${teams.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join('')}</select>
     <label class="pl-chip"><input type="checkbox" id="pl-act" checked> Active players only</label>
     <button type="button" class="pl-chip${st.rookie ? ' on' : ''}" id="pl-rk" aria-pressed="${st.rookie}">Rookies only</button></div>
-    <div class="pl-tabs" role="tablist"><button type="button" data-tab="season">Season</button><button type="button" data-tab="recent">Past 2 weeks</button></div>
+    <div class="ms-view"><button type="button" data-view="leaders">Leaders</button><button type="button" data-view="ms">Milestones</button></div>
+    <div class="pl-tabs" role="tablist"><button type="button" data-tab="season">Season</button><button type="button" data-tab="recent">Past 2 weeks</button><button type="button" data-tab="ms">Milestones</button></div>
     <div id="pl-body"></div>`;
-  const tabs = () => root.querySelectorAll('.pl-tabs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === st.tab)));
-  const draw = () => { document.getElementById('pl-body').innerHTML = columns(); tabs(); };
+  const tabs = () => {
+    root.querySelectorAll('.pl-tabs button').forEach((b) => b.setAttribute('aria-pressed', String(st.view === 'ms' ? b.dataset.tab === 'ms' : b.dataset.tab === st.tab)));
+    root.querySelectorAll('.ms-view button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === st.view)));
+  };
+  const draw = () => { document.getElementById('pl-body').innerHTML = st.view === 'ms' ? milestones() : columns(); tabs(); };
   document.getElementById('pl-team').onchange = (e) => { st.team = e.target.value; draw(); };
   document.getElementById('pl-rk').onclick = (e) => { st.rookie = !st.rookie; e.currentTarget.classList.toggle('on', st.rookie); e.currentTarget.setAttribute('aria-pressed', String(st.rookie)); draw(); };
-  root.querySelector('.pl-tabs').onclick = (e) => { const b = e.target.closest('button'); if (b) { st.tab = b.dataset.tab; draw(); } };
+  root.querySelector('.pl-tabs').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.tab === 'ms') st.view = 'ms'; else { st.view = 'leaders'; st.tab = b.dataset.tab; } draw(); };
+  root.querySelector('.ms-view').onclick = (e) => { const b = e.target.closest('button'); if (b) { st.view = b.dataset.view; draw(); } };
+  document.getElementById('pl-body').onclick = (e) => {
+    const g = e.target.closest('[data-seg]'); const m = e.target.closest('[data-more]');
+    if (g && g.tagName === 'BUTTON') { st.seg = g.dataset.seg; draw(); } else if (m) { if (m.dataset.more === 'close') st.allClose = true; else st.allDone = true; draw(); }
+  };
   const q = document.getElementById('pl-q'), hit = document.getElementById('pl-hit'), act = document.getElementById('pl-act');
   const search = async () => {
     const text = q.value.trim();
@@ -77,6 +118,7 @@ function shell() {
 async function init() {
   [total, recent] = await Promise.all([loadSeason(SEASON), getStatic(`seasons/${recentFile(SEASON)}`).catch(() => null)]);
   if (!total?.players) { root.innerHTML = '<p class="pl-msg">Season totals are not available yet.</p>'; return; }
+  ms = await getStatic('seasons/milestones.json').catch(() => null);
   const rk = await getStatic(`seasons/${SEASON}-rookies.json`).catch(() => null);
   rookies = new Set([...(rk?.skaters ?? []), ...(rk?.goalies ?? [])].map((r) => String(r.id)));
   forms = formsFor(total, recent);
