@@ -32,6 +32,7 @@ import { getShifts, getDZoneStarts } from '../src/nhlApi.js';
 import { dImpact, addDefenseRatings } from '../src/dImpact.js';
 import { writeRookies } from './rookies-data.js';
 import { writePlayersIndex } from './players-index.js';
+import { writeMilestones } from './milestones-data.js';
 import { emptyRecent, addRecent, recentFile, emptySeason, addGame, fromPbp, linesFromDetail, seasonOf, seasonFile, SEASON_VERSION } from '../src/seasonStats.js';
 import { getPlayByPlay } from '../src/nhlApi.js';
 import { parsePartner, mergeOdds } from '../src/odds.js';
@@ -294,6 +295,13 @@ try {
   changed += await writePlayersIndex({ season, outDir, pastDir: opt('seasons', 'seasons/seasons') });
 } catch (err) {
   console.warn(`Players index failed: ${err.message}`);
+}
+// Milestone watch (Players page): career totals from the NHL player landing, a few players per run. A failure must not stop the publish.
+try {
+  const sf = JSON.parse(await readFile(join(outDir, 'seasons', `${season}.json`), 'utf8').catch(() => 'null'));
+  changed += await writeMilestones({ season, outDir, totalPlayers: sf?.players });
+} catch (err) {
+  console.warn(`Milestones failed: ${err.message}`);
 }
 // Each team's last 10 games of player lines, for the Team deficiencies "Last 10 games" view.
 if (totals[2].games) {
