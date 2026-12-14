@@ -24,6 +24,7 @@ import { onIceAttempts } from '../src/momentum.js';
 import { normalizeScoreboard } from '../src/normalize.js';
 import { satSummary } from '../src/sat.js';
 import { stintData } from '../src/stints.js';
+import { teamLines } from '../src/teamLines.js';
 import { attachGameDefense } from '../src/defenseGame.js';
 import { fitDefense, pkTotals } from '../src/rapm.js';
 import { defFile } from '../src/defending.js';
@@ -189,11 +190,11 @@ for (const f of (await readdir(join(outDir, 'games'))).filter((x) => x.endsWith(
   // 5v5 stints for the adjusted defense model (regular season only), saved once per finished game.
   if (g.gameType === 2 && g.hasShifts) {
     let st = JSON.parse(await readFile(join(outDir, 'stints', `${g.id}.json`), 'utf8').catch(() => 'null'));
-    if ((!st || st.v < 2) && stintsFetched < STINTS_PER_RUN) {
+    if ((!st || st.v < 3) && stintsFetched < STINTS_PER_RUN) { // v3 added goals (team Lines tab)
       stintsFetched++;
       await new Promise((r) => setTimeout(r, 300));
       try {
-        st = { v: 2, ...stintData(await getPlayByPlay(g.id), await getShifts(g.id)) };
+        st = { v: 3, ...stintData(await getPlayByPlay(g.id), await getShifts(g.id)) };
         await mkdir(join(outDir, 'stints'), { recursive: true });
         await writeFile(join(outDir, 'stints', `${g.id}.json`), JSON.stringify(st));
       } catch (err) {
@@ -204,7 +205,7 @@ for (const f of (await readdir(join(outDir, 'games'))).filter((x) => x.endsWith(
     if (st?.rows?.length && attachGameDefense(g, st) && (await writeIfChanged(join(outDir, 'games', f), g))) changed++;
     if (st?.rows?.length) {
       for (const r of st.rows) stintAll.push(r);
-      stintGamesAll.push({ home: g.home?.abbrev, away: g.away?.abbrev, rows: st.rows, pos: st.pos ?? {} });
+      stintGamesAll.push({ id: g.id, date: g.gameDate, home: g.home?.abbrev, away: g.away?.abbrev, hg: g.home?.score, ag: g.away?.score, rows: st.rows, goals: st.goals ?? [], pos: st.pos ?? {} });
       for (const r of st.pk ?? []) pkAll.push(r);
       Object.assign(posAll, st.pos);
       for (const [k, n] of Object.entries(st.blk ?? {})) blkAll[k] = (blkAll[k] ?? 0) + n;
@@ -270,6 +271,15 @@ if (stintGamesAll.length) {
   const body = `${JSON.stringify(di)}\n`;
   if ((await readFile(df, 'utf8').catch(() => null)) !== body) {
     await writeFile(df, body);
+    changed++;
+  }
+}
+// Team page Lines tab: each team's most-used 5v5 trios and pairs (minutes, shot attempts, goals, last 10 games).
+if (stintGamesAll.length) {
+  const lf = join(outDir, 'seasons', `${season}-lines.json`);
+  const body = `${JSON.stringify(teamLines(stintGamesAll, totals[2].players))}\n`;
+  if ((await readFile(lf, 'utf8').catch(() => null)) !== body) {
+    await writeFile(lf, body);
     changed++;
   }
 }

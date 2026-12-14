@@ -193,3 +193,18 @@ table.t-ro { width:100%; border-collapse:collapse; font-variant-numeric:tabular-
   .t-dbig { font-size:40px; }
 }
 @media (max-width:700px) { .t-tabs button { padding:7px 10px; font-size:15px; } .t-pick { padding:4px 9px 4px 6px !important; gap:6px; } }
+/* Lines tab */
+.t-ln-tiles { grid-template-columns:repeat(4, 1fr); }
+.t-ln-read { margin-top:10px; color:var(--mid); font-size:14px; }
+.t-ln-bar { display:inline-block; width:90px; height:5px; margin-right:8px; background:#1e293b; border-radius:3px; position:relative; vertical-align:middle; }
+.t-ln-bar i { position:absolute; left:0; top:0; bottom:0; background:var(--link); border-radius:3px; }
+.t-ln-strip { display:inline-flex; gap:3px; vertical-align:middle; }
+.t-ln-strip i { width:14px; height:14px; border-radius:3px; background:#141c2b; border:1px solid #263247; box-sizing:border-box; }
+.t-ln-strip i.t-ln-lo { background:#334155; border-color:#334155; }
+.t-ln-strip i.t-ln-mid { background:#1d4ed8; border-color:#1d4ed8; }
+.t-ln-strip i.t-ln-on { background:#60a5fa; border-color:#60a5fa; }
+.t-ln-row { padding:10px 0; border-bottom:1px solid var(--line); }
+.t-ln-nm { font-weight:700; font-size:14px; margin-bottom:2px; }
+.t-ln-s { font-size:12px; color:var(--muted); margin-bottom:6px; }
+@media (max-width:900px) { .t-ln-tiles { grid-template-columns:repeat(2, 1fr); } }
+.t-flat .t-rk { background:#334155; } /* rank bar without good/bad colors */

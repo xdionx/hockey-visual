@@ -20,7 +20,7 @@ Browser code imports `../src/...` directly, so keep `src/` modules browser-safe 
 | Defense rating | `public/stats/defense.js`, `public/player/dimpact.js` | `rapm.js`, `defending.js`, `stints.js`, `dImpact.js` |
 | Rookies (Momentum stats > Leaders > Rookies, `stats.html?view=rookies`): class of any season, draft round/pick, aging projection, comparable earlier rookies, goalie rookies | `public/rookies/` (`page.js`; `rookies.html` redirects to it) | `rookies.js` (data written by `scripts/rookies-data.js` into `seasons/<season>-rookies.json`; draft info/birth dates in `seed/rookie-bio.json`), `aging.js`, `agingBands.js` |
 | Shareable cards (Share button → image: player game card, goalie game card, game card) | `public/share.js` (canvas renderer + share lightbox), buttons in `public/game/d5-scorecards.js` | `shareCards.js` (card specs; helpers from `public/game/` are handed in with `initShareCards`) |
-| Team pages | `public/team.html`, `public/team/page.js` | `teamPage.js`, `edge.js`, `deficiencies.js` |
+| Team pages (Lines tab = most-used 5v5 trios/D pairs, data in `seasons/<season>-lines.json`) | `public/team.html`, `public/team/page.js` | `teamPage.js`, `teamLines.js`, `stints.js`, `edge.js`, `deficiencies.js` |
 | Standings | `public/standings.html`, `public/standings/` | `standings.js` |
 | Goal replay, simulator | `public/replay.html` + `replay/page.js`, `public/game/replay.js`, `public/sim.html` + `sim/picker.js`, `public/game/sim.js` | `replay.js`, `replayShare.js` |
 | Horns, radio, data delay | `public/horn.js`, `goalSeen.js`, `delay.js`, `audio/horns/` | `delayBuffer.js` |
