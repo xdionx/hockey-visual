@@ -1,9 +1,10 @@
-// Team page: team.html?t=VAN&tab=overview|roster|deficiencies|games. Layout and numbers come from src/teamPage.js (built here in the browser
+// Team page: team.html?t=VAN&tab=overview|roster|lines|deficiencies|games. Layout and numbers come from src/teamPage.js (built here in the browser
 // from the season file, def file, last-10 lines, standings and schedule the site already saves); nothing new to backfill.
 import { getStatic } from '../data.js';
 import { loadSeason, currentSeason } from '../player/store.js';
 import { recentFile } from '../src/seasonStats.js';
 import { buildTeamPages } from '../src/teamPage.js';
+import { lineShares, rankOf } from '../src/teamLines.js';
 import { installPlayerLinks, playerLink } from '../player/link.js';
 import { esc, logo, teamColor, deepen, readable, TEAM_COLORS } from '../game/core.js';
 import '../horn.js';
@@ -12,9 +13,10 @@ import { openTeamPicker } from '../teamPicker.js';
 installPlayerLinks();
 const root = document.getElementById('team');
 let DATA = null;
+let LINES = null; // seasons/<season>-lines.json (src/teamLines.js), null until built
 
 const q = new URLSearchParams(location.search);
-const TABS = ['overview', 'roster', 'deficiencies', 'games'];
+const TABS = ['overview', 'roster', 'lines', 'deficiencies', 'games'];
 let st = { t: (q.get('t') || '').toUpperCase(), tab: TABS.includes(q.get('tab')) ? q.get('tab') : 'overview', win: q.get('win') === 'l10' ? 'l10' : 'season' };
 const T = () => DATA.teams[st.t];
 /** A team tricode or name as a link to its team page. */
@@ -61,7 +63,7 @@ function tabs() {
   const t = T();
   const pick = `<button type="button" class="t-pick" data-pick aria-haspopup="dialog" aria-label="Choose a team, now ${esc(t.a)}">${logo(t, 't-pk-logo', true)}<b>${esc(t.a)}</b><i aria-hidden="true">&#9662;</i></button>`;
   // The tab buttons scroll sideways on their own; the team picker sits outside that scroller so it never slides off a phone screen.
-  return `<nav class="t-tabs"><div class="t-tabsc">${[['overview','Overview'],['roster','Roster'],['deficiencies','Deficiencies'],['games','Games']].map(([k,l]) => `<button data-tab="${k}" aria-pressed="${st.tab === k}">${l}</button>`).join('')}</div>${pick}</nav>`;
+  return `<nav class="t-tabs"><div class="t-tabsc">${[['overview','Overview'],['roster','Roster'],['lines','Lines'],['deficiencies','Deficiencies'],['games','Games']].map(([k,l]) => `<button data-tab="${k}" aria-pressed="${st.tab === k}">${l}</button>`).join('')}</div>${pick}</nav>`;
 }
 
 function openPicker() {
@@ -96,7 +98,8 @@ function lgAvg(path) { return mean(ALL.map(path)); }
 function tile(k, v, r, avg, opts = {}) {
   const rr = r?.r ?? r;
   const x = rr ? ((32 - rr) / 31) * 100 : null;
-  return `<div class="t-tile ${rr && rr <= 8 ? 't-top' : rr && rr >= 25 ? 't-low' : ''}" title="${opts.tip || ''}"><div class="t-k">${k}${opts.ctx ? '<em>CONTEXT</em>' : ''}</div><div class="t-v">${v}</div><div class="t-r ${rcls(rr)}">${r ? rkTxt(r) : ''}</div><div class="t-avg">${avg}</div>${x != null ? `<div class="t-rk"><i style="left:calc(${x}% - 2px)"></i></div>` : ''}</div>`;
+  const hue = !opts.flat; // flat: a rank that is neither good nor bad (how settled the lines are)
+  return `<div class="t-tile ${hue && rr && rr <= 8 ? 't-top' : hue && rr && rr >= 25 ? 't-low' : ''}${opts.flat ? ' t-flat' : ''}" title="${opts.tip || ''}"><div class="t-k">${k}${opts.ctx ? '<em>CONTEXT</em>' : ''}</div><div class="t-v">${v}</div><div class="t-r ${hue ? rcls(rr) : ''}">${r ? rkTxt(r) : ''}</div><div class="t-avg">${avg}</div>${x != null ? `<div class="t-rk"><i style="left:calc(${x}% - 2px)"></i></div>` : ''}</div>`;
 }
 
 function scorecardTiles(t) {
@@ -275,6 +278,48 @@ function deficienciesTab(t) {
     <p class="t-foot">The full view has special teams, the goalie home-plate split, the on-ice list and every reason in words.</p></section>`;
 }
 
+// ── Lines tab: most-used 5v5 forward trios and defense pairs (seasons/<season>-lines.json from src/teamLines.js) ──
+const LINE_ORDER = { L: 0, C: 1, R: 2, D: 3 };
+function linesTab(t) {
+  const L = LINES, T = L?.teams?.[t.a];
+  if (!T?.sec) return `<p class="t-msg">Lines need this season's 5v5 shift data, which has not been built yet.</p>`;
+  const people = Object.fromEntries(t.skaters.map((p) => [p.id, [p.n, p.p]]));
+  const who = (ids) => ids.map((id) => ({ id, n: L.names[id]?.[0] ?? people[id]?.[0] ?? String(id), p: L.names[id]?.[1] ?? people[id]?.[1] }))
+    .sort((a, b) => (LINE_ORDER[a.p] ?? 1) - (LINE_ORDER[b.p] ?? 1));
+  const satOf = (x) => (x.cf + x.ca ? x.cf / (x.cf + x.ca) : null);
+  const teamSat = satOf(T);
+  const all = Object.values(L.teams).filter((x) => x.sec);
+  const sh = lineShares(T), shAll = all.map(lineShares), avg = (k) => mean(shAll.map((x) => x[k]));
+  const top4 = shAll.map((x) => x.top4).sort((a, b) => a - b);
+  const r4 = rankOf(sh.top4, top4);
+  const read = r4.r <= 8 ? 'Set lines: the coach keeps his trios together more than most teams.' : r4.r >= 25 ? 'Lots of churn: few trios stay together for long.' : 'About as settled as a typical NHL team.';
+  const lo = top4[0], hi = top4.at(-1), xx = (v) => (hi > lo ? ((v - lo) / (hi - lo)) * 100 : 50);
+  const head = `<div class="t-tiles t-ln-tiles">
+      ${tile("Top line's share", pct(sh.top), rankOf(sh.top, shAll.map((x) => x.top)), `of team 5v5 time · NHL AVG ${pct(avg('top'))}`, { flat: true })}
+      ${tile('Top 4 trios', pct(sh.top4), r4, `together · NHL AVG ${pct(avg('top4'))}`, { flat: true })}
+      ${tile('Top D pair', pct(sh.pair), rankOf(sh.pair, shAll.map((x) => x.pair)), `of team 5v5 time · NHL AVG ${pct(avg('pair'))}`, { flat: true })}
+      ${tile('5v5 shot attempts', pct(teamSat), rankOf(teamSat, all.map(satOf)), `SAT% · NHL AVG 50.0% · 5v5 goals ${T.gf}-${T.ga}`)}
+    </div>
+    <div class="t-card t-ln-read"><div>${read}</div>
+      <div class="t-dstrip" title="Share of 5v5 time played by each team's 4 most-used forward trios; this team is highlighted">${top4.map((v) => `<i style="left:${xx(v)}%"></i>`).join('')}<em style="left:${xx(sh.top4)}%;background:var(--team)"></em></div>
+      <div class="t-dax"><span>${pct(lo, 0)} lots of churn</span><span>set lines ${pct(hi, 0)}</span></div></div>`;
+  const games = T.last;
+  const maxShare = Math.max(...[...T.trios, ...T.pairs].map((x) => x.sec)) / T.sec;
+  const strip = (x) => { const k = x.ids.join('-'); return `<span class="t-ln-strip" title="Last ${games.length} games, oldest left">${games.map((g) => { const m = (g.u[k] ?? 0) / 60; return `<i class="${m >= 6 ? 't-ln-on' : m >= 2 ? 't-ln-mid' : m > 0 ? 't-ln-lo' : ''}" title="${dateTxt(g.date)} ${g.home ? 'vs' : '@'} ${esc(g.opp)} ${g.gf}-${g.ga}: ${m ? `${m.toFixed(1)} min together` : 'not together'}"></i>`; }).join('')}</span>`; };
+  const vs = (x) => { const d = satOf(x) - teamSat; return { d, c: d > 0.02 ? 't-good' : d < -0.02 ? 't-bad' : '' }; };
+  const gd = (x) => `<b class="${x.gf > x.ga ? 't-good' : x.gf < x.ga ? 't-bad' : ''}">${x.gf}-${x.ga}</b>`;
+  const names = (x) => who(x.ids).map((p) => nm(p)).join(' · ');
+  const bar = (x) => `<span class="t-ln-bar"><i style="width:${(x.sec / T.sec / maxShare) * 100}%"></i></span>`;
+  const block = (list, label) => list.length ? `<div class="t-tbl"><table class="t-ro t-ln"><thead><tr><th class="t-l">${label}</th><th>5v5 MIN</th><th class="t-l">Share of team 5v5</th><th>GP</th><th title="Share of 5v5 shot attempts while they were on the ice">SAT%</th><th title="Their SAT% minus the team's 5v5 SAT%">vs team</th><th title="5v5 goals for and against while they were on the ice">5v5 GF-GA</th><th class="t-l" title="Bright = 6+ minutes together, dim = 2-6, faint = under 2, empty = not together">Last ${games.length} games</th></tr></thead><tbody>
+      ${list.map((x) => { const v = vs(x); return `<tr><td class="t-l">${names(x)}</td><td><b>${Math.round(x.sec / 60)}</b></td><td class="t-l">${bar(x)}${pct(x.sec / T.sec)}</td><td>${x.gp}</td><td>${pct(satOf(x))}</td><td class="${v.c}">${sgn(v.d * 100)}</td><td>${gd(x)}</td><td class="t-l">${strip(x)}</td></tr>`; }).join('')}</tbody></table></div>
+    <div class="t-pl">${list.map((x) => { const v = vs(x); return `<div class="t-ln-row"><div class="t-ln-nm">${names(x)}</div><div class="t-ln-s">${Math.round(x.sec / 60)} MIN · ${pct(x.sec / T.sec)} of team · ${x.gp} GP · SAT% ${pct(satOf(x))} <span class="${v.c}">(${sgn(v.d * 100)})</span> · ${gd(x)}</div>${strip(x)}</div>`; }).join('')}</div>`
+    : `<p class="t-msg">No ${label === 'Trio' ? 'trio' : 'pair'} has 60 minutes together yet.</p>`;
+  return `<section class="t-sec"><h2>How set are the lines <small>share of 5v5 time, rank among 32 teams</small></h2>${head}</section>
+    <section class="t-sec"><h2>Forward lines <small>most-used trios at 5v5</small></h2>${block(T.trios.slice(0, 6), 'Trio')}</section>
+    <section class="t-sec"><h2>Defense pairs <small>most-used pairs at 5v5</small></h2>${block(T.pairs.slice(0, 4), 'Pair')}</section>
+    <p class="t-foot">5v5 in regulation, from the shift charts. A trio is the three forwards of a five with two defensemen; trios and pairs need 60 minutes together to show. SAT% = share of shot attempts while they were on the ice. Last ${games.length} games: each square is a game, oldest left; bright = 6+ minutes together, dim = 2-6, faint = under 2, empty = split up or someone out. Regular season through ${DATA.asOf ? dateTxt(DATA.asOf) : 'today'} (${L.games} NHL games).</p>`;
+}
+
 function games(t) {
   const rows = [...t.log].reverse();
   const share = (s) => { const l = s >= .5 ? 50 : s * 100, w = Math.abs(s - .5) * 100; return `<span class="t-bar50"><i style="left:${s >= .5 ? 50 : 50 - w}%;width:${w}%;background:${s >= .5 ? '#22c55e' : '#ef4444'}"></i></span>`; };
@@ -300,7 +345,7 @@ function render() {
   root.style.setProperty('--deep', deepen((TEAM_COLORS[t.a] ?? ['#334155'])[0], 3));
   root.style.setProperty('--raw2', (TEAM_COLORS[t.a] ?? ['#334155', '#64748b'])[1]);
   document.title = `${t.name} · NHL Scores`;
-  const body = { overview, roster, deficiencies: deficienciesTab, games }[st.tab](t);
+  const body = { overview, roster, lines: linesTab, deficiencies: deficienciesTab, games }[st.tab](t);
   root.innerHTML = hero(t) + tabs() + body;
 }
 function url() {
@@ -324,10 +369,11 @@ document.addEventListener('click', (e) => {
 
 async function load() {
   const season = currentSeason();
-  const [total, def, recent, standings, sched, edge] = await Promise.all([loadSeason(season), getStatic(`seasons/${season}-def.json`).catch(() => null), getStatic(`seasons/${recentFile(season)}`).catch(() => null), getStatic('standings.json').catch(() => null), getStatic('standings-sched.json').catch(() => null), getStatic('edge-teams.json').catch(() => null)]);
+  const [total, def, recent, standings, sched, edge, lines] = await Promise.all([loadSeason(season), getStatic(`seasons/${season}-def.json`).catch(() => null), getStatic(`seasons/${recentFile(season)}`).catch(() => null), getStatic('standings.json').catch(() => null), getStatic('standings-sched.json').catch(() => null), getStatic('edge-teams.json').catch(() => null), getStatic(`seasons/${season}-lines.json`).catch(() => null)]);
   DATA = buildTeamPages({ total, def, recent, standings, sched, edge });
   if (!DATA) { root.innerHTML = '<p class="t-msg">Team pages need this season\'s numbers, which have not been built yet.</p>'; return; }
   ALL = Object.values(DATA.teams);
+  LINES = lines;
   if (st.t && !DATA.teams[st.t]) st.t = '';
   render();
 }
