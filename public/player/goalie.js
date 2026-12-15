@@ -85,18 +85,19 @@ function startBars(starts) {
 
 function qsChart(starts, lgSv) {
   if (!starts?.length) return pending();
-  // One row per start, newest first. Bar grows right of the NHL AVG line when the save % beat it, left when it fell short.
-  const rows = [...starts].reverse().map((s) => {
-    const v = s.sa ? 1 - s.ga / s.sa : 1;
+  // Compact strip: one column per start, oldest to newest. Bars rise above the NHL AVG line when the save % beat it and drop below when it fell short.
+  const vs = starts.map((s) => (s.sa ? 1 - s.ga / s.sa : 1));
+  const worst = vs.indexOf(Math.min(...vs));
+  const cols = starts.map((s, i) => {
+    const v = vs[i];
     const d = Math.max(-0.2, Math.min(0.2, v - lgSv)) / 0.2; // -1..1
-    const pct = Math.max(1.5, Math.abs(d) * 50);
-    const bar = d >= 0 ? `left:50%;width:${pct}%` : `right:50%;width:${pct}%`;
-    return `<div class="qs-row${s.qs ? ' qs-q' : ''}" title="${day(s.date)} ${esc(s.opp)}: ${s.ga} GA on ${s.sa} (${sv3(v)})${s.qs ? ', quality start' : ''}">
-      <span class="qs-opp">${esc(s.opp)}<small>${day(s.date)}</small></span>
-      <span class="qs-track"><i style="${bar};background:${s.qs ? BLUE : DOWN}"></i></span>
-      <b class="qs-sv">${v === 1 ? '1.000' : sv3(v)}</b><span class="qs-ga">${s.ga} GA / ${s.sa} SA</span></div>`;
+    const h = Math.max(2, Math.abs(d) * 50);
+    const bar = d >= 0 ? `bottom:50%;height:${h}%` : `top:50%;height:${h}%`;
+    const tip = `${day(s.date)} ${esc(s.opp)}: ${s.ga} GA on ${s.sa} (${sv3(v)})${s.qs ? ', quality start' : ''}`;
+    const lab = i === worst ? `<em class="qs-lab" style="top:calc(50% + ${h}% + 2px)">${esc(s.opp)} ${sv3(v)}</em>` : '';
+    return `<div class="qs-col" title="${tip}" tabindex="0" aria-label="${tip}"><i style="${bar};background:${s.qs ? BLUE : DOWN}"></i>${lab}</div>`;
   }).join('');
-  return `<div class="qs-chart" role="img" aria-label="Save percentage of every start versus the NHL average, quality starts in blue"><div class="qs-axis"><div><span>← below</span><span>NHL AVG ${sv3(lgSv)}</span><span>above →</span></div></div>${rows}</div>`;
+  return `<div class="qs-chart" role="group" aria-label="Save percentage of every start versus the NHL average, quality starts in blue"><div class="qs-plot">${cols}</div><div class="qs-foot"><span>${esc(starts[0].opp)} ${day(starts[0].date)}</span><span>Dashed line = NHL AVG ${sv3(lgSv)} · hover a bar for the game</span><span>latest</span></div></div>`;
 }
 
 /** Half rink, net at the bottom, every shot he faced. Goal dots with a clip play it; perimeter goals are ringed. */
@@ -271,7 +272,7 @@ export function goalieSections(ctx) {
       b.soft != null && b.n ? tile('Perimeter goals/start', ((b.soft ?? 0) / nStarts).toFixed(2), season && me?.softPer != null ? rb(rankAmong(lg.rows.map((g) => g.softPer), me.softPer, false)) + ' fewest is best' : '') : '',
     ].join('')}</div>
     ${playoffs ? '' : `<h3 class="pc-sub">Every start, quality or not</h3>${fig(qsChart(starts?.slice(n ? -n : 0) ?? null, lgSv))}`}
-    <div class="gc-legend"${playoffs ? ' hidden' : ''}><span><i style="background:${BLUE}"></i>Quality start</span><span><i style="background:${DOWN}"></i>Not a quality start</span><span>Bar = how far the start's save % was from the dashed line, NHL AVG save % (${sv3(lgSv)})</span></div>
+    <div class="gc-legend"${playoffs ? ' hidden' : ''}><span><i style="background:${BLUE}"></i>Quality start</span><span><i style="background:${DOWN}"></i>Not a quality start</span><span>Bar up = save % above, bar down = below, the NHL AVG save % (${sv3(lgSv)})</span></div>
     <p class="pq-note">${QS_TIP(lgSv)} The NHL AVG is about ${fmt.pct(lg.lgQsPct ?? 0.54, 0)} quality starts.</p>`));
   // 5 League rank
   out.push(sec('gc-lg', 'Where he ranks', `among ${lg.rows.length} goalies with 5+ starts, ${playoffs ? 'this playoff run' : n ? 'season totals' : 'this season'}`, `${strips(lg, ctx.id)}<p class="pq-note">One dot per goalie, worse on the left and better on the right (perimeter goals flipped so fewer is right). Cyan = this goalie; the tick is the NHL median.</p>`));
