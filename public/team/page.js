@@ -329,13 +329,16 @@ function games(t) {
     ${rows.map((g) => { const r = resTxt(g); return `<tr><td class="t-l">${dateTxt(g.date)}</td><td class="t-l">${g.home ? 'vs' : '@'} ${tl(g.opp)}</td><td class="t-l t-res ${r.includes('W') ? 't-good' : r === 'L' ? 't-bad' : 't-muted'}"><a href="game.html?id=${g.id}">${r} ${g.gf}-${g.ga}</a></td><td class="t-l">${pct(g.share, 0)}${share(g.share)}</td><td>${pct(g.sat, 0)}</td></tr>`; }).join('')}</tbody></table></section>`;
 }
 
-/** team.html without ?t=: all 32 teams, best record first. */
+/** team.html without ?t=: all 32 teams, A to Z by conference. */
 function index() {
   const byName = (a, b) => a.name.localeCompare(b.name);
   const all = Object.values(DATA.teams);
   document.title = 'Teams · NHL Scores';
   root.style.setProperty('--team', '#e11d48');
-  root.innerHTML = `<h2 class="t-ih">Teams <small>A to Z by conference, tap one for its page</small></h2>${[['E', 'Eastern'], ['W', 'Western']].map(([c, n]) => `<h3 class="t-ch">${n} Conference</h3><div class="t-index">${all.filter((t) => t.conf === c).sort(byName).map((t) => `<a class="t-ic" href="team.html?t=${esc(t.a)}" style="--team:${teamColor(t.a)}">${logo(t, 't-ic-logo', true)}<span><b>${esc(t.name)}</b><small>${t.w}-${t.l}-${t.otl} · ${t.pts} pts · MOM% ${t.metrics.share.r ? ordinal(t.metrics.share.r) : '–'}</small></span><em>${t.leagueSeq}</em></a>`).join('')}</div>`).join('')}`;
+  const sgn = (n) => (n > 0 ? `+${n}` : `${n}`);
+  const stat = (k, v, cls = '') => `<span><i>${k}</i><b class="${cls}">${esc(v ?? '–')}</b></span>`;
+  const tile = (t) => `<a class="t-ic" href="team.html?t=${esc(t.a)}" style="--team:${teamColor(t.a)}">${logo(t, 't-ic-logo', true)}<span><b>${esc(t.name)}</b><small>${t.w}-${t.l}-${t.otl} · ${t.pts} pts · ${ord(t.confSeq)} in conf</small><span class="t-ic-st">${stat('Streak', t.strk, /^W/.test(t.strk || '') ? 't-good' : /^[LO]/.test(t.strk || '') ? 't-bad' : '')}${stat('L10', t.l10)}${stat('Diff', t.diff == null ? null : sgn(t.diff), t.diff > 0 ? 't-good' : t.diff < 0 ? 't-bad' : '')}${stat('MOM%', t.metrics.share.r ? ordinal(t.metrics.share.r) : null)}</span></span></a>`;
+  root.innerHTML = `<h2 class="t-ih">Teams <small>A to Z by conference, tap one for its page</small></h2><div class="t-conf">${[['E', 'Eastern'], ['W', 'Western']].map(([c, n]) => `<div><h3 class="t-ch">${n} Conference</h3><div class="t-index">${all.filter((t) => t.conf === c).sort(byName).map(tile).join('')}</div></div>`).join('')}</div>`;
 }
 const ordinal = (n) => ord(n);
 
