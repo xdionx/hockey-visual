@@ -436,24 +436,14 @@ body.pc-page { --page: #0a0e17; --ink: #e8edf5; --mute: #8b95a7; --line: #1f2937
 }
 .pc-grid:not(.di-grid) > .pq-t { justify-content: flex-start; }
 
-/* Goalie consistency: one bar per start (height = save %), real-size labels, scrolls sideways on phones */
-.qs-chart { padding: 8px 4px; }
-.qs-scroll { overflow-x: auto; padding-bottom: 4px; }
-.qs-plot { position: relative; display: flex; gap: 6px; height: 190px; min-width: calc(var(--n) * 42px); }
-.qs-col { flex: 1; min-width: 36px; display: flex; flex-direction: column; }
-.qs-bar { position: relative; flex: 1; margin-top: 18px; }
-.qs-bar i { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 4px 4px 0 0; opacity: .92; }
-.qs-bar i.q { background: #38bdf8; } .qs-bar i.n { background: #f87171; }
-.qs-bar b { z-index: 3; font-variant-numeric: tabular-nums; text-shadow: 0 0 3px #0b1220, 0 0 3px #0b1220, 0 0 4px #0b1220; position: absolute; left: 0; right: 0; text-align: center; font-size: 12px; transform: translateY(-3px); line-height: 1; }
-.qs-col > span { height: 24px; line-height: 24px; text-align: center; font-size: 12px; color: #cbd5e1; font-weight: 700; }
-.qs-col:hover i, .qs-col:focus i { opacity: 1; outline: 2px solid #e5e7eb; }
-.qs-avg { position: absolute; left: 0; right: 0; top: 18px; bottom: 24px; pointer-events: none; z-index: 2; }
-.qs-avg u { position: absolute; left: 0; right: 0; border-top: 2px dashed #8b95a7; }
-/* Season-length lists (more than 26 starts): thin bars, no per-bar text, fits the page width */
-.qs-dense .qs-plot { min-width: 0; gap: 2px; }
-.qs-dense .qs-col { min-width: 0; }
-.qs-dense .qs-bar { margin-top: 4px; }
-.qs-dense .qs-bar b, .qs-dense .qs-col > span { display: none; }
-.qs-dense .qs-bar i { border-radius: 2px 2px 0 0; }
-.qs-dense .qs-avg { top: 4px; bottom: 0; }
-.qs-hint { margin: 6px 0 0; font-size: 11px; color: #8b95a7; }
+/* Goalie consistency: trend + spread side by side, then one tile per start */
+.qs-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; padding: 4px 0 8px; }
+.qs-tile { display: block; text-decoration: none; border-radius: 6px; padding: 6px 2px; text-align: center; line-height: 1.2; color: #04101a; }
+.qs-tile.q, .qs-strip a.q { background: #38bdf8; } .qs-tile.n, .qs-strip a.n { background: #f87171; }
+.qs-tile b { display: block; font-size: 15px; } .qs-tile small { font-size: 11px; opacity: .85; }
+.qs-tile:hover, .qs-tile:focus { outline: 2px solid #e5e7eb; }
+.qs-strip { display: flex; gap: 2px; margin-top: 8px; } .qs-strip a { flex: 1; height: 14px; border-radius: 2px; min-width: 2px; }
+.qs-spread { display: flex; align-items: flex-end; gap: 8px; height: 170px; padding-top: 6px; }
+.qs-spread > div { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; text-align: center; }
+.qs-spread span { font-size: 15px; font-weight: 700; padding-bottom: 3px; } .qs-spread i { border-radius: 4px 4px 0 0; display: block; }
+.qs-spread em { font-style: normal; font-size: 12px; color: #cbd5e1; padding-top: 6px; }
