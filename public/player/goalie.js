@@ -85,12 +85,18 @@ function startBars(starts) {
 
 function qsChart(starts, lgSv) {
   if (!starts?.length) return pending();
-  const Wd = 560, pad = 34, bw = (Wd - pad - 10) / starts.length;
-  const y = (v) => 20 + (1 - (v - 0.7) / 0.3) * 130;
-  return `<svg viewBox="0 0 ${Wd + 20} 190" role="img" aria-label="Save percentage of every start, quality starts in blue">
-    <line x1="${pad}" x2="${Wd + 10}" y1="${y(lgSv)}" y2="${y(lgSv)}" stroke="#8b95a7" stroke-dasharray="4 4"/><text x="2" y="${y(lgSv) + 3}">${sv3(lgSv)}</text>
-    ${starts.map((s, i) => { const v = s.sa ? 1 - s.ga / s.sa : 1; const top = y(Math.max(0.7, v)); const x = pad + i * bw; return `<rect x="${x + 2}" y="${top}" width="${Math.max(3, bw - 4)}" height="${150 - top}" rx="2" fill="${s.qs ? BLUE : DOWN}" opacity=".9"><title>${day(s.date)} ${esc(s.opp)}: ${s.ga} GA on ${s.sa} (${sv3(v)})${s.qs ? ', quality start' : ''}</title></rect>
-      <text class="gc-v" x="${x + bw / 2}" y="${top - 4}" text-anchor="middle">${v === 1 ? '1.0' : sv3(v).slice(1)}</text><text x="${x + bw / 2}" y="165" text-anchor="middle">${esc(s.opp)}</text><text x="${x + bw / 2}" y="177" text-anchor="middle">${s.ga}/${s.sa}</text>`; }).join('')}</svg>`;
+  // One row per start, newest first. Bar grows right of the NHL AVG line when the save % beat it, left when it fell short.
+  const rows = [...starts].reverse().map((s) => {
+    const v = s.sa ? 1 - s.ga / s.sa : 1;
+    const d = Math.max(-0.2, Math.min(0.2, v - lgSv)) / 0.2; // -1..1
+    const pct = Math.max(1.5, Math.abs(d) * 50);
+    const bar = d >= 0 ? `left:50%;width:${pct}%` : `right:50%;width:${pct}%`;
+    return `<div class="qs-row${s.qs ? ' qs-q' : ''}" title="${day(s.date)} ${esc(s.opp)}: ${s.ga} GA on ${s.sa} (${sv3(v)})${s.qs ? ', quality start' : ''}">
+      <span class="qs-opp">${esc(s.opp)}<small>${day(s.date)}</small></span>
+      <span class="qs-track"><i style="${bar};background:${s.qs ? BLUE : DOWN}"></i></span>
+      <b class="qs-sv">${v === 1 ? '1.000' : sv3(v)}</b><span class="qs-ga">${s.ga} GA / ${s.sa} SA</span></div>`;
+  }).join('');
+  return `<div class="qs-chart" role="img" aria-label="Save percentage of every start versus the NHL average, quality starts in blue"><div class="qs-axis"><div><span>← below</span><span>NHL AVG ${sv3(lgSv)}</span><span>above →</span></div></div>${rows}</div>`;
 }
 
 /** Half rink, net at the bottom, every shot he faced. Goal dots with a clip play it; perimeter goals are ringed. */
@@ -265,7 +271,7 @@ export function goalieSections(ctx) {
       b.soft != null && b.n ? tile('Perimeter goals/start', ((b.soft ?? 0) / nStarts).toFixed(2), season && me?.softPer != null ? rb(rankAmong(lg.rows.map((g) => g.softPer), me.softPer, false)) + ' fewest is best' : '') : '',
     ].join('')}</div>
     ${playoffs ? '' : `<h3 class="pc-sub">Every start, quality or not</h3>${fig(qsChart(starts?.slice(n ? -n : 0) ?? null, lgSv))}`}
-    <div class="gc-legend"${playoffs ? ' hidden' : ''}><span><i style="background:${BLUE}"></i>Quality start</span><span><i style="background:${DOWN}"></i>Not a quality start</span><span>Bar = save %, dashed line = NHL AVG save % (${sv3(lgSv)})</span></div>
+    <div class="gc-legend"${playoffs ? ' hidden' : ''}><span><i style="background:${BLUE}"></i>Quality start</span><span><i style="background:${DOWN}"></i>Not a quality start</span><span>Bar = how far the start's save % was from the dashed line, NHL AVG save % (${sv3(lgSv)})</span></div>
     <p class="pq-note">${QS_TIP(lgSv)} The NHL AVG is about ${fmt.pct(lg.lgQsPct ?? 0.54, 0)} quality starts.</p>`));
   // 5 League rank
   out.push(sec('gc-lg', 'Where he ranks', `among ${lg.rows.length} goalies with 5+ starts, ${playoffs ? 'this playoff run' : n ? 'season totals' : 'this season'}`, `${strips(lg, ctx.id)}<p class="pq-note">One dot per goalie, worse on the left and better on the right (perimeter goals flipped so fewer is right). Cyan = this goalie; the tick is the NHL median.</p>`));
