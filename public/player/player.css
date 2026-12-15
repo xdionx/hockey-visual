@@ -438,7 +438,7 @@ body.pc-page { --page: #0a0e17; --ink: #e8edf5; --mute: #8b95a7; --line: #1f2937
 
 /* Goalie consistency: compact strip, one column per start, bars rise or drop from NHL AVG */
 .qs-chart { padding: 10px 4px 4px; }
-.qs-plot { position: relative; display: flex; gap: 3px; height: 130px; }
+.qs-plot { position: relative; display: flex; gap: 3px; height: 130px; margin-bottom: 18px; }
 .qs-plot::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 2px dashed #8b95a7; }
 .qs-col { position: relative; flex: 1; min-width: 4px; }
 .qs-col i { z-index: 1; position: absolute; left: 0; right: 0; border-radius: 3px; opacity: .92; }
