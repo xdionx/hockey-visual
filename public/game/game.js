@@ -6,14 +6,15 @@ import { noteClock, startClocks, clockSpan, timeoutChip } from '../clock.js';
 import { hasRecentGoal } from '../src/liveClock.js';
 import { setStatusHtml, setHtmlFilter, filterHtml, esc, initVideo, makeSortable, makeTabs, upgradeShots, morphInner, setMountSignal, resetRinkIds, withFinishRate } from './core.js';
 import { loadSeason } from '../player/store.js';
-import { leagueRate } from '../src/seasonStats.js';
+import { leagueRate, recentFile } from '../src/seasonStats.js';
 import * as storyWords from '../src/gameStory.js';
 import { initRecap } from './d6-recap.js';
 import { tierVsSeason } from '../src/impact.js';
 import { getData, getStatic, LIVE_REFRESH_MS, later, cancelLater } from '../data.js';
 import { predictGame } from '../src/predict.js';
 import { notablePlayers, missingTop } from '../src/lineupAlert.js';
-import { teamTable, goalieLine, teamGoalies, teamSkaters } from '../src/matchup.js';
+import { teamTable, lastTable, goalieLine, teamGoalies, teamSkaters, playersToWatch, goalieToWatch, lastResults } from '../src/matchup.js';
+import { formsFor } from '../src/hotHand.js';
 import { noVigAway, BOOK_NAMES } from '../src/odds.js';
 import { lineView } from '../src/spread.js';
 import { ppTimeFromSummary, withPpTime } from '../src/ppTime.js';
@@ -36,6 +37,8 @@ const FALLBACK_RATE = 1.17;
 const startYear = Number(String(gameId).slice(0, 4));
 const seasonP = (/^\d{10}$/.test(gameId ?? '') ? loadSeason(Number(`${startYear}${startYear + 1}`)) : Promise.resolve(null)).catch(() => null);
 const finRate = seasonP.then((t) => (t ? leagueRate(t) : FALLBACK_RATE)).catch(() => FALLBACK_RATE);
+const recentP = (/^\d{10}$/.test(gameId ?? '') ? getStatic(`seasons/${recentFile(`${startYear}${startYear + 1}`)}`) : Promise.resolve(null)).catch(() => null);
+let seasonRecent = null; // each team's last 10 games of player lines (current season only): hot and cold players
 let seasonTotal = null; // this season's totals, so each skater's game is read against the player's own season average
 let rate = FALLBACK_RATE;
 const box = document.querySelector('#box');
@@ -228,6 +231,9 @@ function withPregame(g, info) {
   };
   const n = Number(String(g.id).slice(-4));
   const table = seasonTotal ? teamTable(seasonTotal, rate, n) : null;
+  const last10 = seasonTotal ? lastTable(seasonTotal, rate, n) : null;
+  // Hot and cold players come from the current season's recent file, so they only make sense before the game is over.
+  const forms = seasonTotal && seasonRecent && g.status.state !== 'final' ? formsFor(seasonTotal, seasonRecent) : null;
   const team = (k) => {
     if (!seasonTotal) return null;
     const ab = g[k].abbrev;
@@ -245,6 +251,9 @@ function withPregame(g, info) {
     const starter = probable ? goalieLine(seasonTotal, probable, rate) : null;
     return {
       m: table.get(ab) ?? null,
+      l: last10?.get(ab) ?? null,
+      watch: forms ? playersToWatch(seasonTotal, seasonRecent, ab, rate, forms) : null,
+      goalieWatch: forms && starter ? goalieToWatch(seasonRecent, starter, forms) : null,
       starter: starter && { ...starter, replaced, confirmed: Boolean(confirmedId) },
       goalies: teamGoalies(seasonTotal, ab, rate),
       skaters: teamSkaters(seasonTotal, ab, rate),
@@ -255,6 +264,7 @@ function withPregame(g, info) {
     books: info?.books ?? [],
     line: info?.line ?? null,
     lineup: seasonTotal ? { away: side('away'), home: side('home') } : null,
+    results: seasonTotal ? { away: lastResults(seasonTotal, g.away.abbrev, n), home: lastResults(seasonTotal, g.home.abbrev, n) } : null,
     teams: table ? { away: team('away'), home: team('home'), of: table.teams } : null,
   };
   return g;
@@ -386,6 +396,7 @@ async function load(quiet = false) {
   }
   rate = await finRate;
   seasonTotal = await seasonP;
+  seasonRecent = await recentP;
   if (params.has('sim')) {
     if (simStarted) return;
     simStarted = true;

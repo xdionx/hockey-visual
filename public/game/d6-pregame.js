@@ -13,6 +13,21 @@ const pct = (v, d = 0) => `${(v * 100).toFixed(d)}%`;
 const ord = (n) => `${n}${['th', 'st', 'nd', 'rd'][((n % 100) - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th'}`;
 const SIDES = ['away', 'home'];
 
+// Last 10 / Season switch (Last 10 is the default). Both versions are in the page; the switch only flips `hidden`, and the choice
+// survives the live re-renders because it is kept here.
+let formView = 'l';
+const fv = (k, html) => (html ? `<div data-fv="${k}"${formView === k ? '' : ' hidden'}>${html}</div>` : '');
+if (typeof document !== 'undefined') {
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest?.('[data-fvset]');
+    if (!b) return;
+    formView = b.dataset.fvset;
+    document.querySelectorAll('[data-fvset]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.fvset === formView)));
+    document.querySelectorAll('[data-fv]').forEach((x) => { x.hidden = x.dataset.fv !== formView; });
+  });
+}
+const toggle = () => `<div class="pg-tgl" role="group" aria-label="Games shown">${[['l', 'Last 10'], ['m', 'Season']].map(([k, l]) => `<button type="button" data-fvset="${k}" aria-pressed="${formView === k}">${l}</button>`).join('')}</div>`;
+
 /** "Puck drops at 3:00 PM MST." or, once the start time has passed, that it's about to. */
 export function pregameDek(game, now = Date.now()) {
   const start = Date.parse(game.startTimeUTC);
@@ -65,12 +80,14 @@ function winCard(game, pg, c) {
 }
 
 /** The rows of the tale of the tape: [group, [label, sub, value(side), format, rank(side), lowerIsBetter]]. */
-function tapeRows(game, pg) {
+function tapeRows(game, pg, src = 'm') {
   const T = pg.teams;
   const pv = game.preview ?? {};
-  const m = (k) => [(s) => T?.[s]?.m?.[k]?.v, (s) => T?.[s]?.m?.[k]?.rank];
-  const nhl = (k) => [(s) => pv[s]?.[k], (s) => pv[s]?.[`${k}Rank`]];
-  const st = (s) => T?.[s]?.starter;
+  const last = src === 'l';
+  const m = (k) => [(s) => T?.[s]?.[src]?.[k]?.v, (s) => T?.[s]?.[src]?.[k]?.rank];
+  // NHL right-rail numbers and the starter are season-long; the Last 10 view leaves those rows out.
+  const nhl = (k) => (last ? [() => null, () => null] : [(s) => pv[s]?.[k], (s) => pv[s]?.[`${k}Rank`]]);
+  const st = (s) => (last ? null : T?.[s]?.starter);
   return [
     ['Play driving', [
       ['Momentum share', 'share of the push, goals left out', ...m('momShare'), (v) => pct(v, 1)],
@@ -96,7 +113,7 @@ function tapeRows(game, pg) {
   ];
 }
 
-function tape(game, pg, c) {
+function tape(game, pg, c, src = 'm') {
   const of = pg.teams?.of ?? 32;
   const row = ([label, sub, val, rank, fmt, lower, ofFn]) => {
     const a = val('away');
@@ -115,19 +132,19 @@ function tape(game, pg, c) {
       <div class="pg-v h">${fmt(h)}<small>${rk('home')}</small></div>
     </div>`;
   };
-  const groups = tapeRows(game, pg).map(([g, rows]) => {
+  const groups = tapeRows(game, pg, src).map(([g, rows]) => {
     const html = rows.map(row).join('');
     return html ? `<div class="pg-tg">${esc(g)}</div>${html}` : '';
   }).join('');
   const pv = game.preview ?? {};
-  const formRow = pv.away?.results?.length && pv.home?.results?.length ? `<div class="pg-tg">Form</div>
+  const formRow = src === 'm' && pv.away?.results?.length && pv.home?.results?.length ? `<div class="pg-tg">Form</div>
     <div class="pg-tr pg-formrow"><div class="pg-v">${esc(pv.away.last10 ?? '')}</div><div class="pg-fa">${form(pv.away.results)}</div>
       <div class="pg-lab">Last 10<small>newest first${pv.away.streak ? ` · ${esc(game.away.abbrev)} ${esc(streakLabel(pv.away))}, ${esc(game.home.abbrev)} ${esc(streakLabel(pv.home))}` : ''}</small></div>
       <div class="pg-fh">${form(pv.home.results)}</div><div class="pg-v h">${esc(pv.home.last10 ?? '')}</div></div>` : '';
   if (!groups && !formRow) return '';
   const chip = (s) => `<span class="pg-chip" style="background:${c[s]};color:${onColor(c[s])}">${esc(game[s].abbrev)}</span>`;
   return `<div class="b-card pg-card"><h2>Tale of the tape</h2>
-    <div class="pg-tr pg-thead"><div>${chip('away')}</div><div></div><div class="pg-lab"><small>Season to date. Bars show league rank.</small></div><div></div><div class="h">${chip('home')}</div></div>
+    <div class="pg-tr pg-thead"><div>${chip('away')}</div><div></div><div class="pg-lab"><small>${src === 'l' ? 'Last 10 games. Bars show rank among every team\u2019s last 10.' : 'Season to date. Bars show league rank.'}</small></div><div></div><div class="h">${chip('home')}</div></div>
     ${groups}${formRow}
   </div>`;
 }
@@ -205,12 +222,81 @@ function scoutCard(game, pg, c, side) {
   </div>`;
 }
 
+const FORM_ROWS = [
+  ['Momentum share', 'momShare', (v) => pct(v, 1)],
+  ['Shot attempt share', 'satShare', (v) => pct(v, 1)],
+  ['Expected goals a game', 'xgPg', (v) => v.toFixed(2)],
+  ['Finishing', 'finish', (v) => signed(v, 2)],
+  ['Team saves above expected', 'saveAbove', (v) => signed(v, 2)],
+];
+const RECORD = (rs) => `${rs.filter((r) => r === 'W').length}-${rs.filter((r) => r === 'L').length}-${rs.filter((r) => r === 'OTL').length}`;
+
+/** Where each team is hot or not: headline numbers over the last 10 games (with how far each rank moved from the season) or the season. */
+function formRows(game, pg, c, src) {
+  const T = pg.teams;
+  const of = T?.of ?? 32;
+  return FORM_ROWS.map(([label, k, fmt]) => {
+    const a = T?.away?.[src]?.[k];
+    const h = T?.home?.[src]?.[k];
+    if (!a || !h) return '';
+    const edge = a.v === h.v ? null : a.v > h.v ? 'away' : 'home';
+    const w = (r) => 6 + (94 * (of - r)) / Math.max(1, of - 1);
+    const move = (s) => {
+      const d = src === 'l' ? (T[s].m?.[k]?.rank ?? 0) - T[s].l[k].rank : 0;
+      return Math.abs(d) >= 5 ? `<em class="pg-mv ${d > 0 ? 'up' : 'dn'}" title="${d > 0 ? 'Up' : 'Down'} ${Math.abs(d)} places from the season rank">${d > 0 ? '▲' : '▼'}${Math.abs(d)}</em>` : '';
+    };
+    return `<div class="pg-tr">
+      <div class="pg-v">${fmt(a.v)}<small>${rankTag(a.rank, of)}${move('away')}</small></div>
+      <div class="pg-tb a${edge === 'away' ? ' edge' : ''}"><i style="width:${w(a.rank)}%;background:${c.away}"></i></div>
+      <div class="pg-lab">${esc(label)}</div>
+      <div class="pg-tb${edge === 'home' ? ' edge' : ''}"><i style="width:${w(h.rank)}%;background:${c.home}"></i></div>
+      <div class="pg-v h">${fmt(h.v)}<small>${rankTag(h.rank, of)}${move('home')}</small></div>
+    </div>`;
+  }).join('');
+}
+
+/** The card right under the preview: Last 10 (default) or Season, the headline numbers, and each team's last 10 results. */
+export function formCard(game, c) {
+  const pg = game.pregame ?? {};
+  const rows = (src) => formRows(game, pg, c, src);
+  if (!rows('l') && !rows('m')) return '';
+  const res = pg.results ?? {};
+  const chip = (s) => `<span class="pg-chip" style="background:${c[s]};color:${onColor(c[s])}">${esc(game[s].abbrev)}</span>`;
+  const head = (note) => `<div class="pg-tr pg-thead"><div>${chip('away')}</div><div></div><div class="pg-lab"><small>${note}</small></div><div></div><div class="h">${chip('home')}</div></div>`;
+  const dots = SIDES.every((s) => res[s]?.length) ? `<div class="pg-formrow2">${SIDES.map((s) => `<div><small>${esc(game[s].abbrev)} last 10: ${RECORD(res[s])}</small>${form(res[s])}</div>`).join('')}</div>` : '';
+  return `<div class="b-card pg-card pg-formcard"><h2>How they’re playing</h2>${toggle()}
+    ${fv('l', head('Last 10 games. Bars show rank among every team’s last 10; ▲▼ is the move from the season rank.') + rows('l'))}
+    ${fv('m', head('Season to date. Bars show league rank.') + rows('m'))}
+    ${dots}
+  </div>`;
+}
+
+const bars = (v = []) => `<span class="pg-l5" title="Last 5 game ratings, oldest first">${v.map((x) => `<i style="height:${Math.max(12, Math.min(100, ((x - 2) / 8) * 100))}%"></i>`).join('')}</span>`;
+function watchList(game, pg, c, side) {
+  const T = pg.teams?.[side];
+  const list = [...(T?.goalieWatch ? [T.goalieWatch] : []), ...(T?.watch ?? [])];
+  if (!list.length) return '';
+  const why = { hot: (p) => `Last 5 games avg ${p.l5avg.toFixed(1)} vs ${p.early.toFixed(1)} before`, cold: (p) => `Last 5 games avg ${p.l5avg.toFixed(1)} vs ${p.early.toFixed(1)} before`, top: () => 'One of the team’s top skaters by momentum', starter: (p) => [p.gsax == null ? '' : `${signed(p.gsax)} GSAx this season`, p.l5avg == null ? '' : `last 5 starts avg ${p.l5avg.toFixed(1)} vs ${p.early.toFixed(1)} before`].filter(Boolean).join(' · ') };
+  const hotChip = (p) => (p.flag === 'hot' ? `<span class="hh hot">🔥 ${signed(p.dev, 1)}</span>` : p.flag === 'cold' ? `<span class="hh cold">🧊 ${signed(p.dev, 1)}</span>` : '');
+  const chip = (p) => (p.pos === 'G' ? `<span class="pg-start">${p.confirmed ? 'Confirmed starter' : 'Probable starter'}</span> ${hotChip(p)}` : hotChip(p));
+  return `<div class="b-card pg-card pg-watch" style="--team:${c[side]}"><h2>Players to watch · ${esc(game[side].abbrev)}</h2>
+    ${list.map((p) => `<div class="pg-pl"><div><b>${esc(p.name)}</b> <span class="muted">${esc(p.pos)}</span> ${chip(p)}<small>${esc(p.flag && p.why === 'top' ? why.hot(p) : why[p.why](p))}</small></div>${bars(p.l5)}<div class="pg-st">${p.pos === 'G' ? `${p.gsax == null ? '-' : signed(p.gsax)}<small>GSAx</small>` : `${p.momPg.toFixed(1)}<small>MOM/g</small>`}</div></div>`).join('')}
+  </div>`;
+}
+
+/** Players to watch: hot skaters first, then top skaters, then a cold one, for each team. Empty once the game is over. */
+export function watchCards(game, c) {
+  const pg = game.pregame ?? {};
+  const html = SIDES.map((s) => watchList(game, pg, c, s)).join('');
+  return html ? `<div class="pg"><div class="pg-duo">${html}</div></div>` : '';
+}
+
 /** The pregame cards: win chance, tale of the tape, then a scouting card per team. */
 export function pregameCards(game, c) {
   const pg = game.pregame ?? {};
   return `<div class="pg">
     ${winCard(game, pg, c)}
-    ${tape(game, pg, c)}
+    ${fv('l', tape(game, pg, c, 'l'))}${fv('m', tape(game, pg, c, 'm'))}
     <div class="pg-duo">${scoutCard(game, pg, c, 'away')}${scoutCard(game, pg, c, 'home')}</div>
   </div>`;
 }

@@ -4,7 +4,7 @@
 import { esc } from './core.js';
 import { hero } from './d2-broadcast.js';
 import { colors, header } from './d6-story.js';
-import { pregameDek, pregameCards } from './d6-pregame.js';
+import { pregameDek, pregameCards, formCard, watchCards } from './d6-pregame.js';
 import { previewStory } from '../src/gameStory.js';
 import { storyColumns } from './d6-storycols.js';
 
@@ -13,7 +13,8 @@ function preview(game, c, dek) {
   const story = game.status.state === 'pre' ? previewStory(game) : null;
   if (!story) return `<div class="st-lede"><h1>${esc(game.away.commonName)} at ${esc(game.home.commonName)}</h1>${dek.map((d) => `<p>${esc(d)}</p>`).join('')}</div>${pregameCards(game, c)}`;
   return `<div class="st-lede"><h1>${esc(story.headline)}</h1>${dek.map((d) => `<p>${esc(d)}</p>`).join('')}</div>
-    ${storyColumns(story, { articleTitle: 'Preview', cardsTitle: 'Storylines to watch', cardsTab: 'Storylines', extra: [{ id: 'matchup', tab: 'Matchup', html: pregameCards(game, c) }] })}`;
+    ${storyColumns(story, { articleTitle: 'Preview', cardsTitle: 'Storylines to watch', cardsTab: 'Storylines', extra: [{ id: 'matchup', tab: 'Matchup', html: pregameCards(game, c) }] })}
+    <div class="pg pg-below">${formCard(game, c)}</div>${watchCards(game, c)}`;
 }
 
 export default {
