@@ -449,3 +449,11 @@ body.pc-page { --page: #0a0e17; --ink: #e8edf5; --mute: #8b95a7; --line: #1f2937
 .qs-col:hover i, .qs-col:focus i { opacity: 1; outline: 2px solid #e5e7eb; }
 .qs-avg { position: absolute; left: 0; right: 0; top: 18px; bottom: 24px; pointer-events: none; z-index: 2; }
 .qs-avg u { position: absolute; left: 0; right: 0; border-top: 2px dashed #8b95a7; }
+/* Season-length lists (more than 26 starts): thin bars, no per-bar text, fits the page width */
+.qs-dense .qs-plot { min-width: 0; gap: 2px; }
+.qs-dense .qs-col { min-width: 0; }
+.qs-dense .qs-bar { margin-top: 4px; }
+.qs-dense .qs-bar b, .qs-dense .qs-col > span { display: none; }
+.qs-dense .qs-bar i { border-radius: 2px 2px 0 0; }
+.qs-dense .qs-avg { top: 4px; bottom: 0; }
+.qs-hint { margin: 6px 0 0; font-size: 11px; color: #8b95a7; }
