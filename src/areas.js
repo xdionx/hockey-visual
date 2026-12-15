@@ -28,6 +28,7 @@ export const GOALIE_OUT_COST = [-3, -1.5]; // goals below an average goalie on t
 export function areaBase(total, { win = false } = {}) {
   const sk = Object.values(total?.players ?? {}).filter((p) => p.p !== 'G' && p.pen != null);
   const gk = Object.values(total?.players ?? {}).filter((p) => p.p === 'G' && p.psa != null);
+  const gkN = gk.filter((p) => p.nsa != null);
   const byPos = (f) => sk.filter(f);
   const vol = (rows) => (sum(rows, 'sat') ? sum(rows, 'sog') / sum(rows, 'sat') : null);
   const centers = byPos((p) => p.p === 'C');
@@ -48,6 +49,9 @@ export function areaBase(total, { win = false } = {}) {
     fo: fo ? sum(centers, 'fw') / fo : null,
     outRate: sum(gk, 'osa') ? sum(gk, 'oga') / sum(gk, 'osa') : null, // goals per shot outside the plate
     inRate: sum(gk, 'psa') ? sum(gk, 'pga') / sum(gk, 'psa') : null,
+    // Net front (inner plate) and outer plate goal rates; only from goalies whose season file has the split (v17).
+    netRate: sum(gkN, 'nsa') ? sum(gkN, 'nga') / sum(gkN, 'nsa') : null,
+    outerRate: sum(gkN, 'psa') - sum(gkN, 'nsa') > 0 ? (sum(gkN, 'pga') - sum(gkN, 'nga')) / (sum(gkN, 'psa') - sum(gkN, 'nsa')) : null,
     giveF: sum(byPos((p) => p.p !== 'D'), 'gv') / Math.max(1, sum(byPos((p) => p.p !== 'D'), 'gp')),
     giveD: sum(byPos((p) => isD(p.p)), 'gv') / Math.max(1, sum(byPos((p) => isD(p.p)), 'gp')),
   };

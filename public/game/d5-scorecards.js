@@ -419,7 +419,7 @@ function starPanel(game, c, p, i) {
   const m = p.momentumParts;
   const mpos = m?.pos ?? 0, mneg = Math.abs(m?.neg ?? 0);
   return `<div class="ss-panel ${MEDAL[i][0]}" data-panel="${i}" hidden><div class="ss-col"><h4>How the score adds up</h4>${rows}${total}</div>
-    <div class="ss-col">${grp('Shooting and playmaking', [[p.attempts ?? '—', 'ATTEMPTS'], [p.sog, 'ON GOAL'], [p.homePlate ?? 0, 'FROM HOME PLATE']])}
+    <div class="ss-col">${grp('Shooting and playmaking', [[p.attempts ?? '—', 'ATTEMPTS'], [p.sog, 'ON GOAL'], [p.netFront ?? 0, 'NET FRONT'], [(p.homePlate ?? 0) - (p.netFront ?? 0), 'OUTER PLATE']])}
       ${grp('Defense and puck care', [[p.blocks, 'BLOCKS'], [`${p.takeaways}/${p.giveaways}`, 'TAKE / GIVE'], [p.hits, 'HITS']])}
       ${grp('Game flow', [[signed(p.plusMinus), '+/-'], [p.shifts, 'SHIFTS'], [`${p.penaltiesDrawn}/${p.penaltiesTaken}`, 'PEN DRAWN / TAKEN']])}
       ${faceoffLine(p) ? grp('Faceoffs', [[faceoffLine(p).text, 'WON / TAKEN'], [faceoffLine(p).pct, 'WIN %']]) : ''}</div>

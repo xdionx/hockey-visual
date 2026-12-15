@@ -41,10 +41,11 @@ import { tierOf } from './impact.js';
 //  scripts/update-data.js re-rates old box score goalies from these lines with refreshGoalies.)
 // 14: power-play shots and goals count less in momentum (ppShotMult 0.55, ppGoalMult 0.35).
 // 15: goalie season rating from goals saved above expected per game (GOALIE_SEASON_BASE/SLOPE), not the game ratings.
+// 17: goalie net-front shots and goals (nsa, nga: the inner plate, a subset of psa / pga) so the goalie card splits net front from outer plate.
 // 16: empty-net goals and assists (eg, ea1, ea2 on player lines) count less in the rating's Scoring part (refreshEmptyNet).
 // (No bump for the measured block credit, forwards 0.037 / defensemen 0.047 (2026-12-08): the lines don't change, ratings are
 //  re-read from the box scores every run, and scripts/update-data.js re-rates old box scores with refreshBlocks.)
-export const SEASON_VERSION = 16;
+export const SEASON_VERSION = 17;
 
 /**
  * Goalie season rating: 7.3 + 2.0 x goals saved above expected per rated game. A goalie's single games swing far more
@@ -241,7 +242,7 @@ export function fromPbp(pbp) {
     const team = teamOf.get(d.goalieInNetId);
     if (team != null && starters[team] == null) starters[team] = d.goalieInNetId;
     // Shots against and goals on them (every shot with a goalie in net, shootouts left out) for quality starts.
-    const f = faced.get(d.goalieInNetId) ?? { sa: 0, sg: 0, psa: 0, pga: 0, osa: 0, oga: 0, sf: 0 };
+    const f = faced.get(d.goalieInNetId) ?? { sa: 0, sg: 0, psa: 0, pga: 0, nsa: 0, nga: 0, osa: 0, oga: 0, sf: 0 };
     f.sa++;
     if (e.typeDescKey === 'goal') f.sg++;
     faced.set(d.goalieInNetId, f);
@@ -252,6 +253,7 @@ export function fromPbp(pbp) {
     const inside = area === 'inner' || area === 'outer';
     const goal = e.typeDescKey === 'goal';
     f[inside ? 'psa' : 'osa']++;
+    if (area === 'inner') { f.nsa++; if (goal) f.nga++; }
     if (goal) { f[inside ? 'pga' : 'oga']++; if (!inside && p < SOFT_XG) f.sf++; }
     const g = gk.get(d.goalieInNetId) ?? { ga: 0, xga: 0 };
     g.xga += ctxXg.get(e) ?? p;
@@ -262,8 +264,8 @@ export function fromPbp(pbp) {
     const base = { id: r.playerId, name: `${t(r.firstName)} ${t(r.lastName)}`.trim(), team: abbrev[r.teamId] ?? '', pos: r.positionCode };
     if (r.positionCode === 'G') {
       const g = gk.get(r.playerId) ?? { ga: 0, xga: 0 };
-      const f = faced.get(r.playerId) ?? { sa: 0, sg: 0, psa: 0, pga: 0, osa: 0, oga: 0, sf: 0 };
-      return { ...base, toi: null, ga: g.ga, xga: Math.round(g.xga * 100) / 100, sa: f.sa, sg: f.sg, psa: f.psa, pga: f.pga, osa: f.osa, oga: f.oga, sf: f.sf, st: starters[r.teamId] === r.playerId ? 1 : 0 };
+      const f = faced.get(r.playerId) ?? { sa: 0, sg: 0, psa: 0, pga: 0, nsa: 0, nga: 0, osa: 0, oga: 0, sf: 0 };
+      return { ...base, toi: null, ga: g.ga, xga: Math.round(g.xga * 100) / 100, sa: f.sa, sg: f.sg, psa: f.psa, pga: f.pga, nsa: f.nsa, nga: f.nga, osa: f.osa, oga: f.oga, sf: f.sf, st: starters[r.teamId] === r.playerId ? 1 : 0 };
     }
     const m = momentum[r.playerId];
     const a = att.get(r.playerId) ?? { sat: 0, sog: 0, xg: 0, xgg: 0 };
@@ -342,7 +344,7 @@ export function addGame(total, lines, game = null) {
       if (l.sa != null) {
         p.sa = (p.sa ?? 0) + l.sa;
         p.sg = (p.sg ?? 0) + (l.sg ?? 0);
-        if (l.psa != null) for (const k of ['psa', 'pga', 'osa', 'oga', 'sf']) p[k] = (p[k] ?? 0) + (l[k] ?? 0);
+        if (l.psa != null) for (const k of ['psa', 'pga', 'nsa', 'nga', 'osa', 'oga', 'sf']) p[k] = (p[k] ?? 0) + (l[k] ?? 0);
         if (l.st) (p.q ??= []).push([l.sa, l.sg ?? 0]); // one [shots against, goals against] per start
       }
     }
@@ -364,7 +366,7 @@ export function addGame(total, lines, game = null) {
 export const RECENT_GAMES = 10;
 export const recentFile = (season) => `${season}-recent.json`;
 export const emptyRecent = (season) => ({ season: Number(season), v: 1, names: {}, teams: {} });
-const LINE_KEYS = ['id', 'pos', 'mom', 'mp', 'mn', 'sat', 'sog', 'xg', 'xgg', 'g', 'a1', 'a2', 'toi', 'ga', 'xga', 'sa', 'sg', 'st', 'pen', 'pd', 'pim', 'gv', 'tk', 'fw', 'fl', 'psa', 'pga', 'osa', 'oga', 'sf', 'rating'];
+const LINE_KEYS = ['id', 'pos', 'mom', 'mp', 'mn', 'sat', 'sog', 'xg', 'xgg', 'g', 'a1', 'a2', 'toi', 'ga', 'xga', 'sa', 'sg', 'st', 'pen', 'pd', 'pim', 'gv', 'tk', 'fw', 'fl', 'psa', 'pga', 'nsa', 'nga', 'osa', 'oga', 'sf', 'rating'];
 
 /** Adds one game's lines (as given to addGame) to each team's list, keeping its latest RECENT_GAMES games. */
 export function addRecent(recent, lines, n) {

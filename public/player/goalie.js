@@ -48,7 +48,7 @@ function bundle(ours, now, starts, n) {
   return {
     last: false, label: 'season to date', n: ours?.qsStarts ?? ours?.starts ?? 0, sa, ga: ours?.ga ?? 0, xga: ours?.xgaAvg ?? 0, gsax: ours?.gsax ?? 0,
     sv: r.sa ? 1 - (r.sg ?? 0) / r.sa : now?.savePct ?? null, expSv: sa ? 1 - (ours?.xgaAvg ?? 0) / sa : null,
-    qs: ours?.qs, hasPlate, inSa: r.psa, inGa: r.pga, outSa: r.osa, outGa: r.oga, soft: r.sf, so: now?.shutouts ?? null, bad: null,
+    qs: ours?.qs, hasPlate, netSa: r.nsa, netGa: r.nga, inSa: r.psa, inGa: r.pga, outSa: r.osa, outGa: r.oga, soft: r.sf, so: now?.shutouts ?? null, bad: null,
   };
 }
 
@@ -117,9 +117,18 @@ function shotMap(starts) {
     <text x="${px}" y="${py}" text-anchor="middle" style="fill:${BLUE};font-size:13px;font-weight:700">HOME PLATE</text>${saves}${goals}</svg>`;
 }
 
-function zoneChart(b, inRate, outRate) {
-  const zs = [['Inside plate', b.inSa, b.inGa, inRate], ['Outside plate', b.outSa, b.outGa, outRate]];
-  return `<svg viewBox="0 0 440 120" role="img" aria-label="Save percentage inside and outside the home plate against the league">${zs.map(([l, sa, ga, rt], i) => {
+/** The areas the card splits saves into: net front, outer plate, perimeter. Falls back to inside / outside the plate when the season file or league has no net-front split yet. */
+function areaRows(b, lg) {
+  if (b.netSa == null || lg.netRate == null || lg.outerRate == null) {
+    return [['Inside plate', b.inSa, b.inGa, lg.inRate, 'Inside the home plate'], ['Outside plate', b.outSa, b.outGa, lg.outRate, 'Outside the home plate']];
+  }
+  return [['Net front', b.netSa, b.netGa, lg.netRate], ['Outer plate', b.inSa - b.netSa, b.inGa - b.netGa, lg.outerRate], ['Perimeter', b.outSa, b.outGa, lg.outRate]];
+}
+
+function zoneChart(b, lg) {
+  const zs = areaRows(b, lg);
+  return `<svg viewBox="0 0 440 ${zs.length * 50 + 20}" role="img" aria-label="Save percentage inside and outside the home plate against the league">${zs.map(([l, sa, ga, rt], i) => {
+    if (!sa) return `<text class="gc-v" x="4" y="${18 + i * 50 + 11}">${l}: no shots</text>`;
     const s = 1 - ga / sa, base = 1 - rt, lo = 0.7, sx = (v) => 110 + ((v - lo) / (1 - lo)) * 300, y = 18 + i * 50;
     return `<text class="gc-v" x="4" y="${y + 11}">${l}</text><rect x="110" y="${y}" width="300" height="14" rx="7" fill="#1a2740"/><rect x="110" y="${y}" width="${Math.max(0, sx(s) - 110)}" height="14" rx="7" fill="${s >= base ? UP : DOWN}"/>
       <line x1="${sx(base)}" x2="${sx(base)}" y1="${y - 5}" y2="${y + 19}" stroke="#fff" stroke-width="2"/><text class="gc-v" x="${sx(s) - 36}" y="${y + 11}" style="fill:#04101a">${sv3(s)}</text><text x="${sx(base) + 6}" y="${y + 31}">NHL AVG ${sv3(base)}</text>`;
@@ -247,12 +256,13 @@ export function goalieSections(ctx) {
     <div class="gc-cols"${playoffs ? ' style="grid-template-columns:1fr"' : ''}>${playoffs ? '' : `<div><h3 class="pc-sub">Shots against him${shots ? ` <small>${shots.length} starts</small>` : ''}</h3>${fig(shotMap(shots))}
       <div class="gc-legend"><span><i style="background:#8b95a7"></i>Save</span><span><i style="background:${DOWN}"></i>Goal (tap to watch)</span><span><i class="ring"></i>Perimeter goal: outside the plate, under 6%</span></div></div>`}
     <div>${b.inSa != null && b.inSa + b.outSa > 0 ? `<div class="pq-grid pc-grid">${[
-      tile('Inside plate SV%', sv3(1 - b.inGa / b.inSa), `${b.inGa} goals on ${b.inSa} · NHL AVG ${sv3(1 - lg.inRate)}`, cls(inVs)),
-      tile('Outside plate SV%', sv3(1 - b.outGa / b.outSa), `${b.outGa} goals on ${b.outSa} · NHL AVG ${sv3(1 - lg.outRate)}`, cls(outVs)),
-      tile('Inside vs avg', sg(inVs), 'goals', cls(inVs)), tile('Outside vs avg', sg(outVs), 'goals', cls(outVs)),
+      ...areaRows(b, lg).flatMap(([l, sa, ga, rt]) => {
+        const vs = sa ? zoneVs(sa, ga, rt) : null;
+        return [tile(`${l} SV%`, sa ? sv3(1 - ga / sa) : '–', `${ga} goals on ${sa} · NHL AVG ${sv3(1 - rt)}`, cls(vs)), tile(`${l} vs avg`, sa ? sg(vs) : '–', 'goals', cls(vs))];
+      }),
       tile('Perimeter goals', b.soft ?? 0, b.n ? `${((b.soft ?? 0) / b.n).toFixed(2)} per start` : '', (b.soft ?? 0) >= nStarts * 0.5 ? 'down' : ''),
-      tile('Shots inside plate', fmt.pct(b.inSa / b.sa, 0), 'share of shots faced'),
-    ].join('')}</div><h3 class="pc-sub">Save % against the NHL AVG, by area</h3>${fig(zoneChart(b, lg.inRate, lg.outRate))}<p class="pq-note">White tick = NHL AVG save % on shots from that area. Home plate = the slot (8 ft either side of the net at the goal line, widening to 19 ft, out to the top of the circles).</p>`
+      b.netSa != null && lg.netRate != null ? tile('Shots at net front', fmt.pct(b.netSa / b.sa, 0), 'share of shots faced') : tile('Shots inside plate', fmt.pct(b.inSa / b.sa, 0), 'share of shots faced'),
+    ].join('')}</div><h3 class="pc-sub">Save % against the NHL AVG, by area</h3>${fig(zoneChart(b, lg))}<p class="pq-note">White tick = NHL AVG save % on shots from that area. Net front = inside the home plate within 10 ft of the goal line. Outer plate = the rest of the plate, out to the top of the circles. Perimeter = everything else.</p>`
       : unavailable(playoffs ? 'Shot areas and the shot map are built for regular seasons.' : rowHasPlate || b.last ? 'No shots in this stretch.' : 'Shot areas are not built for this season yet; they fill in as the backfill rebuilds it.')}</div></div>`));
   // 4 Consistency
   const lgQs = lg.lgQsPct != null ? `NHL AVG ${fmt.pct(lg.lgQsPct, 0)}` : '';

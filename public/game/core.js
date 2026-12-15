@@ -446,7 +446,8 @@ export const GS_PARTS = [
  */
 const rect = (x1, x2, y1, y2) => [[x1, y1], [x2, y1], [x2, y2], [x1, y2]];
 export const ZONES = [
-  ['home-plate', 'Home plate', [[89, -8], [69, -19], [54, -19], [54, 19], [69, 19], [89, 8]], [68.5, 0], true],
+  ['net-front', 'Net front', [[89, -8], [79, -11.5], [79, 11.5], [89, 8]], [84, 0], false],
+  ['outer-plate', 'Outer plate', [[79, -11.5], [69, -19], [54, -19], [54, 19], [69, 19], [79, 11.5]], [66.5, 0], true],
   ['side-left', 'Left side', [[54, 19], [69, 19], [89, 8], [89, 42.5], [54, 42.5]], [68, 32], true],
   ['side-right', 'Right side', [[54, -19], [69, -19], [89, -8], [89, -42.5], [54, -42.5]], [68, -32], true],
   ['point-left', 'Left point', rect(25, 54, 0, 42.5), [39.5, 21], true],
@@ -468,7 +469,7 @@ export function zoneOf(team, x, y) {
   const side = (team === 'home' ? y : -y) >= 0 ? 'left' : 'right';
   if (dx < 0) return 'behind-net';
   if (dx > 64) return 'outside';
-  if (inHomePlate(89 - dx, y)) return 'home-plate';
+  if (inHomePlate(89 - dx, y)) return dx <= 10 ? 'net-front' : 'outer-plate';
   if (dx > 35) return `point-${side}`;
   return `side-${side}`;
 }
@@ -478,6 +479,7 @@ export function upgradeShots(game) {
   for (const s of game?.shots ?? []) {
     s.zone = zoneOf(s.team, s.x, s.y);
     s.homePlate = inHomePlate(s.x, s.y);
+    s.netFront = s.homePlate && Math.abs(s.x) >= 79;
   }
   return game;
 }

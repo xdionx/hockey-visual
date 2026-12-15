@@ -79,3 +79,10 @@ test('goalie table ranks every stat among the goalies shown, with NHL averages',
   assert.equal(g1.rating, 6);
   assert.ok(t.avg.sv > 0.85 && t.avg.inSv != null && t.avg.qsPct != null);
 });
+
+test('summarize splits net front from the rest of the plate', async () => {
+  const { summarize } = await import('../src/goalieCard.js');
+  const shot = (inside, net, goal) => ({ inside, net, goal, soft: false });
+  const a = summarize([{ sa: 3, ga: 1, xga: 1, gsax: 0, qs: 0, shots: [shot(true, true, true), shot(true, false, false), shot(false, false, false)] }]);
+  assert.deepEqual([a.netSa, a.netGa, a.inSa, a.outSa], [1, 1, 2, 1]);
+});
