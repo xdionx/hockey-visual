@@ -336,8 +336,8 @@ function index() {
   document.title = 'Teams · NHL Scores';
   root.style.setProperty('--team', '#e11d48');
   const sgn = (n) => (n > 0 ? `+${n}` : `${n}`);
-  const stat = (k, v, cls = '') => `<span><i>${k}</i><b class="${cls}">${esc(v ?? '–')}</b></span>`;
-  const tile = (t) => `<a class="t-ic" href="team.html?t=${esc(t.a)}" style="--team:${teamColor(t.a)}">${logo(t, 't-ic-logo', true)}<span><b>${esc(t.name)}</b><small>${t.w}-${t.l}-${t.otl} · ${t.pts} pts · ${ord(t.confSeq)} in conf</small><span class="t-ic-st">${stat('Streak', t.strk, /^W/.test(t.strk || '') ? 't-good' : /^[LO]/.test(t.strk || '') ? 't-bad' : '')}${stat('L10', t.l10)}${stat('Diff', t.diff == null ? null : sgn(t.diff), t.diff > 0 ? 't-good' : t.diff < 0 ? 't-bad' : '')}${stat('MOM%', t.metrics.share.r ? ordinal(t.metrics.share.r) : null)}</span></span></a>`;
+  const stat = (k, v, cls = '', x = '') => `<span class="${x}"><i>${k}</i><b class="${cls}">${esc(v ?? '–')}</b></span>`;
+  const tile = (t) => `<a class="t-ic" href="team.html?t=${esc(t.a)}" style="--team:${teamColor(t.a)}">${logo(t, 't-ic-logo', true)}<span><b><span class="t-ic-n">${esc(t.name)}</span><span class="t-ic-ab">${esc(t.a)}</span></b><small>${t.w}-${t.l}-${t.otl} · ${t.pts} pts<span class="t-ic-x"> · ${ord(t.confSeq)} in conf</span></small><span class="t-ic-st">${stat('Streak', t.strk, /^W/.test(t.strk || '') ? 't-good' : /^[LO]/.test(t.strk || '') ? 't-bad' : '')}${stat('L10', t.l10)}${stat('Diff', t.diff == null ? null : sgn(t.diff), t.diff > 0 ? 't-good' : t.diff < 0 ? 't-bad' : '', 't-ic-x')}${stat('MOM%', t.metrics.share.r ? ordinal(t.metrics.share.r) : null, '', 't-ic-x')}</span></span></a>`;
   root.innerHTML = `<h2 class="t-ih">Teams <small>A to Z by conference, tap one for its page</small></h2><div class="t-conf">${[['E', 'Eastern'], ['W', 'Western']].map(([c, n]) => `<div><h3 class="t-ch">${n} Conference</h3><div class="t-index">${all.filter((t) => t.conf === c).sort(byName).map(tile).join('')}</div></div>`).join('')}</div>`;
 }
 const ordinal = (n) => ord(n);
