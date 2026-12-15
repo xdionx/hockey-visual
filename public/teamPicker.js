@@ -37,10 +37,11 @@ export async function openTeamPicker({ teams, current = '', all = null, title = 
     document.body.append(dlg);
   }
   dlg._onPick = onPick;
-  const sorted = [...teams].sort((x, y) => x.a.localeCompare(y.a));
+  // Optional t.group (e.g. conference): teams are listed A to Z inside each group, under a heading. Without it, one A to Z list.
+  const sorted = [...teams].sort((x, y) => (x.group || '').localeCompare(y.group || '') || x.a.localeCompare(y.a));
   const item = (t) => `<a href="#" data-tp="${esc(t.a)}" class="tp-i${t.a === current ? ' tp-cur' : ''}" style="--team:${esc(color(t.a))}"${t.a === current ? ' aria-current="true"' : ''}>${tpLogo(t.a)}<b>${esc(t.a)}</b>${t.sub ? `<small>${esc(t.sub)}</small>` : ''}</a>`;
   dlg.innerHTML = `<div class="tp-h"><b>${esc(title)}</b><button type="button" class="tp-x" aria-label="Close">&times;</button></div>
-    <div class="tp-g">${all ? `<a href="#" data-tp="" class="tp-i tp-all${current === '' ? ' tp-cur' : ''}"${current === '' ? ' aria-current="true"' : ''}><b>${esc(all)}</b></a>` : ''}${sorted.map(item).join('')}</div>`;
+    <div class="tp-g">${all ? `<a href="#" data-tp="" class="tp-i tp-all${current === '' ? ' tp-cur' : ''}"${current === '' ? ' aria-current="true"' : ''}><b>${esc(all)}</b></a>` : ''}${sorted.map((t, i) => (t.group && t.group !== sorted[i - 1]?.group ? `<div class="tp-gh">${esc(t.group)}</div>` : '') + item(t)).join('')}</div>`;
   dlg.querySelector('.tp-x').addEventListener('click', () => dlg.close());
   dlg.showModal();
   dlg.querySelector('.tp-cur')?.scrollIntoView({ block: 'center' });
