@@ -180,7 +180,7 @@ export function sat5v5(game) {
 }
 
 /** Team stats rows in the order Dion set (2026-12-10); hits, giveaways and takeaways stay in Period by period. */
-const STAT_ORDER = ['sog', 'sat', 'momentumControl', 'sat5', 'plate', 'xg', 'faceoffWinningPctg', 'ppTime', 'powerPlay', 'pim', 'blockedShots', 'shPct'];
+const STAT_ORDER = ['sog', 'sat', 'momentumControl', 'sat5', 'net', 'outer', 'xg', 'faceoffWinningPctg', 'ppTime', 'powerPlay', 'pim', 'blockedShots', 'shPct'];
 const DROP = new Set(['momentum', 'xShPct', 'hits', 'giveaways', 'takeaways']);
 export function teamStatRows(game) {
   const rows = [...(game.teamStats ?? [])];
@@ -189,12 +189,14 @@ export function teamStatRows(game) {
   if (shots.length) {
     const count = (f) => ({ away: shots.filter((x) => x.team === 'away' && f(x)).length, home: shots.filter((x) => x.team === 'home' && f(x)).length });
     const sat = count(() => true);
-    const plate = count((x) => x.homePlate);
+    const net = count((x) => x.netFront);
+    const outer = count((x) => x.homePlate && !x.netFront);
     const ev = sat5v5(game);
     const tot = ev.away + ev.home;
     if (!rows.some((s) => s.key === 'sat')) rows.push(pair('sat', 'SAT (shot attempts)', sat.away, sat.home));
     if (tot) rows.push(pair('sat5', '5v5 SAT%', (100 * ev.away) / tot, (100 * ev.home) / tot, (v) => `${v.toFixed(1)}%`));
-    rows.push(pair('plate', 'Home plate attempts', plate.away, plate.home));
+    rows.push(pair('net', 'Net front attempts', net.away, net.home));
+    rows.push(pair('outer', 'Outer plate attempts', outer.away, outer.home));
   }
   // Power play conversion rides along with the time: "2:20 (2/2)".
   const ppg = rows.find((s) => s.key === 'powerPlay');

@@ -334,12 +334,13 @@ function byTheNumbers(game, c, events) {
     const raw = s.awayNum >= s.homeNum ? 'away' : 'home';
     tiles.push(compareTile(game, c, label, s.away, s.home, s.awayNum, s.homeNum, { close, text: close ? words.close : words.win(top, raw) }, better));
   };
-  const plateGoals = shots.away.plateGoals + shots.home.plateGoals;
   const allGoals = shots.away.goals + shots.home.goals;
-  if (shots.away.plate + shots.home.plate) {
-    cmp('Home plate attempts', { key: 'plate', away: String(shots.away.plate), home: String(shots.home.plate), awayNum: shots.away.plate, homeNum: shots.home.plate }, 'more', {
-      close: `Even in the danger area · ${plateGoals} of ${allGoals} goals came from there`,
-      win: (s) => `${ab(s)} got to the net more · ${plateGoals} of ${allGoals} goals came from there`,
+  for (const [key, label, k, gk, near] of [['net', 'Net front attempts', 'net', 'netGoals', 'at the net'], ['outer', 'Outer plate attempts', 'outer', 'outerGoals', 'from the outer plate']]) {
+    const a = shots.away[k], h = shots.home[k], goals = shots.away[gk] + shots.home[gk];
+    if (!(a + h)) continue;
+    cmp(label, { key, away: String(a), home: String(h), awayNum: a, homeNum: h }, 'more', {
+      close: `Even ${near} · ${goals} of ${allGoals} goals came from there`,
+      win: (s) => `${ab(s)} had more attempts ${near} · ${goals} of ${allGoals} goals came from there`,
     });
   }
   const pp = stat('powerPlay');

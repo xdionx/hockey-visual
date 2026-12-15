@@ -40,7 +40,7 @@ export function leagueGoalies(total, minStarts = LEAGUE_MIN_STARTS) {
       rating: (r.rn ?? 0) >= 3 ? r.rt / r.rn : null, rated: r.rn ?? 0,
     });
   }
-  return { rows, lgQsPct: starts ? qs / starts : null, lgSv, rate, inRate: base.inRate, outRate: base.outRate };
+  return { rows, lgQsPct: starts ? qs / starts : null, lgSv, rate, inRate: base.inRate, outRate: base.outRate, netRate: base.netRate, outerRate: base.outerRate };
 }
 
 /** Where a value sits among the league's: { rank, of } (1 = best), higher or lower being better. Nulls are ignored. */
@@ -84,7 +84,7 @@ export function startFromGame(game, id, rate = 1, lgSv = null) {
     const goal = s.kind === 'goal';
     const inside = insidePlate(s.x, s.y);
     const soft = goal && !inside && p != null && p < SOFT_XG;
-    shots.push({ x: s.x, y: s.y, goal, inside, soft, p, type: s.shotType });
+    shots.push({ x: s.x, y: s.y, goal, inside, net: plateArea(s.x, s.y) === 'inner', soft, p, type: s.shotType });
     if (goal) {
       const sc = scoring.get(`${s.period}|${clock(s.time)}`);
       goals.push({ period: s.period, time: clock(s.time), x: s.x, y: s.y, p, inside, soft, type: s.shotType, scorer: sc?.scorer?.fullName ?? sc?.scorer?.name ?? null, clipId: sc?.highlightId ?? null, clipHref: sc?.highlight ?? null, shotType: s.shotType });
@@ -102,13 +102,14 @@ export function startFromGame(game, id, rate = 1, lgSv = null) {
 
 /** Totals for a list of starts (the card's All games / Last 10 numbers). */
 export function summarize(starts) {
-  const a = { n: starts.length, sa: 0, ga: 0, xga: 0, qs: 0, inSa: 0, inGa: 0, outSa: 0, outGa: 0, soft: 0, bad: 0, so: 0 };
+  const a = { n: starts.length, sa: 0, ga: 0, xga: 0, qs: 0, inSa: 0, inGa: 0, netSa: 0, netGa: 0, outSa: 0, outGa: 0, soft: 0, bad: 0, so: 0 };
   for (const s of starts) {
     a.sa += s.sa; a.ga += s.ga; a.xga += s.xga;
     if (s.qs) a.qs++;
     if (s.gsax <= -2) a.bad++;
     if (s.ga === 0) a.so++;
     for (const sh of s.shots) {
+      if (sh.net) { a.netSa++; if (sh.goal) a.netGa++; }
       if (sh.inside) { a.inSa++; if (sh.goal) a.inGa++; } else { a.outSa++; if (sh.goal) a.outGa++; }
       if (sh.soft) a.soft++;
     }
