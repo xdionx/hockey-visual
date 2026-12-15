@@ -335,7 +335,7 @@ export function rinkMarkup(home) {
       ${rinkSurface(home)}
       <path class="plate" d="M ${HOME_PLATE.map(([x, y]) => `${-x} ${-y}`).join(' L ')}"/>
       <path class="plate" d="M ${HOME_PLATE.map(([x, y]) => `${x} ${y}`).join(' L ')}"/>
-      <path class="plate-split" d="M -79 -11.5 L -79 11.5 M 79 -11.5 L 79 11.5"/>
+      <path class="plate-split" d="M -79 -13.5 L -79 13.5 M 79 -13.5 L 79 13.5"/>
     </g>
     <rect class="boards" x="-100" y="-42.5" width="200" height="85" rx="28" ry="28"/>`;
 }
@@ -446,8 +446,8 @@ export const GS_PARTS = [
  */
 const rect = (x1, x2, y1, y2) => [[x1, y1], [x2, y1], [x2, y2], [x1, y2]];
 export const ZONES = [
-  ['net-front', 'Net front', [[89, -8], [79, -11.5], [79, 11.5], [89, 8]], [84, 0], false],
-  ['outer-plate', 'Outer plate', [[79, -11.5], [69, -19], [54, -19], [54, 19], [69, 19], [79, 11.5]], [66.5, 0], true],
+  ['net-front', 'Net front', [[89, -8], [79, -13.5], [79, 13.5], [89, 8]], [84, 0], false],
+  ['outer-plate', 'Outer plate', [[79, -13.5], [69, -19], [54, -19], [54, 19], [69, 19], [79, 13.5]], [66.5, 0], true],
   ['side-left', 'Left side', [[54, 19], [69, 19], [89, 8], [89, 42.5], [54, 42.5]], [68, 32], true],
   ['side-right', 'Right side', [[54, -19], [69, -19], [89, -8], [89, -42.5], [54, -42.5]], [68, -32], true],
   ['point-left', 'Left point', rect(25, 54, 0, 42.5), [39.5, 21], true],
