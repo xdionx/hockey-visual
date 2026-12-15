@@ -29,7 +29,7 @@ const fig = (inner) => `<div class="gc-fig">${inner}</div>`;
 const day = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
 export const NAV = [['gc-res', 'Results'], ['gc-exp', 'Saves vs expected'], ['gc-loc', 'Shot location'], ['gc-con', 'Consistency'], ['gc-lg', 'NHL rank'], ['gc-pick', 'Starter quality'], ['gc-hist', 'History'], ['gc-last', 'Last 10 starts']];
-export const navHtml = () => `<nav class="gc-nav" aria-label="Sections">${NAV.map(([id, l]) => `<a href="#${id}">${l}</a>`).join('')}</nav>`;
+export const navHtml = (n = 0) => `<nav class="gc-nav" aria-label="Sections">${NAV.filter(([id]) => n || id !== 'gc-res').map(([id, l]) => `<a href="#${id}">${l}</a>`).join('')}</nav>`;
 
 /** The All games / Last 10 switch. */
 export const rangeToggle = (n) => `<div class="pc-type gc-range" role="group" aria-label="All games or last 10 starts">${[[0, 'All games'], [10, 'Last 10']].map(([k, l]) => `<button type="button" data-gc-range="${k}" aria-pressed="${k === n}">${l}</button>`).join('')}</div>`;
@@ -241,16 +241,8 @@ export function goalieSections(ctx) {
   const hl = `<div class="hl-strip"><div class="hl-c" tabindex="0" title="Game score from our scorecards (season, or the last 10 starts when selected): 7.3 for an average goalie, +2.0 per goal saved above expected per game. Single games use 7.0 +1.2 per goal saved above expected."><span class="hl-k">Game score</span><span class="hl-v">${rk0 ? me.rating.toFixed(1) : l10Rating != null ? l10Rating.toFixed(1) : '-'}${season && !playoffs && ctx.id != null ? `<span class="hh-slot" data-hot-id="${ctx.id}"></span>` : ''}</span><span class="hl-s">${rk0 ? `${rb(rk0)}<em>${me.rated} games</em>` : l10Rating != null ? `<em>${b.label}</em>` : 'builds as games are rated'}</span></div><div class="hl-c" tabindex="0" title="Goals saved above expected"><span class="hl-k">GSAx</span><span class="hl-v">${sg(b.gsax)}</span><span class="hl-s">${season && gl ? rb(gl) : b.label}</span></div></div>`;
   const out = [hl, verdict, spider || bars ? `<div class="gc-top sm-split"><div>${spider}</div><div>${bars}</div></div>` : ''];
   // Average game rating (our scorecard score; 7.5 = an average start), ranked among goalies with 5+ starts.
-  const ratingTile = () => {
-    if (!season || !me || me.rating == null) return '';
-    const rk = rankAmong(lg.rows.map((g) => g.rating), me.rating, true);
-    return `<div class="pq-t pq-ours" title="Season rating from our scorecards: 7.3 for an average goalie, +2.0 per goal saved above expected per game. ${esc(ofN(rk))} of ${rk.of} goalies."><span class="pq-v">${me.rating.toFixed(1)}</span><span class="pq-k">Avg rating</span><span class="pq-s">${rb(rk)} ${me.rated} games</span></div>`;
-  };
-  // 1 Results (the full-season NHL line sits at the top of the page, so only the start window or our rating shows here)
-  const n0 = now;
-  if ((n && b.last) || ratingTile()) out.push(sec('gc-res', 'Results', 'what the NHL box score says', `<div class="pq-grid pc-grid">${n && b.last
-    ? [plain('Starts', b.n), plain('QS', `${b.qs}/${b.n}`), plain('SV%', sv3(b.sv), '', 'hl'), plain('GAA', (b.ga / b.n).toFixed(2)), plain('Shutouts', b.so), plain('Shots against', b.sa)].join('')
-    : [ratingTile()].join('')}</div>`));
+  // 1 Results: only the last-N window (starts, QS, SV%, GAA); the full season is the stat line at the top, and our rating is the game score above.
+  if (n && b.last) out.push(sec('gc-res', 'Results', 'what the NHL box score says', `<div class="pq-grid pc-grid">${[plain('Starts', b.n), plain('QS', `${b.qs}/${b.n}`), plain('SV%', sv3(b.sv), '', 'hl'), plain('GAA', (b.ga / b.n).toFixed(2)), plain('Shutouts', b.so), plain('Shots against', b.sa)].join('')}</div>`));
   // 2 Saves vs expected
   out.push(sec('gc-exp', 'Saves vs expected', 'goals kept out beyond an average goalie on the same shots', `
     <div class="pq-grid pc-grid">${[
