@@ -68,7 +68,7 @@ function tabs() {
 
 function openPicker() {
   const keep = anchor();
-  openTeamPicker({ teams: Object.values(DATA.teams).map((x) => ({ a: x.a, sub: `${x.w}-${x.l}-${x.otl}` })), current: st.t, onPick: (a) => {
+  openTeamPicker({ teams: Object.values(DATA.teams).map((x) => ({ a: x.a, sub: `${x.w}-${x.l}-${x.otl}`, group: x.conf === 'W' ? 'Western' : 'Eastern' })), current: st.t, onPick: (a) => {
     // Wait for the dialog's close to finish: modal.js puts the scroll back where it was on close, which would undo restore().
     setTimeout(() => { st.t = a; url(); render(); restore(keep); }, 0);
   } });
@@ -331,10 +331,11 @@ function games(t) {
 
 /** team.html without ?t=: all 32 teams, best record first. */
 function index() {
-  const list = Object.values(DATA.teams).sort((a, b) => a.leagueSeq - b.leagueSeq);
+  const byName = (a, b) => a.name.localeCompare(b.name);
+  const all = Object.values(DATA.teams);
   document.title = 'Teams · NHL Scores';
   root.style.setProperty('--team', '#e11d48');
-  root.innerHTML = `<h2 class="t-ih">Teams <small>ranked by points, tap one for its page</small></h2><div class="t-index">${list.map((t) => `<a class="t-ic" href="team.html?t=${esc(t.a)}" style="--team:${teamColor(t.a)}">${logo(t, 't-ic-logo', true)}<span><b>${esc(t.name)}</b><small>${t.w}-${t.l}-${t.otl} · ${t.pts} pts · MOM% ${t.metrics.share.r ? ordinal(t.metrics.share.r) : '–'}</small></span><em>${t.leagueSeq}</em></a>`).join('')}</div>`;
+  root.innerHTML = `<h2 class="t-ih">Teams <small>A to Z by conference, tap one for its page</small></h2>${[['E', 'Eastern'], ['W', 'Western']].map(([c, n]) => `<h3 class="t-ch">${n} Conference</h3><div class="t-index">${all.filter((t) => t.conf === c).sort(byName).map((t) => `<a class="t-ic" href="team.html?t=${esc(t.a)}" style="--team:${teamColor(t.a)}">${logo(t, 't-ic-logo', true)}<span><b>${esc(t.name)}</b><small>${t.w}-${t.l}-${t.otl} · ${t.pts} pts · MOM% ${t.metrics.share.r ? ordinal(t.metrics.share.r) : '–'}</small></span><em>${t.leagueSeq}</em></a>`).join('')}</div>`).join('')}`;
 }
 const ordinal = (n) => ord(n);
 
