@@ -35,3 +35,33 @@ test('goalieLine and teamSkaters', () => {
   assert.deepEqual(sk.map((p) => p.name), ['Al Skater', 'Bo Skater']);
   assert.equal(sk[0].momPg, 10);
 });
+
+import { lastTable, lastResults } from '../src/matchup.js';
+test('lastTable uses each team\'s own last N games and re-ranks them', () => {
+  const t = lastTable(total, 1, Infinity, 1);
+  assert.equal(t.get('AAA').gp, 1); // only game 3
+  assert.equal(t.get('CCC').gp, 1);
+  assert.equal(t.get('AAA').momShare.rank, 1);
+  assert.equal(lastTable(total, 1, Infinity, 10).get('AAA').gp, 2);
+  assert.equal(lastTable(total, 1, 3, 10).get('AAA').gp, 1); // before game 3
+});
+test('lastResults are newest first with OT/SO losses as OTL', () => {
+  assert.deepEqual(lastResults(total, 'BBB'), ['OTL', 'L']); // game 2: BBB 2-2 CCC in OT (BBB home? away) , game 1 loss
+});
+
+import { playersToWatch, goalieToWatch } from '../src/matchup.js';
+import { HOT_MIN_GP } from '../src/hotHand.js';
+test('playersToWatch puts hot skaters first, then top skaters, then a cold one', () => {
+  const mk = (id, mom, rt) => [String(id), { n: `P${id}`, t: 'AAA', p: 'C', gp: 20, mom, sat: 20, rt, rn: HOT_MIN_GP + 5 }];
+  const tot = { players: Object.fromEntries([mk(1, 100, 140), mk(2, 200, 140), mk(3, 150, 140), mk(4, 120, 140)]) };
+  const line = (id, rating) => ({ id, pos: 'C', rating });
+  const games = [1, 2, 3, 4, 5].map((n) => ({ n, l: [line(1, 9), line(2, 3), line(3, 7), line(4, 7)] }));
+  const recent = { teams: { AAA: games } };
+  const w = playersToWatch(tot, recent, 'AAA', 1);
+  assert.equal(w[0].id, 1); assert.equal(w[0].why, 'hot');
+  const p2 = w.find((p) => p.id === 2); // top by momentum and cold: listed once, with the cold flag
+  assert.equal(p2.flag, 'cold');
+  assert.equal(w.filter((p) => p.id === 2).length, 1);
+  assert.ok(w.some((p) => p.why === 'top'));
+  assert.equal(goalieToWatch(recent, null, new Map()), null);
+});
