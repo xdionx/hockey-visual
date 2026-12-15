@@ -16,6 +16,8 @@ import { summaryHtml } from './summary.js';
 const UP = '#4ade80';
 const DOWN = '#f87171';
 const BLUE = '#38bdf8';
+const NET = '#c084fc'; // net front: its own color so it reads apart from the outer plate (blue) and perimeter goals (amber ring)
+const NET_FRONT = [[89, -8], [79, -13.5], [79, 13.5], [89, 8]];
 const sv3 = fmt.sv;
 const sg = (n, d = 1) => fmt.signed(n, d);
 const cls = (v) => (v > 0.05 ? 'up' : v < -0.05 ? 'down' : '');
@@ -28,7 +30,7 @@ const sec = (id, title, sub, html) => `<section class="pc-card gc-sec" id="${id}
 const fig = (inner) => `<div class="gc-fig">${inner}</div>`;
 const day = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
-export const NAV = [['gc-res', 'Results'], ['gc-exp', 'Saves vs expected'], ['gc-loc', 'Shot location'], ['gc-con', 'Consistency'], ['gc-lg', 'NHL rank'], ['gc-pick', 'Starter quality'], ['gc-hist', 'History'], ['gc-last', 'Last 10 starts']];
+export const NAV = [['gc-res', 'Results'], ['gc-loc', 'Shot location'], ['gc-exp', 'Saves vs expected'], ['gc-con', 'Consistency'], ['gc-lg', 'NHL rank'], ['gc-pick', 'Starter quality'], ['gc-hist', 'History'], ['gc-last', 'Last 10 starts']];
 export const navHtml = (n = 0) => `<nav class="gc-nav" aria-label="Sections">${NAV.filter(([id]) => n || id !== 'gc-res').map(([id, l]) => `<a href="#${id}">${l}</a>`).join('')}</nav>`;
 
 /** The All games / Last 10 switch. */
@@ -63,36 +65,6 @@ function bundle(ours, now, starts, n) {
 }
 
 // ── charts ──
-function cumChart(starts) {
-  if (!starts?.length) return pending();
-  let c = 0;
-  const pts = starts.map((s) => (c += s.gsax));
-  const Wd = 560, Hh = 190, pad = 34;
-  const mn = Math.min(0, ...pts) - 1, mx = Math.max(0, ...pts) + 1;
-  const X = (i) => pad + (i * (Wd - pad - 10)) / Math.max(1, pts.length - 1);
-  const Y = (v) => 10 + ((mx - v) * (Hh - 30)) / (mx - mn);
-  const l10 = Math.max(0, pts.length - 10);
-  const last = pts[pts.length - 1];
-  return `<svg viewBox="0 0 ${Wd} ${Hh}" role="img" aria-label="Running goals saved above expected by start">
-    ${pts.length > 10 ? `<rect x="${X(l10)}" y="8" width="${X(pts.length - 1) - X(l10) + 4}" height="${Hh - 28}" fill="${BLUE}" opacity=".09"/><text x="${X(l10) + 4}" y="20">last 10</text>` : ''}
-    <line class="gc-zero" x1="${pad}" x2="${Wd - 6}" y1="${Y(0)}" y2="${Y(0)}"/>
-    <polyline fill="none" stroke="${BLUE}" stroke-width="2.4" points="${pts.map((v, i) => `${X(i)},${Y(v)}`).join(' ')}"/>
-    ${pts.map((v, i) => `<circle cx="${X(i)}" cy="${Y(v)}" r="3" fill="${starts[i].gsax >= 0 ? UP : DOWN}"><title>${day(starts[i].date)} ${starts[i].home ? 'vs' : '@'} ${esc(starts[i].opp)}: ${sg(starts[i].gsax)} (total ${sg(v)})</title></circle>`).join('')}
-    <text x="4" y="${Y(0) + 3}">0</text><text x="4" y="${Y(mn) - 2}">${sg(mn + 1, 0)}</text>
-    <text class="gc-v" x="${Math.min(X(pts.length - 1), Wd - 40)}" y="${Y(last) - 8}">${sg(last)}</text>
-    <text x="${pad}" y="${Hh - 2}">${day(starts[0].date)}</text><text x="${Wd - 50}" y="${Hh - 2}">${day(starts[starts.length - 1].date)}</text></svg>`;
-}
-
-function startBars(starts) {
-  if (!starts?.length) return pending();
-  const Wd = 560, Hh = 190, pad = 34, mid = (Hh - 20) / 2;
-  const bw = (Wd - pad - 10) / starts.length;
-  const m = Math.max(1, ...starts.map((s) => Math.abs(s.gsax)));
-  return `<svg viewBox="0 0 ${Wd} ${Hh}" role="img" aria-label="Goals saved above expected in each start"><line class="gc-zero" x1="${pad}" x2="${Wd - 6}" y1="${mid}" y2="${mid}"/>
-    ${starts.map((s, i) => { const h = Math.max(1, (Math.abs(s.gsax) / m) * (Hh - 50) / 2); return `<rect x="${pad + i * bw + 2}" y="${s.gsax >= 0 ? mid - h : mid}" width="${Math.max(3, bw - 4)}" height="${h}" rx="2" fill="${s.gsax >= 0 ? UP : DOWN}"><title>${day(s.date)} ${s.home ? 'vs' : '@'} ${esc(s.opp)}: ${sg(s.gsax)}</title></rect>`; }).join('')}
-    ${starts.map((s, i) => (starts.length > 12 && i % Math.ceil(starts.length / 12) ? '' : `<text x="${pad + i * bw + bw / 2}" y="${Hh - 4}" text-anchor="middle">${esc(s.opp)}</text>`)).join('')}</svg>`;
-}
-
 // Consistency views. All three scale to a full season: tiles wrap, the trend is one line, the spread is five bars.
 const qsVal = (s) => (s.sa ? 1 - s.ga / s.sa : 1);
 const qsTip = (s) => `${day(s.date)} ${esc(s.opp)}: ${s.ga} GA on ${s.sa} (${sv3(qsVal(s))})${s.qs ? ', quality start' : ''}`;
@@ -148,8 +120,8 @@ function shotMap(starts) {
   return `<svg class="gc-map" viewBox="-6 -6 ${w + 12} ${h + 12}" role="img" aria-label="Where the shots against him came from">
     <path d="M 0 0 H ${w} V ${h - RINK.corner * S} A ${RINK.corner * S} ${RINK.corner * S} 0 0 1 ${w - RINK.corner * S} ${h} H ${RINK.corner * S} A ${RINK.corner * S} ${RINK.corner * S} 0 0 1 0 ${h - RINK.corner * S} Z" fill="#0b1626" stroke="#2a3b58"/><line x1="0" x2="${w}" y1="0" y2="0" stroke="#3b6fd6" stroke-width="4"/>${halfRinkLines(S)}
     <polygon points="${poly(plate)}" fill="${BLUE}" opacity=".1" stroke="${BLUE}" stroke-width="1.5" stroke-dasharray="5 4"/>
-    <line x1="${P(79, -11.5)[0]}" x2="${P(79, 11.5)[0]}" y1="${P(79, 0)[1]}" y2="${P(79, 0)[1]}" stroke="${BLUE}" opacity=".5" stroke-dasharray="3 3"/>
-    <text x="${px}" y="${py}" text-anchor="middle" style="fill:${BLUE};font-size:13px;font-weight:700">HOME PLATE</text>${saves}${goals}</svg>`;
+    <polygon points="${poly(NET_FRONT)}" fill="${NET}" opacity=".42" stroke="${NET}" stroke-width="2"/>
+    <text x="${px}" y="${py}" text-anchor="middle" style="fill:${BLUE};font-size:12px;font-weight:700">OUTER PLATE</text><text x="${P(84, 0)[0]}" y="${P(77.5, 0)[1]}" text-anchor="middle" style="fill:${NET};font-size:12px;font-weight:800">NET FRONT</text>${saves}${goals}</svg>`;
 }
 
 /** Rows for the Home plate box and Perimeter: overall home plate, its two parts (sub), then everything else. League rates fall back to the NHL area averages. */
@@ -169,7 +141,7 @@ function zoneChart(b, lg) {
     const y = 14 + i * 44, x0 = sub ? 126 : 110;
     if (!sa) return `<text class="gc-v" x="${sub ? 16 : 4}" y="${y + 11}">${l}: no shots</text>`;
     const s = 1 - ga / sa, base = 1 - rt, lo = 0.7, sx = (v) => x0 + ((v - lo) / (1 - lo)) * (410 - x0);
-    return `<text class="gc-v" x="${sub ? 16 : 4}" y="${y + 11}">${l}</text><rect x="${x0}" y="${y}" width="${410 - x0}" height="14" rx="7" fill="#1a2740"/><rect x="${x0}" y="${y}" width="${Math.max(0, sx(s) - x0)}" height="14" rx="7" fill="${s >= base ? UP : DOWN}"/>
+    return `${l === 'Net front' ? `<circle cx="9" cy="${y + 7}" r="5" fill="${NET}"/>` : ''}<text class="gc-v" x="${sub ? 16 : 4}" y="${y + 11}"${l === 'Net front' ? ` style="fill:${NET}" dx="8"` : ''}>${l}</text><rect x="${x0}" y="${y}" width="${410 - x0}" height="14" rx="7" fill="#1a2740"/><rect x="${x0}" y="${y}" width="${Math.max(0, sx(s) - x0)}" height="14" rx="7" fill="${s >= base ? UP : DOWN}"/>
       <line x1="${sx(base)}" x2="${sx(base)}" y1="${y - 5}" y2="${y + 19}" stroke="#fff" stroke-width="2"/><text class="gc-v" x="${sx(s) - 36}" y="${y + 11}" style="fill:#04101a">${sv3(s)}</text><text x="${sx(base) + 6}" y="${y + 31}">NHL AVG ${sv3(base)}</text>`;
   }).join('')}</svg>`;
 }
@@ -268,24 +240,12 @@ export function goalieSections(ctx) {
   // Average game rating (our scorecard score; 7.5 = an average start), ranked among goalies with 5+ starts.
   // 1 Results: only the last-N window (starts, QS, SV%, GAA); the full season is the stat line at the top, and our rating is the game score above.
   if (n && b.last) out.push(sec('gc-res', 'Results', 'what the NHL box score says', `<div class="pq-grid pc-grid">${[plain('Starts', b.n), plain('QS', `${b.qs}/${b.n}`), plain('SV%', sv3(b.sv), '', 'hl'), plain('GAA', (b.ga / b.n).toFixed(2)), plain('Shutouts', b.so), plain('Shots against', b.sa)].join('')}</div>`));
-  // 2 Saves vs expected
-  out.push(sec('gc-exp', 'Saves vs expected', 'goals kept out beyond an average goalie on the same shots', `
-    <div class="pq-grid pc-grid">${[
-      tile('GSAx', sg(b.gsax), season && gl ? rb(gl) : b.label, cls(b.gsax)),
-      tile('GSAx/GP', sg(season ? ours.gsaxPerGame : gsaxPerStart, 2), season ? 'per game played' : 'per start', cls(b.gsax)),
-      tile('Goals against', b.ga, `avg goalie ${fmt.dec(b.xga)} on the same shots`),
-      b.sa ? tile('SV% vs exp', `${sg(((b.sv ?? 0) - (b.expSv ?? 0)) * 100, 1)}%`, `expected ${sv3(b.expSv)} on these shots`, cls(b.gsax)) : '',
-      b.n ? tile('Shots per start', (b.sa / b.n).toFixed(1), 'workload') : '',
-      b.sa ? tile('Saved per 100 shots', sg(rate(b.gsax) * 100, 2), 'size-neutral', cls(b.gsax)) : '',
-    ].join('')}</div>
-    ${playoffs ? '' : `    <div class="gc-cols"><div><h3 class="pc-sub">Running total by start</h3>${fig(playoffs ? unavailable('Start-by-start charts are built for the regular season.') : cumChart(starts))}</div>
-    <div><h3 class="pc-sub">Each start</h3>${fig(playoffs ? '' : startBars(starts))}<p class="pq-note">Above the line: he beat an average goalie on the shots he faced. Below: goals the shots did not call for.</p></div></div>`}`));
-  // 3 Shot location
+  // 2 Shot location (right under the summary)
   const rowHasPlate = ours.row?.psa != null;
   const shots = starts?.slice(n ? -n : 0) ?? null;
   out.push(sec('gc-loc', 'Shot location', 'where the shots come from and where they beat him', `
     <div class="gc-cols"${playoffs ? ' style="grid-template-columns:1fr"' : ''}>${playoffs ? '' : `<div><h3 class="pc-sub">Shots against him${shots ? ` <small>${shots.length} starts</small>` : ''}</h3>${fig(shotMap(shots))}
-      <div class="gc-legend"><span><i style="background:#8b95a7"></i>Save</span><span><i style="background:${DOWN}"></i>Goal (tap to watch)</span><span><i class="ring"></i>Perimeter goal: outside the plate, under 6%</span></div></div>`}
+      <div class="gc-legend"><span><i style="background:${NET}"></i>Net front</span><span><i style="background:${BLUE}"></i>Outer plate</span><span><i style="background:#8b95a7"></i>Save</span><span><i style="background:${DOWN}"></i>Goal (tap to watch)</span><span><i class="ring"></i>Perimeter goal: outside the plate, under 6%</span></div></div>`}
     <div>${b.inSa != null && b.inSa + b.outSa > 0 ? `<div class="pq-grid pc-grid">${[
       ...areaRows(b, lg).flatMap(({ l, sa, ga, rt }) => {
         const vs = sa ? zoneVs(sa, ga, rt) : null;
@@ -295,6 +255,16 @@ export function goalieSections(ctx) {
       b.netSa != null ? tile('Shots at net front', fmt.pct(b.netSa / b.sa, 0), 'share of shots faced') : tile('Shots inside plate', fmt.pct(b.inSa / b.sa, 0), 'share of shots faced'),
     ].join('')}</div><h3 class="pc-sub">Save % against the NHL AVG, by area</h3>${fig(zoneChart(b, lg))}<p class="pq-note">White tick = NHL AVG save % on shots from that area. Home plate = net front plus outer plate. Net front = inside the home plate within 10 ft of the goal line. Outer plate = the rest of the plate, out to the top of the circles. Perimeter = everything else.</p>`
       : unavailable(playoffs ? 'Shot areas and the shot map are built for regular seasons.' : rowHasPlate || b.last ? 'No shots in this stretch.' : 'Shot areas are not built for this season yet; they fill in as the backfill rebuilds it.')}</div></div>`));
+  // 3 Saves vs expected
+  out.push(sec('gc-exp', 'Saves vs expected', 'goals kept out beyond an average goalie on the same shots', `
+    <div class="pq-grid pc-grid">${[
+      tile('GSAx', sg(b.gsax), season && gl ? rb(gl) : b.label, cls(b.gsax)),
+      tile('GSAx/GP', sg(season ? ours.gsaxPerGame : gsaxPerStart, 2), season ? 'per game played' : 'per start', cls(b.gsax)),
+      tile('Goals against', b.ga, `avg goalie ${fmt.dec(b.xga)} on the same shots`),
+      b.sa ? tile('SV% vs exp', `${sg(((b.sv ?? 0) - (b.expSv ?? 0)) * 100, 1)}%`, `expected ${sv3(b.expSv)} on these shots`, cls(b.gsax)) : '',
+      b.n ? tile('Shots per start', (b.sa / b.n).toFixed(1), 'workload') : '',
+      b.sa ? tile('Saved per 100 shots', sg(rate(b.gsax) * 100, 2), 'size-neutral', cls(b.gsax)) : '',
+    ].join('')}</div>`));
   // 4 Consistency
   const cs = starts?.slice(n ? -n : 0) ?? null;
   const lgQs = lg.lgQsPct != null ? `NHL AVG ${fmt.pct(lg.lgQsPct, 0)}` : '';
