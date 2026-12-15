@@ -267,6 +267,8 @@ function zoneLayer(game, shots, team, color, spots = []) {
       out.labels += `<text x="${cx}" y="${top + 6.4}" text-anchor="middle" class="a-zone-n${zero}">${n.att}${n.goals ? `<tspan class="a-zone-g" dx="1.2">${n.goals}G</tspan>` : ''}</text>`;
       if (n.att) out.labels += `<text x="${cx}" y="${top + 10.2}" text-anchor="middle" class="a-zone-k${zero.includes(' dk') ? ' dk' : ''}">${n.sog}<tspan> SOG</tspan><tspan class="sep"> · </tspan>${n.miss}<tspan> MISS</tspan><tspan class="sep"> · </tspan>${n.block}<tspan> BLK</tspan></text>`;
     } else {
+      // The narrow net front zone has no room for the full label block: name it in two short lines above the count.
+      if (k === 'net-front') label.toUpperCase().split(' ').forEach((w, i) => { out.labels += `<text x="${cx}" y="${cy - 7.4 + i * 2.6}" text-anchor="middle" class="a-zone-l${zero}">${esc(w)}</text>`; });
       out.labels += `<text x="${cx}" y="${cy + 2}" text-anchor="middle" class="a-zone-n sm${zero}">${n.att}${n.goals ? `<tspan class="a-zone-g" dx="0.8">${n.goals}G</tspan>` : ''}</text>`;
     }
   }
