@@ -15,7 +15,9 @@ async function landing(id) {
     if (!res?.ok) return null;
     const j = await res.json();
     const d = j.draftDetails;
-    return { b: j.birthDate ?? null, c: j.birthCountry ?? null, d: d ? [d.year, d.round, d.overallPick, d.teamAbbrev] : null };
+    const n = {};
+    for (const t of j.seasonTotals ?? []) if (t.leagueAbbrev === 'NHL' && t.gameTypeId === 2) n[t.season] = (n[t.season] ?? 0) + (t.gamesPlayed ?? 0);
+    return { b: j.birthDate ?? null, n, c: j.birthCountry ?? null, d: d ? [d.year, d.round, d.overallPick, d.teamAbbrev] : null };
   }
   return null;
 }
@@ -36,7 +38,7 @@ export async function writeRookies({ season, outDir, pastDir, agingFile = new UR
   // Birth dates and draft info for rookie-eligible players we haven't saved yet (the current class first).
   let fetched = 0;
   const missing = [];
-  for (let s = season; s >= FIRST_CLASS; s -= 10001) for (const c of rookieCandidates(hist, s)) if (!bio[c.id] && !missing.includes(c.id)) missing.push(c.id);
+  for (let s = season; s >= FIRST_CLASS; s -= 10001) for (const c of rookieCandidates(hist, s)) if (!bio[c.id]?.n && !missing.includes(c.id)) missing.push(c.id);
   for (const id of missing.slice(0, FETCH_PER_RUN)) {
     const b = await landing(id);
     if (b) { bio[id] = b; fetched++; }
