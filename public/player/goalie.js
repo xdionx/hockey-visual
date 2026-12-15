@@ -93,14 +93,39 @@ function startBars(starts) {
     ${starts.map((s, i) => (starts.length > 12 && i % Math.ceil(starts.length / 12) ? '' : `<text x="${pad + i * bw + bw / 2}" y="${Hh - 4}" text-anchor="middle">${esc(s.opp)}</text>`)).join('')}</svg>`;
 }
 
-function qsChart(starts, lgSv) {
+// Consistency views. All three scale to a full season: tiles wrap, the trend is one line, the spread is five bars.
+const qsVal = (s) => (s.sa ? 1 - s.ga / s.sa : 1);
+const qsTip = (s) => `${day(s.date)} ${esc(s.opp)}: ${s.ga} GA on ${s.sa} (${sv3(qsVal(s))})${s.qs ? ', quality start' : ''}`;
+
+// A: one tile per start, oldest first, wraps into rows.
+function qsTiles(starts) {
   if (!starts?.length) return pending();
-  const Wd = 560, pad = 34, bw = (Wd - pad - 10) / starts.length;
-  const y = (v) => 20 + (1 - (v - 0.7) / 0.3) * 130;
-  return `<svg viewBox="0 0 ${Wd + 20} 190" role="img" aria-label="Save percentage of every start, quality starts in blue">
-    <line x1="${pad}" x2="${Wd + 10}" y1="${y(lgSv)}" y2="${y(lgSv)}" stroke="#8b95a7" stroke-dasharray="4 4"/><text x="2" y="${y(lgSv) + 3}">${sv3(lgSv)}</text>
-    ${starts.map((s, i) => { const v = s.sa ? 1 - s.ga / s.sa : 1; const top = y(Math.max(0.7, v)); const x = pad + i * bw; return `<rect x="${x + 2}" y="${top}" width="${Math.max(3, bw - 4)}" height="${150 - top}" rx="2" fill="${s.qs ? BLUE : DOWN}" opacity=".9"><title>${day(s.date)} ${esc(s.opp)}: ${s.ga} GA on ${s.sa} (${sv3(v)})${s.qs ? ', quality start' : ''}</title></rect>
-      <text class="gc-v" x="${x + bw / 2}" y="${top - 4}" text-anchor="middle">${v === 1 ? '1.0' : sv3(v).slice(1)}</text><text x="${x + bw / 2}" y="165" text-anchor="middle">${esc(s.opp)}</text><text x="${x + bw / 2}" y="177" text-anchor="middle">${s.ga}/${s.sa}</text>`; }).join('')}</svg>`;
+  return `<div class="qs-tiles">${starts.map((s) => `<a class="qs-tile ${s.qs ? 'q' : 'n'}" href="game.html?id=${s.id}" title="${qsTip(s)}" aria-label="${qsTip(s)}"><b>${sv3(qsVal(s))}</b><small>${esc(s.opp)} · ${s.ga}/${s.sa}</small></a>`).join('')}</div>`;
+}
+
+// B: quality-start % over the last 10 starts, with a thin strip of every start under it.
+function qsTrend(starts, lgQsPct) {
+  if (!starts || starts.length < 5) return unavailable('Needs at least 5 starts.');
+  const W = Math.min(10, starts.length), Wd = 560, x0 = 40, H = 130;
+  const pts = starts.map((_, i) => { const w = starts.slice(Math.max(0, i - W + 1), i + 1); return w.filter((x) => x.qs).length / w.length; });
+  const X = (i) => x0 + (i * (Wd - x0 - 6)) / Math.max(1, starts.length - 1);
+  const Y = (p) => 10 + (1 - p) * H;
+  const avg = lgQsPct != null ? `<line x1="${x0}" x2="${Wd - 6}" y1="${Y(lgQsPct)}" y2="${Y(lgQsPct)}" stroke="#8b95a7" stroke-dasharray="5 5"/><text x="2" y="${Y(lgQsPct) + 4}">${Math.round(lgQsPct * 100)}%</text>` : '';
+  const last = pts.at(-1);
+  return `<svg viewBox="0 0 ${Wd} ${H + 24}" role="img" aria-label="Quality start percentage over the last ${W} starts">
+    <text x="2" y="${Y(1) + 4}">100%</text><text x="2" y="${Y(0) + 4}">0%</text>${avg}
+    <polyline fill="none" stroke="${BLUE}" stroke-width="3" stroke-linejoin="round" points="${pts.map((p, i) => `${X(i).toFixed(1)},${Y(p).toFixed(1)}`).join(' ')}"/>
+    <circle cx="${X(pts.length - 1)}" cy="${Y(last)}" r="4.5" fill="${BLUE}"/><text class="gc-v" x="${Wd - 44}" y="${Y(last) - 10}">${Math.round(last * 100)}%</text></svg>
+    <div class="qs-strip">${starts.map((s) => `<a class="${s.qs ? 'q' : 'n'}" href="game.html?id=${s.id}" title="${qsTip(s)}" aria-label="${qsTip(s)}"></a>`).join('')}</div>`;
+}
+
+// C: how many starts landed in each save % range.
+function qsSpread(starts) {
+  if (!starts?.length) return pending();
+  const bk = [['Under .800', 0, 0.8], ['.800s', 0.8, 0.85], ['.850s', 0.85, 0.9], ['.900s', 0.9, 0.95], ['.950+', 0.95, 1.01]];
+  const cnt = bk.map(([, lo, hi]) => starts.filter((s) => { const v = qsVal(s); return v >= lo && v < hi; }).length);
+  const mx = Math.max(1, ...cnt);
+  return `<div class="qs-spread">${bk.map(([l, lo], i) => `<div><span>${cnt[i]}</span><i style="height:${Math.round((cnt[i] / mx) * 100) + 3}px;background:${lo >= 0.9 ? BLUE : DOWN}"></i><em>${l}</em></div>`).join('')}</div>`;
 }
 
 /** Half rink, net at the bottom, every shot he faced. Goal dots with a clip play it; perimeter goals are ringed. */
@@ -271,6 +296,7 @@ export function goalieSections(ctx) {
     ].join('')}</div><h3 class="pc-sub">Save % against the NHL AVG, by area</h3>${fig(zoneChart(b, lg))}<p class="pq-note">White tick = NHL AVG save % on shots from that area. Home plate = net front plus outer plate. Net front = inside the home plate within 10 ft of the goal line. Outer plate = the rest of the plate, out to the top of the circles. Perimeter = everything else.</p>`
       : unavailable(playoffs ? 'Shot areas and the shot map are built for regular seasons.' : rowHasPlate || b.last ? 'No shots in this stretch.' : 'Shot areas are not built for this season yet; they fill in as the backfill rebuilds it.')}</div></div>`));
   // 4 Consistency
+  const cs = starts?.slice(n ? -n : 0) ?? null;
   const lgQs = lg.lgQsPct != null ? `NHL AVG ${fmt.pct(lg.lgQsPct, 0)}` : '';
   out.push(sec('gc-con', 'Consistency', 'quality starts and the bad nights', `
     <div class="pq-grid pc-grid">${[
@@ -280,8 +306,9 @@ export function goalieSections(ctx) {
       b.so != null ? tile('Shutouts', b.so, '0 goals against') : '',
       b.soft != null && b.n ? tile('Perimeter goals/start', ((b.soft ?? 0) / nStarts).toFixed(2), season && me?.softPer != null ? rb(rankAmong(lg.rows.map((g) => g.softPer), me.softPer, false)) + ' fewest is best' : '') : '',
     ].join('')}</div>
-    ${playoffs ? '' : `<h3 class="pc-sub">Every start, quality or not</h3>${fig(qsChart(starts?.slice(n ? -n : 0) ?? null, lgSv))}`}
-    <div class="gc-legend"${playoffs ? ' hidden' : ''}><span><i style="background:${BLUE}"></i>Quality start</span><span><i style="background:${DOWN}"></i>Not a quality start</span><span>Bar = save %, dashed line = NHL AVG save % (${sv3(lgSv)})</span></div>
+    ${playoffs ? '' : `<div class="gc-cols"><div><h3 class="pc-sub">Quality starts, last 10 starts</h3>${fig(qsTrend(cs, lg.lgQsPct))}</div><div><h3 class="pc-sub">Save % spread <small>starts per range</small></h3>${fig(qsSpread(cs))}</div></div>
+    <h3 class="pc-sub">Every start, oldest first</h3>${qsTiles(cs)}`}
+    <div class="gc-legend"${playoffs ? ' hidden' : ''}><span><i style="background:${BLUE}"></i>Quality start</span><span><i style="background:${DOWN}"></i>Not a quality start</span><span>Dashed line = NHL AVG quality start % (${fmt.pct(lg.lgQsPct ?? 0.54, 0)})</span></div>
     <p class="pq-note">${QS_TIP(lgSv)} The NHL AVG is about ${fmt.pct(lg.lgQsPct ?? 0.54, 0)} quality starts.</p>`));
   // 5 League rank
   out.push(sec('gc-lg', 'Where he ranks', `among ${lg.rows.length} goalies with 5+ starts, ${playoffs ? 'this playoff run' : n ? 'season totals' : 'this season'}`, `${strips(lg, ctx.id)}<p class="pq-note">One dot per goalie, worse on the left and better on the right (perimeter goals flipped so fewer is right). Cyan = this goalie; the tick is the NHL median.</p>`));
