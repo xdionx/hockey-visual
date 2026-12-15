@@ -10,11 +10,12 @@ test('Team stats order and rows Dion set', () => {
     shots: [{ team: 'away', sit: '1551', homePlate: true }, { team: 'away', sit: '1451' }, { team: 'home', sit: '1551' }, { team: 'away', sit: '1551' }],
   };
   const rows = teamStatRows(game);
-  assert.deepEqual(rows.map((r) => r.key), ['sog', 'sat', 'momentumControl', 'sat5', 'plate', 'xg', 'faceoffWinningPctg', 'ppTime', 'pim', 'blockedShots', 'shPct']);
+  assert.deepEqual(rows.map((r) => r.key), ['sog', 'sat', 'momentumControl', 'sat5', 'net', 'outer', 'xg', 'faceoffWinningPctg', 'ppTime', 'pim', 'blockedShots', 'shPct']);
   const by = Object.fromEntries(rows.map((r) => [r.key, r]));
   assert.deepEqual([by.sat.away, by.sat.home], ['3', '1']);
   assert.deepEqual([by.sat5.away, by.sat5.home], ['66.7%', '33.3%']);
-  assert.deepEqual([by.plate.away, by.plate.home], ['1', '0']);
+  assert.equal(by.net.label, 'Net front attempts');
+  assert.equal(Number(by.net.away) + Number(by.outer.away), 1);
   assert.deepEqual([by.ppTime.away, by.ppTime.home], ['1 (1)', '1 (1)']);
 });
 

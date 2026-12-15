@@ -3,7 +3,7 @@
 //
 // Output feeds the box score page designs and, later, per-player scorecards.
 import { gameStatus, periodLabel, periodName, nhlVideoUrl, videoId } from './normalize.js';
-import { computeMomentum, onIceAttempts, onPowerPlay, inHomePlate, PP_ATTEMPT_MULT, PP_GOAL_MULT, SH_GOAL_AGAINST_EXTRA } from './momentum.js';
+import { computeMomentum, onIceAttempts, onPowerPlay, inHomePlate, PLATE_INNER_X, PP_ATTEMPT_MULT, PP_GOAL_MULT, SH_GOAL_AGAINST_EXTRA } from './momentum.js';
 import { penaltyKind, SEVERITY_SCORE } from './penalties.js';
 import { strengthOf, penaltyRunning, gameElapsed } from './strength.js';
 import { goalieExpected, shooterExpected, finishingPct, shotXg } from './xg.js';
@@ -398,7 +398,7 @@ export function classifyGoals(pbp) {
 function eventCounts(pbp) {
   const counts = new Map();
   const get = (id) => {
-    if (!counts.has(id)) counts.set(id, { a1: 0, a2: 0, fow: 0, fol: 0, penaltiesDrawn: 0, penaltiesTaken: 0, severity: 0, discipline: [], missed: 0, blockedAgainst: 0, homePlate: 0, keyGoalBonus: 0, ppG: 0, ppA1: 0, ppA2: 0, enG: 0, enA1: 0, enA2: 0 });
+    if (!counts.has(id)) counts.set(id, { a1: 0, a2: 0, fow: 0, fol: 0, penaltiesDrawn: 0, penaltiesTaken: 0, severity: 0, discipline: [], missed: 0, blockedAgainst: 0, homePlate: 0, netFront: 0, keyGoalBonus: 0, ppG: 0, ppA1: 0, ppA2: 0, enG: 0, enA1: 0, enA2: 0 });
     return counts.get(id);
   };
   const keyGoals = classifyGoals(pbp);
@@ -414,7 +414,10 @@ function eventCounts(pbp) {
       if (d.assist2PlayerId) get(d.assist2PlayerId).keyGoalBonus += bonus * W.keyGoalAssist2;
     }
     const shooter = d.shootingPlayerId ?? d.scoringPlayerId;
-    if (shooter && ['goal', 'shot-on-goal', 'missed-shot', 'blocked-shot'].includes(e.typeDescKey) && inHomePlate(d.xCoord, d.yCoord)) get(shooter).homePlate++;
+    if (shooter && ['goal', 'shot-on-goal', 'missed-shot', 'blocked-shot'].includes(e.typeDescKey) && inHomePlate(d.xCoord, d.yCoord)) {
+      get(shooter).homePlate++;
+      if (Math.abs(d.xCoord) >= PLATE_INNER_X) get(shooter).netFront++;
+    }
     switch (e.typeDescKey) {
       case 'goal': {
         if (d.assist1PlayerId) get(d.assist1PlayerId).a1++;
@@ -478,7 +481,7 @@ export function shotZone(team, x, y) {
   if (dx > 64) return 'outside';
   // Home plate (posts to faceoff dots to top of the circles), one zone on each side of it,
   // and the area from the top of the circles to the blue line split into left and right.
-  if (inHomePlate(89 - dx, y)) return 'home-plate';
+  if (inHomePlate(89 - dx, y)) return dx <= 89 - PLATE_INNER_X ? 'net-front' : 'outer-plate';
   if (dx > 35) return `point-${side}`;
   return `side-${side}`;
 }
@@ -520,6 +523,7 @@ export function shotList(pbp, awayId, roster) {
       shotType: d.shotType ?? null,
       zone: shotZone(shooterTeam, x, y),
       homePlate: inHomePlate(x, y),
+      netFront: inHomePlate(x, y) && Math.abs(x) >= PLATE_INNER_X,
       sit: e.situationCode ?? null, // away goalie, away skaters, home skaters, home goalie: '1551' = 5v5
     });
   }
@@ -533,7 +537,7 @@ export function rosterMap(pbp) {
 }
 
 function skater(raw, counts, roster, momentum, onIce, finish) {
-  const c = counts.get(raw.playerId) ?? { a1: 0, a2: 0, fow: 0, fol: 0, penaltiesDrawn: 0, penaltiesTaken: 0, severity: 0, discipline: [], missed: 0, blockedAgainst: 0, homePlate: 0, keyGoalBonus: 0, ppG: 0, ppA1: 0, ppA2: 0, enG: 0, enA1: 0, enA2: 0 };
+  const c = counts.get(raw.playerId) ?? { a1: 0, a2: 0, fow: 0, fol: 0, penaltiesDrawn: 0, penaltiesTaken: 0, severity: 0, discipline: [], missed: 0, blockedAgainst: 0, homePlate: 0, netFront: 0, keyGoalBonus: 0, ppG: 0, ppA1: 0, ppA2: 0, enG: 0, enA1: 0, enA2: 0 };
   const r = roster.get(raw.playerId);
   const s = {
     id: raw.playerId,
@@ -571,6 +575,8 @@ function skater(raw, counts, roster, momentum, onIce, finish) {
     foPct: c.fow + c.fol ? round((100 * c.fow) / (c.fow + c.fol), 1) : null,
     attempts: (raw.sog ?? 0) + c.missed + c.blockedAgainst,
     homePlate: c.homePlate,
+    netFront: c.netFront,
+    outerPlate: c.homePlate - c.netFront,
     penaltiesDrawn: c.penaltiesDrawn,
     penaltiesTaken: c.penaltiesTaken,
     severity: c.severity,

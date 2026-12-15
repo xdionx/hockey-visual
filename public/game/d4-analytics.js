@@ -21,8 +21,10 @@ export function shotSummary(game) {
     const s = game.shots.filter((x) => x.team === side);
     const n = (k) => s.filter((x) => x.kind === k).length;
     const sog = n('sog') + n('goal');
-    const plate = s.filter((x) => x.homePlate);
-    return { attempts: s.length, sog, goals: n('goal'), miss: n('miss'), block: n('block'), shPct: sog ? (100 * n('goal')) / sog : 0, plate: plate.length, plateGoals: plate.filter((x) => x.kind === 'goal').length };
+    const net = s.filter((x) => x.netFront);
+    const outer = s.filter((x) => x.homePlate && !x.netFront);
+    const goals = (l) => l.filter((x) => x.kind === 'goal').length;
+    return { attempts: s.length, sog, goals: n('goal'), miss: n('miss'), block: n('block'), shPct: sog ? (100 * n('goal')) / sog : 0, net: net.length, netGoals: goals(net), outer: outer.length, outerGoals: goals(outer) };
   };
   return { away: by('away'), home: by('home') };
 }
@@ -38,7 +40,8 @@ export function kpis(game, c) {
     ${aw != null ? `<div class="a-kbar"><i style="width:${aw}%;background:${c.away}"></i><i style="width:${100 - aw}%;background:${c.home}"></i></div>` : ''}</div>`;
   return `<section class="a-kpis">
     ${tile('SAT (shot attempts)', s.away.attempts, s.home.attempts, cf)}
-    ${tile('Home plate attempts', `${s.away.plate}<small>${s.away.plateGoals}G</small>`, `${s.home.plate}<small>${s.home.plateGoals}G</small>`, (100 * s.away.plate) / (s.away.plate + s.home.plate || 1))}
+    ${tile('Net front attempts', `${s.away.net}<small>${s.away.netGoals}G</small>`, `${s.home.net}<small>${s.home.netGoals}G</small>`, (100 * s.away.net) / (s.away.net + s.home.net || 1))}
+    ${tile('Outer plate attempts', `${s.away.outer}<small>${s.away.outerGoals}G</small>`, `${s.home.outer}<small>${s.home.outerGoals}G</small>`, (100 * s.away.outer) / (s.away.outer + s.home.outer || 1))}
     ${tile('Shots on goal', s.away.sog, s.home.sog, (100 * s.away.sog) / (s.away.sog + s.home.sog || 1))}
     ${tile('Shooting %', `${s.away.shPct.toFixed(1)}%`, `${s.home.shPct.toFixed(1)}%`)}
     ${tile('Missed / blocked', `${s.away.miss}/${s.away.block}`, `${s.home.miss}/${s.home.block}`)}
@@ -66,8 +69,8 @@ export function shotMap(game, c) {
     <div class="a-rinkwrap"><span class="a-att" style="color:${c.away}">&#9664; ${esc(game.away.abbrev)} attacking</span><span class="a-att r" style="color:${c.home}">${esc(game.home.abbrev)} attacking &#9654;</span>
       <svg class="a-rink" viewBox="-101 -43.5 202 87" role="img" aria-label="Shot locations">${rinkMarkup({ abbrev: game.home.abbrev, logo: game.home.logo, color: c.home, ice: iceKey(game) })}<clipPath id="a-zone-clip"><rect x="-100" y="-42.5" width="200" height="85" rx="28" ry="28"/></clipPath><g id="a-zones" data-js clip-path="url(#a-zone-clip)"></g><g id="a-shots" data-js></g><g id="a-zone-labels" data-js></g></svg></div>
     ${iceKey(game) ? `<p class="a-credit">${ICE_CREDIT}</p>` : ''}
-    <div class="a-legend" id="a-dot-legend"><span><svg viewBox="-3 -3 6 6"><circle r="2.6" fill="currentColor"/></svg>Goal</span><span><svg viewBox="-3 -3 6 6"><circle r="2" fill="none" stroke="currentColor" stroke-width=".9"/></svg>On goal</span><span><svg viewBox="-3 -3 6 6"><path d="M-1.6-1.6l3.2 3.2M1.6-1.6l-3.2 3.2" stroke="currentColor" stroke-width=".8"/></svg>Missed</span><span><svg viewBox="-3 -3 6 6"><rect x="-1.4" y="-1.4" width="2.8" height="2.8" fill="currentColor" opacity=".5"/></svg>Blocked</span><span><svg viewBox="-3 -3 6 6"><path d="M-2.5 2V-2H2.5" fill="none" stroke="#facc15" stroke-width=".6" stroke-dasharray="1 .8"/></svg>Home plate (1.5x)</span></div>
-    ${fold('How to read the zone map', `Big number = shot attempts (SAT) in the zone, with goals in yellow. Below it: <b>SOG</b> on goal (including goals), <b>MISS</b> missed the net, <b>BLK</b> blocked. <b>Home plate</b> (yellow outline) is the most dangerous area to shoot from: 8 ft either side of the net at the goal line, widening to 19 ft, out to the top of the circles. Attempts there count more toward momentum and on-ice shot share (more in the outer plate than right at the net), and shots from wide of the circles count half. Discs are goals, placed where each was scored and numbered with the scorer's sweater number (goals scored from the same spot are nudged apart): hover for the scorer, assists and goalie, click to watch the highlight.`, { cls: 'a-zone-key', attrs: 'id="a-zone-key" hidden' })}
+    <div class="a-legend" id="a-dot-legend"><span><svg viewBox="-3 -3 6 6"><circle r="2.6" fill="currentColor"/></svg>Goal</span><span><svg viewBox="-3 -3 6 6"><circle r="2" fill="none" stroke="currentColor" stroke-width=".9"/></svg>On goal</span><span><svg viewBox="-3 -3 6 6"><path d="M-1.6-1.6l3.2 3.2M1.6-1.6l-3.2 3.2" stroke="currentColor" stroke-width=".8"/></svg>Missed</span><span><svg viewBox="-3 -3 6 6"><rect x="-1.4" y="-1.4" width="2.8" height="2.8" fill="currentColor" opacity=".5"/></svg>Blocked</span><span><svg viewBox="-3 -3 6 6"><path d="M-2.5 2V-2H2.5" fill="none" stroke="#facc15" stroke-width=".6" stroke-dasharray="1 .8"/></svg>Net front / outer plate</span></div>
+    ${fold('How to read the zone map', `Big number = shot attempts (SAT) in the zone, with goals in yellow. Below it: <b>SOG</b> on goal (including goals), <b>MISS</b> missed the net, <b>BLK</b> blocked. The yellow outline is the home plate, the most dangerous area to shoot from, split in two: <b>Net front</b> (within 10 ft of the goal line, 8 ft either side of the net) and the <b>Outer plate</b> (the rest, widening to 19 ft, out to the top of the circles). Attempts there count more toward momentum and on-ice shot share (more in the outer plate than right at the net), and shots from wide of the circles count half. Discs are goals, placed where each was scored and numbered with the scorer's sweater number (goals scored from the same spot are nudged apart): hover for the scorer, assists and goalie, click to watch the highlight.`, { cls: 'a-zone-key', attrs: 'id="a-zone-key" hidden' })}
     <div id="a-zone-table" data-js hidden></div>
   </section>`;
 }
@@ -223,7 +226,8 @@ function zoneLayer(game, shots, team, color, spots = []) {
     const n = counts[k] ?? { att: 0, goals: 0, sog: 0, miss: 0, block: 0 };
     const op = n.att ? 0.12 + 0.7 * (n.att / max) : 0.03;
     // Home plate's label block goes to whichever spot inside the plate has the fewest goal discs on it.
-    const plate = k === 'home-plate';
+    const plate = k === 'outer-plate';
+    const platey = k === 'outer-plate' || k === 'net-front';
     let [cx, cy] = P(anchor);
     if (plate) {
       const poly = pts.map(P);
@@ -250,11 +254,11 @@ function zoneLayer(game, shots, team, color, spots = []) {
         }
         return best;
       };
-      const full = search([-3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7], 12.5, -8, 6.5);
+      const full = search([-3, -2, -1, 0, 1, 2, 3, 4], 11.5, -8, 6.5);
       [, cx, cy] = full;
       out.avoid = [cx - 13.5, cy - 9.5, cx + 13.5, cy + 8]; // label box: goal discs are nudged out of it
     }
-    out.rects += `<polygon class="a-zone${plate ? ' plate-zone' : ''}" points="${pts.map(P).map((p) => p.join(',')).join(' ')}" fill="${color}" fill-opacity="${op.toFixed(2)}" stroke="${plate ? '#facc15' : 'rgba(255,255,255,.25)'}" stroke-width="${plate ? 0.7 : 0.4}"><title>${esc(`${label}: ${n.att} attempts, ${n.goals} goals${plate ? ` (${n.sog} on goal, ${n.miss} missed, ${n.block} blocked)` : ''}`)}</title></polygon>`;
+    out.rects += `<polygon class="a-zone${platey ? ' plate-zone' : ''}" points="${pts.map(P).map((p) => p.join(',')).join(' ')}" fill="${color}" fill-opacity="${op.toFixed(2)}" stroke="${platey ? '#facc15' : 'rgba(255,255,255,.25)'}" stroke-width="${plate ? 0.7 : 0.4}"><title>${esc(`${label}: ${n.att} attempts, ${n.goals} goals${plate ? ` (${n.sog} on goal, ${n.miss} missed, ${n.block} blocked)` : ''}`)}</title></polygon>`;
     // Label block: zone name, attempts (with goals), then the attempt types. Goal discs sit where they were scored.
     const zero = (n.att ? '' : ' zero') + (iceKey(game) && zoneTextDark(color, op) ? ' dk' : '');
     if (tall) {
@@ -263,6 +267,8 @@ function zoneLayer(game, shots, team, color, spots = []) {
       out.labels += `<text x="${cx}" y="${top + 6.4}" text-anchor="middle" class="a-zone-n${zero}">${n.att}${n.goals ? `<tspan class="a-zone-g" dx="1.2">${n.goals}G</tspan>` : ''}</text>`;
       if (n.att) out.labels += `<text x="${cx}" y="${top + 10.2}" text-anchor="middle" class="a-zone-k${zero.includes(' dk') ? ' dk' : ''}">${n.sog}<tspan> SOG</tspan><tspan class="sep"> · </tspan>${n.miss}<tspan> MISS</tspan><tspan class="sep"> · </tspan>${n.block}<tspan> BLK</tspan></text>`;
     } else {
+      // The narrow net front zone has no room for the full label block: name it in two short lines above the count.
+      if (k === 'net-front') label.toUpperCase().split(' ').forEach((w, i) => { out.labels += `<text x="${cx}" y="${cy - 7.4 + i * 2.6}" text-anchor="middle" class="a-zone-l${zero}">${esc(w)}</text>`; });
       out.labels += `<text x="${cx}" y="${cy + 2}" text-anchor="middle" class="a-zone-n sm${zero}">${n.att}${n.goals ? `<tspan class="a-zone-g" dx="0.8">${n.goals}G</tspan>` : ''}</text>`;
     }
   }
