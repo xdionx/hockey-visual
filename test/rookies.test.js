@@ -90,3 +90,14 @@ test('goalie matches use age, GSAx, workload and starts, never draft slot', asyn
   const out = goalieClosest(me, cl, 20250026);
   assert.equal(out[0].id, 'near');
 });
+
+test('nhlSeasons: NHL games played fill seasons our files miss (a 4-season goalie is no rookie)', async () => {
+  const { nhlSeasons, rookieIds } = await import('../src/rookies.js');
+  const row = { p: 'G', gp: 15 };
+  const hist = { 1: [{ season: 20212022, gp: 25, row }, { season: 20242025, gp: 5, row }, { season: 20262027, gp: 15, row }] };
+  const bio = { 1: { b: '2000-12-22' } };
+  assert.equal(rookieIds(hist, bio, 20262027).length, 1);
+  bio[1].n = { 20212022: 25, 20232024: 21, 20242025: 6 };
+  assert.equal(nhlSeasons(hist[1], bio[1].n).find((x) => x.season === 20242025).gp, 6);
+  assert.equal(rookieIds(hist, bio, 20262027).length, 0);
+});

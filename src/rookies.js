@@ -11,7 +11,7 @@ import { seasonRating, seasonAge, leagueAvg, today, agingSeasons } from './aging
 import { parseTier, smoothLevel, projectBand, placeInBand, edgesAt } from './agingBands.js';
 import { rookieStatus } from './player.js';
 
-export const ROOKIES_VERSION = 2;
+export const ROOKIES_VERSION = 3;
 export const FIRST_CLASS = 20102011; // 2009-10 has no earlier season to rule out veterans
 const MIN_GP_SKATER = 3;
 const MIN_GP_COMPARE = 10;
@@ -75,12 +75,20 @@ export function rookieCandidates(hist, season) {
   return out;
 }
 
+/** A player's NHL regular seasons for the rookie rule: our season files, topped up with the NHL's own games played (bio.n, {season: gp}), which also covers seasons our files miss. */
+export function nhlSeasons(h, n) {
+  const gp = {};
+  for (const x of h) gp[x.season] = x.gp;
+  for (const [s, v] of Object.entries(n ?? {})) gp[s] = Math.max(gp[s] ?? 0, v);
+  return Object.entries(gp).map(([s, v]) => ({ season: Number(s), gp: v }));
+}
+
 /** The rookies of one season (NHL Calder rules, see rookieStatus): [{id, row, age, goalie}]. Players without a birth date in bio are left out. */
 export function rookieIds(hist, bio, season) {
   const out = [];
   for (const c of rookieCandidates(hist, season)) {
     const b = bio[c.id]?.b;
-    const st = rookieStatus(b, hist[c.id].map((x) => ({ season: x.season, gp: x.gp })), season);
+    const st = rookieStatus(b, nhlSeasons(hist[c.id], bio[c.id]?.n), season);
     if (st?.eligible) out.push({ ...c, age: seasonAge(b, season) });
   }
   return out;
