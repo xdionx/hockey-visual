@@ -439,12 +439,12 @@ body.pc-page { --page: #0a0e17; --ink: #e8edf5; --mute: #8b95a7; --line: #1f2937
 /* Goalie consistency: one bar per start (height = save %), real-size labels, scrolls sideways on phones */
 .qs-chart { padding: 8px 4px; }
 .qs-scroll { overflow-x: auto; padding-bottom: 4px; }
-.qs-plot { position: relative; display: flex; gap: 6px; height: 190px; min-width: calc(var(--n) * 38px); }
-.qs-col { flex: 1; min-width: 32px; display: flex; flex-direction: column; }
+.qs-plot { position: relative; display: flex; gap: 6px; height: 190px; min-width: calc(var(--n) * 42px); }
+.qs-col { flex: 1; min-width: 36px; display: flex; flex-direction: column; }
 .qs-bar { position: relative; flex: 1; margin-top: 18px; }
 .qs-bar i { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 4px 4px 0 0; opacity: .92; }
 .qs-bar i.q { background: #38bdf8; } .qs-bar i.n { background: #f87171; }
-.qs-bar b { z-index: 3; text-shadow: 0 0 3px #0b1220, 0 0 3px #0b1220, 0 0 4px #0b1220; position: absolute; left: 0; right: 0; text-align: center; font-size: 12px; transform: translateY(-3px); line-height: 1; }
+.qs-bar b { z-index: 3; font-variant-numeric: tabular-nums; text-shadow: 0 0 3px #0b1220, 0 0 3px #0b1220, 0 0 4px #0b1220; position: absolute; left: 0; right: 0; text-align: center; font-size: 12px; transform: translateY(-3px); line-height: 1; }
 .qs-col > span { height: 24px; line-height: 24px; text-align: center; font-size: 12px; color: #cbd5e1; font-weight: 700; }
 .qs-col:hover i, .qs-col:focus i { opacity: 1; outline: 2px solid #e5e7eb; }
 .qs-avg { position: absolute; left: 0; right: 0; top: 18px; bottom: 24px; pointer-events: none; z-index: 2; }

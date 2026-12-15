@@ -92,7 +92,7 @@ function qsChart(starts, lgSv) {
   const cols = starts.map((s) => {
     const v = s.sa ? 1 - s.ga / s.sa : 1;
     const tip = `${day(s.date)} ${esc(s.opp)}: ${s.ga} GA on ${s.sa} (${sv3(v)})${s.qs ? ', quality start' : ''}`;
-    return `<div class="qs-col" title="${tip}" tabindex="0" aria-label="${tip}"><div class="qs-bar"><b style="bottom:${pos(v)}%">${v === 1 ? '1.0' : sv3(v).slice(1)}</b><i class="${s.qs ? 'q' : 'n'}" style="height:${pos(v)}%"></i></div><span>${esc(s.opp)}</span></div>`;
+    return `<div class="qs-col" title="${tip}" tabindex="0" aria-label="${tip}"><div class="qs-bar"><b style="bottom:${pos(v)}%">${sv3(v)}</b><i class="${s.qs ? 'q' : 'n'}" style="height:${pos(v)}%"></i></div><span>${esc(s.opp)}</span></div>`;
   }).join('');
   return `<div class="qs-chart" role="group" aria-label="Save percentage of every start, quality starts in blue"><div class="qs-scroll"><div class="qs-plot" style="--n:${starts.length}"><div class="qs-avg"><u style="bottom:${pos(lgSv)}%"></u></div>${cols}</div></div></div>`;
 }
