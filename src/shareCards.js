@@ -197,7 +197,8 @@ export function goalieGameCard(game, g, opts = {}) {
         { t: 'bars', title: 'What drove the rating', rows: [
           { l: 'Saved vs expected', v: sgn(g.gsax ?? 0), w: Math.min(100, (Math.abs(g.gsax ?? 0) / Math.max(1, g.xga ?? 1, g.goalsAgainst)) * 100), c: (g.gsax ?? 0) >= 0 ? '#6366f1' : '#f43f5e' },
           { l: 'Expected GA', v: (g.xga ?? 0).toFixed(2), w: Math.min(100, ((g.xga ?? 0) / Math.max(1, g.xga ?? 1, g.goalsAgainst)) * 100), c: '#a3a3a3' },
-          { l: 'Actual GA', v: String(g.goalsAgainst), w: Math.min(100, (g.goalsAgainst / Math.max(1, g.xga ?? 1, g.goalsAgainst)) * 100), c: '#f43f5e' }] }] } });
+          { l: 'Actual GA', v: String(g.goalsAgainst), w: Math.min(100, (g.goalsAgainst / Math.max(1, g.xga ?? 1, g.goalsAgainst)) * 100), c: '#f43f5e' },
+          ...(g.penaltyScore ? [{ l: 'Penalties', v: sgn(g.penaltyScore), w: Math.min(100, (Math.abs(g.penaltyScore) / Math.max(1, g.xga ?? 1, g.goalsAgainst)) * 100), c: PART_COLORS.discipline }] : [])] }] } });
   }
   if (goals.length) {
     blocks.push({ t: 'list', title: 'Goals against', sub: `${goals.length} · numbers match the map`, marker: true,

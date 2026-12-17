@@ -1054,6 +1054,24 @@ main { padding: 0 0 48px; }
 .pg-sk .l { text-align: left; }
 .pg-tier { display: inline-flex; width: 64px; height: 6px; border-radius: 3px; overflow: hidden; background: #475569; vertical-align: middle; }
 .pg-tier i:first-child { background: #22c55e; } .pg-tier i:last-child { background: #f43f5e; margin-left: auto; }
+/* Last 10 / Season card and players to watch (right under the preview) */
+.pg-below { margin-top: 16px; } .pg-watch { border-top: 5px solid var(--team); margin: 0; min-width: 0; }
+.pg-below + .pg { margin-top: 16px; }
+.pg-formcard { position: relative; }
+.pg-tgl { position: absolute; top: 14px; right: 16px; display: inline-flex; border: 1px solid #2a3550; border-radius: 999px; overflow: hidden; }
+.pg-tgl button { background: none; border: 0; color: #aab4c5; padding: 5px 14px; font: 600 12px Inter, sans-serif; cursor: pointer; }
+.pg-tgl button[aria-pressed="true"] { background: #2c3a52; color: #fff; }
+.pg-mv { margin-left: 6px; font: 700 10px Inter, sans-serif; font-style: normal; } .pg-mv.up { color: #22c55e; } .pg-mv.dn { color: #f43f5e; }
+.pg-formrow2, .pg-formrow2 > div { display: grid; gap: 6px; } .pg-formrow2 { grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 14px; }
+.pg-formrow2 small { font: 500 11px Inter, sans-serif; color: var(--b-mute); }
+.pg-pl { display: grid; grid-template-columns: minmax(0, 1fr) 64px 56px; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid #172033; }
+.pg-pl:first-of-type { border-top: 0; } .pg-pl b { font: 700 15px Inter, sans-serif; } .pg-pl small { display: block; font: 500 11px Inter, sans-serif; color: var(--b-mute); }
+.pg-st { text-align: right; font: 700 22px/1 "Barlow Condensed", sans-serif; }
+.pg-l5 { display: flex; gap: 3px; align-items: flex-end; height: 26px; } .pg-l5 i { width: 8px; background: #6b7d99; border-radius: 2px; }
+.hh { font: 700 11px Inter, sans-serif; padding: 1px 7px; border-radius: 999px; white-space: nowrap; }
+.hh.hot { background: #4a2615; color: #ffb27a; } .hh.cold { background: #16324a; color: #8fd0ff; }
+.pg-start { font: 700 10px Inter, sans-serif; letter-spacing: .06em; text-transform: uppercase; padding: 1px 6px; border-radius: 4px; background: #1f2d4a; color: #9db8ff; white-space: nowrap; }
+@media (max-width: 560px) { .pg-tgl { position: static; margin: 0 0 8px; align-self: flex-start; } .pg-formrow2 { grid-template-columns: 1fr; } }
 @media (max-width: 860px) {
   .pg-duo { grid-template-columns: minmax(0, 1fr); }
 }

@@ -4,7 +4,7 @@
 // Output feeds the box score page designs and, later, per-player scorecards.
 import { gameStatus, periodLabel, periodName, nhlVideoUrl, videoId } from './normalize.js';
 import { computeMomentum, onIceAttempts, onPowerPlay, inHomePlate, PLATE_INNER_X, PP_ATTEMPT_MULT, PP_GOAL_MULT, SH_GOAL_AGAINST_EXTRA } from './momentum.js';
-import { penaltyKind, SEVERITY_SCORE } from './penalties.js';
+import { penaltyKind, SEVERITY_SCORE, PENALTY_TAKEN_SCORE, goaliePenaltyScore } from './penalties.js';
 import { strengthOf, penaltyRunning, gameElapsed } from './strength.js';
 import { goalieExpected, shooterExpected, finishingPct, shotXg } from './xg.js';
 import { goalieExpectedCtx } from './goalieXg.js';
@@ -23,7 +23,7 @@ const humanize = (key) => String(key ?? '').replace(/-/g, ' ').replace(/\b\w/, (
 // shift charts, weighted by result; when shifts are missing, on-ice goals use plus/minus.
 export const GAME_SCORE_WEIGHTS = {
   goals: 0.75, primaryAssists: 0.7, secondaryAssists: 0.55, shots: 0.075,
-  penaltiesDrawn: 0.15, penaltiesTaken: -0.15, faceoffWins: 0.01, faceoffLosses: -0.01, plusMinus: 0.15, onIceAttempts: 0.05,
+  penaltiesDrawn: 0.15, penaltiesTaken: PENALTY_TAKEN_SCORE, faceoffWins: 0.01, faceoffLosses: -0.01, plusMinus: 0.15, onIceAttempts: 0.05,
   // Takeaways and giveaways are scored by hand, differently from rink to rink, so they count only a little.
   takeaways: 0.03, giveaways: -0.03,
   // Blocked shots: the measured goal chance each block takes away, on the goal scale (0.75 per goal). 485 games of 2026-27
@@ -96,7 +96,8 @@ const FALLBACK_GOAL_RATE = 0.1;
  */
 export function goalieGameScore(g) {
   const gsax = g.gsax ?? FALLBACK_GOAL_RATE * (g.shotsAgainst ?? 0) - (g.goalsAgainst ?? 0);
-  return round(gsax);
+  // Penalties he took (src/penalties.js goaliePenaltyScore): the same rating cost as a skater's, a major far more than a minor.
+  return round(gsax + (g.penaltyScore ?? 0));
 }
 
 /**
@@ -142,7 +143,9 @@ export function refreshGoalies(detail, lines) {
         next.expectedSavePct = round(1 - l.xga / l.sa, 3);
         next.savePctAboveExpected = g.shotsAgainst ? round(g.saves / g.shotsAgainst - (1 - l.xga / l.sa), 3) : null;
       }
-      next.gameScore = goalieGameScore(next);
+      // Penalties: the line's charge when it carries one (box scores saved before goalie penalties counted), else the saved one.
+      if (l.pc != null) next.penaltyScore = l.pc;
+      next.gameScore = goalieGameScore({ ...next, penaltyScore: next.penaltyScore ?? g.penaltyScore });
       next.rating = goalieRating(next.gameScore);
       for (const [k, v] of Object.entries(next)) if (g[k] !== v) { g[k] = v; changed = true; }
     }
@@ -398,7 +401,7 @@ export function classifyGoals(pbp) {
 function eventCounts(pbp) {
   const counts = new Map();
   const get = (id) => {
-    if (!counts.has(id)) counts.set(id, { a1: 0, a2: 0, fow: 0, fol: 0, penaltiesDrawn: 0, penaltiesTaken: 0, severity: 0, discipline: [], missed: 0, blockedAgainst: 0, homePlate: 0, netFront: 0, keyGoalBonus: 0, ppG: 0, ppA1: 0, ppA2: 0, enG: 0, enA1: 0, enA2: 0 });
+    if (!counts.has(id)) counts.set(id, { a1: 0, a2: 0, fow: 0, fol: 0, penaltiesDrawn: 0, penaltiesTaken: 0, severity: 0, goaliePen: 0, discipline: [], missed: 0, blockedAgainst: 0, homePlate: 0, netFront: 0, keyGoalBonus: 0, ppG: 0, ppA1: 0, ppA2: 0, enG: 0, enA1: 0, enA2: 0 });
     return counts.get(id);
   };
   const keyGoals = classifyGoals(pbp);
@@ -452,6 +455,7 @@ function eventCounts(pbp) {
           if (d.committedByPlayerId && kind !== 'bench') {
             const c = get(d.committedByPlayerId);
             c.severity += SEVERITY_SCORE[kind] ?? 0;
+            c.goaliePen += goaliePenaltyScore(kind); // used only when the player is a goalie
             if (kind !== 'minor' && kind !== 'penalty-shot') c.discipline.push({ kind, infraction: humanize(d.descKey), minutes: d.duration ?? null, period: periodLabel(e.periodDescriptor), time: clockTime(e.timeInPeriod) });
           }
           if (kind === 'match' && d.committedByPlayerId) get(d.committedByPlayerId).severity += SEVERITY_SCORE['game-misconduct'] ?? 0;
@@ -537,7 +541,7 @@ export function rosterMap(pbp) {
 }
 
 function skater(raw, counts, roster, momentum, onIce, finish) {
-  const c = counts.get(raw.playerId) ?? { a1: 0, a2: 0, fow: 0, fol: 0, penaltiesDrawn: 0, penaltiesTaken: 0, severity: 0, discipline: [], missed: 0, blockedAgainst: 0, homePlate: 0, netFront: 0, keyGoalBonus: 0, ppG: 0, ppA1: 0, ppA2: 0, enG: 0, enA1: 0, enA2: 0 };
+  const c = counts.get(raw.playerId) ?? { a1: 0, a2: 0, fow: 0, fol: 0, penaltiesDrawn: 0, penaltiesTaken: 0, severity: 0, goaliePen: 0, discipline: [], missed: 0, blockedAgainst: 0, homePlate: 0, netFront: 0, keyGoalBonus: 0, ppG: 0, ppA1: 0, ppA2: 0, enG: 0, enA1: 0, enA2: 0 };
   const r = roster.get(raw.playerId);
   const s = {
     id: raw.playerId,
@@ -602,8 +606,9 @@ function skater(raw, counts, roster, momentum, onIce, finish) {
   return s;
 }
 
-function goalie(raw, roster, expected) {
+function goalie(raw, roster, expected, counts) {
   const r = roster.get(raw.playerId);
+  const c = counts?.get(raw.playerId);
   const g = {
     id: raw.playerId,
     number: raw.sweaterNumber ?? null,
@@ -626,6 +631,12 @@ function goalie(raw, roster, expected) {
     toiSeconds: toSeconds(raw.toi),
   };
   g.played = g.toiSeconds > 0;
+  // Penalties he took cost his game score (goaliePenaltyScore). Kept only when he took one.
+  if (c?.penaltiesTaken || c?.discipline?.length) {
+    g.penaltiesTaken = c.penaltiesTaken;
+    g.penaltyScore = round(c.goaliePen);
+    g.discipline = c.discipline;
+  }
   // Expected goals against from the shots this goalie faced, and how they did against it.
   const e = expected?.get(raw.playerId);
   if (e && e.shots) {
@@ -646,7 +657,7 @@ function teamPlayers(stats, counts, roster, momentum, onIce, expected, finish) {
   return {
     forwards: (stats.forwards ?? []).map((p) => skater(p, counts, roster, momentum, onIce, finish)),
     defense: (stats.defense ?? []).map((p) => skater(p, counts, roster, momentum, onIce, finish)),
-    goalies: (stats.goalies ?? []).map((p) => goalie(p, roster, expected)),
+    goalies: (stats.goalies ?? []).map((p) => goalie(p, roster, expected, counts)),
   };
 }
 

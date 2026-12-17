@@ -639,3 +639,40 @@ test('pulled-goalie play: no on-ice attempt credit or charge, empty-net goals ag
   assert.equal(out.get(22).enGf, 1);
   assert.equal(out.get(22).pullCa > 0, true);
 });
+
+test('a goalie penalty costs the goalie what it costs a skater in rating, a major far more than a minor', async () => {
+  const { goalieGameScore, goalieRating, rating, refreshGoalies } = await import('../src/gameDetail.js');
+  const { goaliePenaltyScore, penaltyScore } = await import('../src/penalties.js');
+  assert.equal(goaliePenaltyScore('minor'), -0.19);
+  assert.equal(goaliePenaltyScore('major'), -1.12);
+  assert.equal(goaliePenaltyScore('major') + goaliePenaltyScore('game-misconduct'), -2.06);
+  assert.equal(goaliePenaltyScore('bench'), 0);
+  assert.equal(goaliePenaltyScore('fight'), 0);
+  // Same rating drop as a skater with the same penalty (inside the 4..9 straight part of both lines).
+  assert.ok(Math.abs((goalieRating(0) - goalieRating(goaliePenaltyScore('major'))) - (rating(1) - rating(1 + penaltyScore('major')))) < 0.06);
+  assert.equal(goalieGameScore({ gsax: 0.5, penaltyScore: -1.12 }), -0.62);
+  // Saved box score from before goalie penalties counted: the line's charge comes in on refresh.
+  const detail = { players: { away: { goalies: [{ id: 1, played: true, goalsAgainst: 2, shotsAgainst: 30, saves: 28, gameScore: 1.2, rating: 8.4 }] }, home: { goalies: [] } } };
+  assert.equal(refreshGoalies(detail, [{ id: 1, pos: 'G', xga: 3.2, ga: 2, sa: 30, pc: -2.06 }]), true);
+  const g = detail.players.away.goalies[0];
+  assert.equal(g.gsax, 1.2); // GSAx itself is unchanged
+  assert.equal(g.penaltyScore, -2.06);
+  assert.equal(g.gameScore, -0.86);
+  assert.equal(g.rating, goalieRating(-0.86));
+});
+
+test('goalie penalties from the play-by-play land on the goalie line and the season points', async () => {
+  const { fromPbp, goalieSeasonPoints } = await import('../src/seasonStats.js');
+  const pbp = {
+    id: 2026020548, awayTeam: { id: 2, abbrev: 'NYI' }, homeTeam: { id: 21, abbrev: 'COL' },
+    rosterSpots: [{ playerId: 10, teamId: 2, positionCode: 'G', firstName: { default: 'A' }, lastName: { default: 'Goalie' } }, { playerId: 20, teamId: 21, positionCode: 'C', firstName: { default: 'B' }, lastName: { default: 'Skater' } }],
+    plays: [
+      { typeDescKey: 'shot-on-goal', sortOrder: 1, periodDescriptor: { number: 1, periodType: 'REG' }, details: { goalieInNetId: 10, shootingPlayerId: 20, xCoord: 80, yCoord: 0, shotType: 'wrist', eventOwnerTeamId: 21 } },
+      { typeDescKey: 'penalty', sortOrder: 2, periodDescriptor: { number: 3, periodType: 'REG' }, details: { typeCode: 'MAJ', descKey: 'slashing', duration: 5, committedByPlayerId: 10, drawnByPlayerId: 20, eventOwnerTeamId: 2 } },
+      { typeDescKey: 'penalty', sortOrder: 3, periodDescriptor: { number: 3, periodType: 'REG' }, details: { typeCode: 'GAM', descKey: 'game-misconduct', duration: 10, committedByPlayerId: 10, eventOwnerTeamId: 2 } },
+    ],
+  };
+  const g = fromPbp(pbp).lines.find((l) => l.id === 10);
+  assert.equal(g.pc, -2.06);
+  assert.ok(Math.abs(goalieSeasonPoints(g) - (goalieSeasonPoints({ ...g, pc: 0 }) - 2 * 2.06)) < 1e-9);
+});
