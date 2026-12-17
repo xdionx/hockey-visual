@@ -156,7 +156,8 @@ export function goalieCard(g, c, game) {
   const sv = g.shotsAgainst ? g.saves / g.shotsAgainst : 0;
   // Goal map with save % by area (replaces the save % ring, which repeated the SV% above it) when shots have locations.
   const map = goalieMap(game, g);
-  const lines = [['Even strength', esc(g.evenStrength)], ['Power play', esc(g.powerPlay)], ['Shorthanded', esc(g.shorthanded)], ['Game score', `${g.gameScore > 0 ? '+' : ''}${g.gameScore.toFixed(2)}`]];
+  const lines = [['Even strength', esc(g.evenStrength)], ['Power play', esc(g.powerPlay)], ['Shorthanded', esc(g.shorthanded)],
+    ...(g.penaltyScore ? [['Penalties', g.penaltyScore.toFixed(2)]] : []), ['Game score', `${g.gameScore > 0 ? '+' : ''}${g.gameScore.toFixed(2)}`]];
   const strength = lines.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
   return `<article class="s-card goalie" style="--team:${c[g.side]}">
     <div class="s-top">${headshot(g, 's-mug')}
@@ -165,6 +166,7 @@ export function goalieCard(g, c, game) {
     </div>
     <div class="s-line"><span><b>${g.saves}</b>SV</span><span><b>${g.goalsAgainst}</b>GA</span><span><b>${pct(g.savePct)}</b>SV%</span><span><b>${esc(g.toi)}</b>TOI</span></div>
     ${goalieXg(g)}
+    ${disciplineChips(game, g)}
     ${map || `<div class="s-gbody">
       <svg viewBox="0 0 36 36" class="s-ring"><circle cx="18" cy="18" r="15.9" class="bgc"/><circle cx="18" cy="18" r="15.9" class="fg" stroke-dasharray="${(sv * 100).toFixed(1)} 100"/><text x="18" y="21" text-anchor="middle">${Math.round(sv * 100)}%</text></svg>
       <dl>${strength}</dl>
@@ -278,7 +280,7 @@ export function scorecardKey() {
         <div><b>Ties</b>: ratings show one decimal, so two players often share one. The order then goes to the higher game score (not rounded), then points, goals and momentum, and the card says which one decided it.</div>
         <div><b>Game score</b> adds up what a player did: ${GS_PARTS.map(([k, l]) => `<span><i style="background:${PART_COLORS[k]}"></i>${esc(l)}</span>`).join('')}. Goalies: goals saved above expected (GSAx), expected goals against minus goals allowed.</div>
         <div><b>Goals that matter</b> earn a bonus on top of their normal value: +0.25 for a goal that ties the game or puts the team ahead, and +0.35 for the go-ahead goal that turns out to be the game winner (that one counts once, not twice). Assists get 40% (primary) or 20% (secondary) of it. A player who scores several tying or go-ahead goals gets the bonus every time. These goals also count 1.25x in momentum, and the opening goal 1.5x.</div>
-        <div><b>Momentum (MOM)</b> credits each player for the plays that pushed momentum their team's way: shots on goal (3.5x from the outer home plate area, 2x from right in front of the net, half from wide of the circles), goals and assists, blocks and drawn penalties, minus penalties taken. Faceoffs, hits, takeaways and giveaways stay in the box score but don't count toward momentum: over 6 seasons they added nothing to predicting wins, and rinks record them very differently. A penalty taken costs the player the momentum the other team gained from it, including the whole power play and 1.5 more if it scored. A penalty drawn earns the player that momentum: 1.0, the power play pressure, and 0.75 more if it scored. Penalties also move game score by a flat amount, +0.15 drawn and -0.15 taken, whether or not the power play scores (that part is mostly luck; momentum covers it). A <b>swing play</b> came while the team was behind on momentum and counts 1.5x. <b>Finishing</b> is a skater's goals on a goalie minus what an average NHL shooter would score from the same shots (same distance, angle and shot type): +0.50 means half a goal more than average. <b>Goalies</b> get expected save % (xSV%) from where, and how, each shot came: close, central and tipped shots are likelier goals. <b>GSAx</b> is goals saved above expected (positive means the goalie stopped more than an average goalie would have) and feeds the goalie's game score. These expected-goals numbers are our own estimate from shot distance, angle and type, not an official NHL stat. The <b>momentum bar</b> under game score splits MOM into what the player gained (green) and lost (red), with the biggest reasons for each.</div>
+        <div><b>Momentum (MOM)</b> credits each player for the plays that pushed momentum their team's way: shots on goal (3.5x from the outer home plate area, 2x from right in front of the net, half from wide of the circles), goals and assists, blocks and drawn penalties, minus penalties taken. Faceoffs, hits, takeaways and giveaways stay in the box score but don't count toward momentum: over 6 seasons they added nothing to predicting wins, and rinks record them very differently. A penalty taken costs the player the momentum the other team gained from it, including the whole power play and 1.5 more if it scored. A penalty drawn earns the player that momentum: 1.0, the power play pressure, and 0.75 more if it scored. Penalties also move game score by a flat amount, +0.15 drawn and -0.15 taken, whether or not the power play scores (that part is mostly luck; momentum covers it). A <b>swing play</b> came while the team was behind on momentum and counts 1.5x. <b>Finishing</b> is a skater's goals on a goalie minus what an average NHL shooter would score from the same shots (same distance, angle and shot type): +0.50 means half a goal more than average. <b>Goalies</b> get expected save % (xSV%) from where, and how, each shot came: close, central and tipped shots are likelier goals. <b>GSAx</b> is goals saved above expected (positive means the goalie stopped more than an average goalie would have) and feeds the goalie's game score. A penalty a goalie takes costs his rating what the same penalty costs a skater's: about 0.2 for a minor, 1.35 for a major, 2.5 for a major with a game misconduct. These expected-goals numbers are our own estimate from shot distance, angle and type, not an official NHL stat. The <b>momentum bar</b> under game score splits MOM into what the player gained (green) and lost (red), with the biggest reasons for each.</div>
         <div class="s-muted">Weights follow the public Game Score model. <b>On-ice</b> uses shot attempts for and against while the player was on the ice (on goal 1, missed 0.5, blocked 0.35, and weighted by shot area (home plate up, wide of the circles down) in front of the net) plus goals for and against; <b>Shooting</b> adds a bonus for every attempt from home plate; if the NHL's shift data isn't available yet, it falls back to plus/minus.</div>
       </section>`, { cls: 's-fold' });
 }
@@ -349,12 +351,14 @@ const statTile = (v, l) => `<div><b>${v}</b><small>${esc(l)}</small></div>`;
 const bars = (l, a, b, ca, cb, fa = a, fb = b) => `<div class="ss-cmp"><div><span>${esc(l)}</span><b>${esc(fa)} <em>vs</em> ${esc(fb)}</b></div><div class="ss-bar"><i style="flex:${Math.max(Math.abs(a), 0.01)};background:${ca}"></i><i style="flex:${Math.max(Math.abs(b), 0.01)};background:${cb}"></i></div></div>`;
 const grp = (t, items) => `<div class="ss-grp"><h5>${esc(t)}</h5><div class="ss-tiles3">${items.map(([v, l]) => statTile(v, l)).join('')}</div></div>`;
 
-/** A goalie's game score is goals saved above expected: expected goals against minus goals actually allowed. */
+/** A goalie's game score is goals saved above expected (expected goals against minus goals allowed), minus any penalties he took. */
 function goalieParts(g) {
   const against = -(g.goalsAgainst ?? 0);
-  const expected = g.xga ?? (g.gameScore ?? 0) - against;
-  return { expected, against };
+  const penalties = g.penaltyScore ?? 0;
+  const expected = g.xga ?? (g.gameScore ?? 0) - against - penalties;
+  return { expected, against, penalties };
 }
+
 
 function starTiles(p) {
   if (p.position === 'G') {
@@ -366,8 +370,9 @@ function starTiles(p) {
 function starBar(p, scale) {
   if (p.position === 'G') {
     const gp = goalieParts(p);
-    return `<div class="ss-bar solo"><i style="flex:${Math.max(gp.expected, 0.01)};background:#14b8a6" title="Expected goals against"></i><i style="flex:${Math.max(-gp.against, 0.01)};background:#f43f5e" title="Goals against"></i></div>
-      <div class="ss-leg"><span><i style="background:#14b8a6"></i>Expected goals against<b>${sgn(gp.expected, 1)}</b></span><span><i style="background:#f43f5e"></i>Goals against<b>${sgn(gp.against, 1)}</b></span></div>`;
+    const pen = gp.penalties < 0;
+    return `<div class="ss-bar solo"><i style="flex:${Math.max(gp.expected, 0.01)};background:#14b8a6" title="Expected goals against"></i><i style="flex:${Math.max(-gp.against, 0.01)};background:#f43f5e" title="Goals against"></i>${pen ? `<i style="flex:${-gp.penalties};background:${PART_COLORS.discipline}" title="Penalties"></i>` : ''}</div>
+      <div class="ss-leg"><span><i style="background:#14b8a6"></i>Expected goals against<b>${sgn(gp.expected, 1)}</b></span><span><i style="background:#f43f5e"></i>Goals against<b>${sgn(gp.against, 1)}</b></span>${pen ? `<span><i style="background:${PART_COLORS.discipline}"></i>Penalties<b>${sgn(gp.penalties, 1)}</b></span>` : ''}</div>`;
   }
   const parts = GS_PARTS.filter(([k]) => p.gameScoreParts[k] > 0);
   const neg = GS_PARTS.filter(([k]) => p.gameScoreParts[k] < 0);
@@ -406,7 +411,8 @@ function starPanel(game, c, p, i) {
     const xsv = p.expectedSavePct;
     return `<div class="ss-panel ${MEDAL[i][0]}" data-panel="${i}" hidden><div class="ss-col"><h4>How the score adds up</h4>
         <div class="ss-line"><i style="background:#14b8a6"></i><span>Expected goals against (${p.shotsAgainst} shots)</span><b style="color:#14b8a6">${sgn(gp.expected)}</b></div>
-        <div class="ss-line"><i style="background:#f43f5e"></i><span>${p.goalsAgainst} goal${p.goalsAgainst === 1 ? '' : 's'} against</span><b style="color:#f43f5e">${sgn(gp.against)}</b></div>${total}</div>
+        <div class="ss-line"><i style="background:#f43f5e"></i><span>${p.goalsAgainst} goal${p.goalsAgainst === 1 ? '' : 's'} against</span><b style="color:#f43f5e">${sgn(gp.against)}</b></div>
+        ${gp.penalties < 0 ? `<div class="ss-line" title="A goalie's penalty costs his rating what the same penalty costs a skater's: a minor a little, a major a lot."><i style="background:${PART_COLORS.discipline}"></i><span>Penalties taken</span><b style="color:${PART_COLORS.discipline}">${sgn(gp.penalties)}</b></div>` : ''}${total}</div>
       <div class="ss-col"><h4>The night in plain terms</h4>
         <p>Faced <b>${p.shotsAgainst} shots</b> and stopped <b>${p.saves}</b> (${pct(p.savePct)}).${p.xga != null ? ` Those shots were worth <b>${p.xga.toFixed(1)} goals</b> on average, so allowing ${p.goalsAgainst} is <b>${Math.abs(p.gsax).toFixed(1)} ${p.gsax >= 0 ? 'better' : 'worse'} than expected</b>.` : ''}</p>
         <div class="ss-kv"><span>Even strength</span><b>${esc(p.evenStrength ?? '—')}</b><span>Power play</span><b>${esc(p.powerPlay ?? '—')}</b><span>Shorthanded</span><b>${esc(p.shorthanded ?? '—')}</b>${p.decision ? `<span>Decision</span><b>${esc(decisionLabel(game, p.decision))}</b>` : ''}</div></div>

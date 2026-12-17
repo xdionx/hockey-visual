@@ -16,7 +16,7 @@
 // `g` keeps one short row per game (see GAME_FIELDS) so the momentum stats page can test the model
 // against results: who won, team momentum with and without goals, team shot attempts.
 import { computeMomentum, plateArea } from './momentum.js';
-import { penaltyKind } from './penalties.js';
+import { penaltyKind, goaliePenaltyScore } from './penalties.js';
 import { shotXg, finishingPct } from './xg.js';
 import { goalieShots } from './goalieXg.js';
 import { tierOf } from './impact.js';
@@ -45,7 +45,9 @@ import { tierOf } from './impact.js';
 // 16: empty-net goals and assists (eg, ea1, ea2 on player lines) count less in the rating's Scoring part (refreshEmptyNet).
 // (No bump for the measured block credit, forwards 0.037 / defensemen 0.047 (2026-12-08): the lines don't change, ratings are
 //  re-read from the box scores every run, and scripts/update-data.js re-rates old box scores with refreshBlocks.)
-export const SEASON_VERSION = 17;
+// 18: goalie penalties cost the goalie's rating (pc on goalie lines: src/penalties.js goaliePenaltyScore, in goals saved
+//     above expected), in the game rating (refreshGoalies) and the season points (goalieSeasonPoints).
+export const SEASON_VERSION = 18;
 
 /**
  * Goalie season rating: 7.3 + 2.0 x goals saved above expected per rated game. A goalie's single games swing far more
@@ -55,7 +57,8 @@ export const SEASON_VERSION = 17;
  */
 export const GOALIE_SEASON_BASE = 7.3;
 export const GOALIE_SEASON_SLOPE = 2.0;
-export const goalieSeasonPoints = (l) => GOALIE_SEASON_BASE + GOALIE_SEASON_SLOPE * (l.xga - (l.ga ?? 0));
+// pc: the charge for penalties he took that game (goaliePenaltyScore), on the same goals-saved scale.
+export const goalieSeasonPoints = (l) => GOALIE_SEASON_BASE + GOALIE_SEASON_SLOPE * (l.xga - (l.ga ?? 0) + (l.pc ?? 0));
 
 /** First season we keep on-ice shot attempts for (shift charts; the Team deficiencies tab starts here too). */
 export const FIRST_SHIFT_SEASON = 20202021;
@@ -150,7 +153,7 @@ export function linesFromDetail(detail) {
     for (const g of p.goalies ?? []) {
       if (!g.played) continue;
       out.push({ id: g.id, name: g.fullName ?? g.name, team, pos: 'G', toi: g.toiSeconds ?? null,
-        ...(g.xga != null ? { ga: g.goalsAgainst ?? 0, xga: g.xga } : {}), st: g.starter ? 1 : 0 });
+        ...(g.xga != null ? { ga: g.goalsAgainst ?? 0, xga: g.xga } : {}), st: g.starter ? 1 : 0, ...(g.penaltyScore ? { pc: g.penaltyScore } : {}) });
     }
   }
   return out;
@@ -205,8 +208,13 @@ export function fromPbp(pbp) {
   const dd = (id) => { if (!id) return null; let o = disc.get(id); if (!o) disc.set(id, (o = { pen: 0, pd: 0, pim: 0, gv: 0, tk: 0, fw: 0, fl: 0 })); return o; };
   const pp = { away: { ppo: 0, ppg: 0 }, home: { ppo: 0, ppg: 0 } };
   const sideOf = new Map([[pbp.awayTeam?.id, 'away'], [pbp.homeTeam?.id, 'home']]);
+  const gpc = new Map(); // goalie penalty charge per player (only goalie lines read it)
   for (const e of pbp.plays) {
     const d = e.details ?? {};
+    if (e.typeDescKey === 'penalty' && d.committedByPlayerId) {
+      const v = goaliePenaltyScore(penaltyKind(d));
+      if (v) gpc.set(d.committedByPlayerId, Math.round(((gpc.get(d.committedByPlayerId) ?? 0) + v) * 100) / 100);
+    }
     if (e.typeDescKey === 'giveaway') { const o = dd(d.playerId); if (o) o.gv++; }
     else if (e.typeDescKey === 'takeaway') { const o = dd(d.playerId); if (o) o.tk++; }
     else if (e.typeDescKey === 'faceoff') { const w = dd(d.winningPlayerId); const l = dd(d.losingPlayerId); if (w) w.fw++; if (l) l.fl++; }
@@ -265,7 +273,7 @@ export function fromPbp(pbp) {
     if (r.positionCode === 'G') {
       const g = gk.get(r.playerId) ?? { ga: 0, xga: 0 };
       const f = faced.get(r.playerId) ?? { sa: 0, sg: 0, psa: 0, pga: 0, nsa: 0, nga: 0, osa: 0, oga: 0, sf: 0 };
-      return { ...base, toi: null, ga: g.ga, xga: Math.round(g.xga * 100) / 100, sa: f.sa, sg: f.sg, psa: f.psa, pga: f.pga, nsa: f.nsa, nga: f.nga, osa: f.osa, oga: f.oga, sf: f.sf, st: starters[r.teamId] === r.playerId ? 1 : 0 };
+      return { ...base, toi: null, ga: g.ga, xga: Math.round(g.xga * 100) / 100, sa: f.sa, sg: f.sg, psa: f.psa, pga: f.pga, nsa: f.nsa, nga: f.nga, osa: f.osa, oga: f.oga, sf: f.sf, st: starters[r.teamId] === r.playerId ? 1 : 0, ...(gpc.get(r.playerId) ? { pc: gpc.get(r.playerId) } : {}) };
     }
     const m = momentum[r.playerId];
     const a = att.get(r.playerId) ?? { sat: 0, sog: 0, xg: 0, xgg: 0 };
@@ -341,6 +349,7 @@ export function addGame(total, lines, game = null) {
       p.ga = (p.ga ?? 0) + (l.ga ?? 0);
       p.xga = Math.round(((p.xga ?? 0) + l.xga) * 100) / 100;
       p.gs = (p.gs ?? 0) + (l.st ?? 0);
+      if (l.pc) p.pc = Math.round(((p.pc ?? 0) + l.pc) * 100) / 100;
       if (l.sa != null) {
         p.sa = (p.sa ?? 0) + l.sa;
         p.sg = (p.sg ?? 0) + (l.sg ?? 0);
@@ -366,7 +375,7 @@ export function addGame(total, lines, game = null) {
 export const RECENT_GAMES = 10;
 export const recentFile = (season) => `${season}-recent.json`;
 export const emptyRecent = (season) => ({ season: Number(season), v: 1, names: {}, teams: {} });
-const LINE_KEYS = ['id', 'pos', 'mom', 'mp', 'mn', 'sat', 'sog', 'xg', 'xgg', 'g', 'a1', 'a2', 'toi', 'ga', 'xga', 'sa', 'sg', 'st', 'pen', 'pd', 'pim', 'gv', 'tk', 'fw', 'fl', 'psa', 'pga', 'nsa', 'nga', 'osa', 'oga', 'sf', 'rating'];
+const LINE_KEYS = ['id', 'pos', 'mom', 'mp', 'mn', 'sat', 'sog', 'xg', 'xgg', 'g', 'a1', 'a2', 'toi', 'ga', 'xga', 'sa', 'sg', 'st', 'pen', 'pd', 'pim', 'gv', 'tk', 'fw', 'fl', 'psa', 'pga', 'nsa', 'nga', 'osa', 'oga', 'sf', 'pc', 'rating'];
 
 /** Adds one game's lines (as given to addGame) to each team's list, keeping its latest RECENT_GAMES games. */
 export function addRecent(recent, lines, n) {
