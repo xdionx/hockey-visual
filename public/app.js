@@ -500,7 +500,7 @@ function gameHtml(game) {
     game.video?.condensed ? videoLink(game.video.condensed, game.video.condensedId, `${game.away.abbrev} @ ${game.home.abbrev} · Condensed game`, 'Condensed') : '',
   ].join('');
   return `<article class="game cd ph-${phase(game)}${spoiled(game) ? ' nospoil' : ''}" data-id="${game.id}" style="--away:${tc.away};--home:${tc.home}">
-    <div class="status ${game.status.state}"><span class="label">${clockSpan(game, statusText(game), seenFor.get(game.id), true)}${strengthBadge(game, tc)}</span><span class="hdr-r">${typeTag(game)}<span class="venue" title="${esc(game.venue)}">${esc(game.venue)}</span></span></div>
+    <div class="status ${game.status.state}"><span class="label">${spoiled(game) && game.status.state === 'live' ? 'Live' : `${clockSpan(game, statusText(game), seenFor.get(game.id), true)}${strengthBadge(game, tc)}`}</span><span class="hdr-r">${typeTag(game)}<span class="venue" title="${esc(game.venue)}">${esc(game.venue)}</span></span></div>
     <div class="tbs">${teamBlock(game, 'away', tc, true)}${teamBlock(game, 'home', tc, true)}</div>
     ${spoiled(game) ? `<button type="button" class="reveal" data-reveal="${game.id}">Score hidden · tap to show</button>` : ''}
     ${statLines(game, tc)}
