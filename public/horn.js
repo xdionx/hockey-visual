@@ -12,6 +12,15 @@ const store = (k, v) => { try { return v === undefined ? localStorage.getItem(k)
 // The stored value is the game's date (so horns can be watched from any page or date), or '1' from before that.
 export const hornOn = (id, abbrev) => { const v = store(KEY(id, abbrev)); return v != null && v !== ''; };
 
+/** True when the Scores page hides this game's score (Hide scores setting + favorites): its goal horns stay quiet. */
+function scoreHidden(g) {
+  const mode = store('hideScores');
+  if (mode !== 'all' && mode !== 'fav') return false;
+  if (window.__revealedGames?.has(g.id)) return false;
+  if (mode === 'all') return true;
+  try { const fav = JSON.parse(store('favTeams') || '[]'); return fav.includes(g.away.abbrev) || fav.includes(g.home.abbrev); } catch { return false; }
+}
+
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 // Button faces. Icon buttons (class "ico") sit next to a team's name and show only the symbol; the
@@ -567,7 +576,7 @@ export function checkGoals(games, now = Date.now()) {
       writeSeen(k, record);
       // Claim each goal in storage before sounding it: two windows on screen at once can't both honk for it.
       const claimed = newKeys.length ? newKeys.filter((x) => claimGoal(`${g.id}:${a}:${x}`, now)) : newCount ? [''] : [];
-      if (claimed.length && HORNS.has(a)) play(alertFor(g, side));
+      if (claimed.length && HORNS.has(a) && !scoreHidden(g)) play(alertFor(g, side));
     }
   }
 }
@@ -666,7 +675,7 @@ export function watchGoals(games) {
       const k = `${g.id}:${a}`;
       const before = seen.get(k);
       seen.set(k, n);
-      if (before != null && n > before && HORNS.has(a) && hornOn(g.id, a)) play(alertFor(g, side));
+      if (before != null && n > before && HORNS.has(a) && hornOn(g.id, a) && !scoreHidden(g)) play(alertFor(g, side));
     }
   }
 }
