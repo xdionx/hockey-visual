@@ -107,3 +107,22 @@
 @media (max-width: 640px) { .ms-hero { padding-top: 10px; } .ms-hero h1 { font-size: 34px; } .ms-hero p { display: none; } }
 /* Phone: the site menu already has a way back, so drop the second bar and let the tabs stick right under the menu. */
 @media (max-width: 640px) { .ms-page > header.bar { display: none; } .ms-views { top: 54px; } }
+
+/* Phone: keep the page inside the screen, tighten the Leaders tables so more of the stats show next to the pinned rank + name, and fade the right edge while there is more to scroll to. */
+body.ms-page { overflow-x: clip; }
+.ms-wrap { min-width: 0; }
+@media (max-width: 640px) {
+  .pc-wrap.ms-wrap { padding: 12px 10px 48px; }
+  .ms-players-card .pc-scroll, .pc-scroll:has(.ms-pin) {
+    background:
+      linear-gradient(90deg, #111827 30%, transparent) 0 0 / 28px 100% no-repeat local,
+      linear-gradient(270deg, #111827 30%, transparent) 100% 0 / 28px 100% no-repeat local,
+      radial-gradient(farthest-side at 100% 50%, rgba(96,165,250,.35), transparent) 100% 0 / 14px 100% no-repeat scroll;
+  }
+  .pc-table.ms-pin th, .pc-table.ms-pin td { padding-left: 5px; padding-right: 5px; font-size: 13px; }
+  .pc-table.ms-pin2 th:first-child, .pc-table.ms-pin2 td:first-child { min-width: 28px; width: 28px; padding-left: 2px; padding-right: 2px; }
+  .pc-table.ms-pin2 th:nth-child(2), .pc-table.ms-pin2 td:nth-child(2) { left: 28px; max-width: 118px; overflow: hidden; text-overflow: ellipsis; }
+  .ms-filters { gap: 6px; }
+  .ms-filters .ms-select, .ms-filters .ms-toggle { font-size: 13px; }
+  .ms-filters .ms-toggle button { padding: 6px 9px; }
+}
