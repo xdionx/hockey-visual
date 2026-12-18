@@ -463,3 +463,12 @@ a.gc:hover .gc-play, a.gc:focus-visible .gc-play { transform: scale(1.08); filte
 .lb-head .lb-steps button { font-size: 22px; line-height: 30px; padding: 0 0 2px; }
 .lb-head .lb-steps button:disabled { opacity: .3; cursor: default; background: rgba(255,255,255,.12); }
 @media (max-width: 480px) { .lb-steps small { display: none; } }
+
+/* Hide scores */
+.hide-scores { font: 600 12px Inter, sans-serif; color: var(--muted); background: transparent; border: 1px solid currentColor; border-radius: 999px; padding: 5px 12px; cursor: pointer; }
+.hide-scores:not([data-mode="off"]) { color: #fff; background: #2d3b5c; border-color: #2d3b5c; }
+.reveal { display: block; margin: 6px auto; font: 600 12px Inter, sans-serif; color: var(--muted); background: transparent; border: 1px dashed currentColor; border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+.cd.nospoil .tot, .cd.nospoil .sxs, .cd.nospoil .gh, .cd.nospoil .gwrap, .cd.nospoil .gts, .cd.nospoil .more-bottom, .cd.nospoil .no-goals { display: none; }
+.cd.nospoil .videos { display: none; }
+.cd.nospoil .tb .nm small { display: none; }
+.cd.nospoil .tb.loser .nm { color: inherit; }
