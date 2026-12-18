@@ -37,6 +37,7 @@ function toggleFavorite(abbrev) {
 const HIDE_KEY = 'hideScores';
 let hideMode = ['fav', 'all'].includes(store(HIDE_KEY)) ? store(HIDE_KEY) : 'off';
 const revealed = new Set();
+window.__revealedGames = revealed; // horn.js stays quiet for hidden games only
 const spoiled = (game) => started(game) && !revealed.has(game.id) && (hideMode === 'all' || (hideMode === 'fav' && isFav(game)));
 const HIDE_LABEL = { off: 'Scores: shown', fav: 'Scores: favorites hidden', all: 'Scores: all hidden' };
 function syncHideBtn() { const b = $('#hideScores'); if (b) { b.textContent = HIDE_LABEL[hideMode]; b.dataset.mode = hideMode; } }
