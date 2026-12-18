@@ -33,6 +33,13 @@ function toggleFavorite(abbrev) {
   if (favorites.has(abbrev)) favorites.delete(abbrev); else favorites.add(abbrev);
   store(FAV_KEY, JSON.stringify([...favorites]));
 }
+// Hide scores: off, favorites only, or all games. A card can be revealed on its own (this visit only).
+const HIDE_KEY = 'hideScores';
+let hideMode = ['fav', 'all'].includes(store(HIDE_KEY)) ? store(HIDE_KEY) : 'off';
+const revealed = new Set();
+const spoiled = (game) => started(game) && !revealed.has(game.id) && (hideMode === 'all' || (hideMode === 'fav' && isFav(game)));
+const HIDE_LABEL = { off: 'Scores: shown', fav: 'Scores: favorites hidden', all: 'Scores: all hidden' };
+function syncHideBtn() { const b = $('#hideScores'); if (b) { b.textContent = HIDE_LABEL[hideMode]; b.dataset.mode = hideMode; } }
 /** Live games first, then upcoming, finished last; favorite teams' games above all of them. Ties keep the schedule order. */
 const STATE_ORDER = { live: 0, pre: 1, postponed: 2, final: 3 };
 function ordered(games) {
@@ -490,9 +497,10 @@ function gameHtml(game) {
     game.video?.recap ? videoLink(game.video.recap, game.video.recapId, `${game.away.abbrev} @ ${game.home.abbrev} · Recap`, 'Recap') : '',
     game.video?.condensed ? videoLink(game.video.condensed, game.video.condensedId, `${game.away.abbrev} @ ${game.home.abbrev} · Condensed game`, 'Condensed') : '',
   ].join('');
-  return `<article class="game cd ph-${phase(game)}" data-id="${game.id}" style="--away:${tc.away};--home:${tc.home}">
+  return `<article class="game cd ph-${phase(game)}${spoiled(game) ? ' nospoil' : ''}" data-id="${game.id}" style="--away:${tc.away};--home:${tc.home}">
     <div class="status ${game.status.state}"><span class="label">${clockSpan(game, statusText(game), seenFor.get(game.id), true)}${strengthBadge(game, tc)}</span><span class="hdr-r">${typeTag(game)}<span class="venue" title="${esc(game.venue)}">${esc(game.venue)}</span></span></div>
     <div class="tbs">${teamBlock(game, 'away', tc, true)}${teamBlock(game, 'home', tc, true)}</div>
+    ${spoiled(game) ? `<button type="button" class="reveal" data-reveal="${game.id}">Score hidden · tap to show</button>` : ''}
     ${statLines(game, tc)}
     ${predictionLine(game, tc)}
     ${goals}
@@ -575,6 +583,13 @@ function gameNames(game) {
   return namesCache.get(key);
 }
 
+$('#hideScores')?.addEventListener('click', () => {
+  hideMode = { off: 'fav', fav: 'all', all: 'off' }[hideMode];
+  revealed.clear(); store(HIDE_KEY, hideMode); syncHideBtn();
+  if (current?.games) render(current);
+});
+syncHideBtn();
+
 function render(data) {
   if (stripBusy()) { heldRender = data; return; } // finish the drag first
   heldRender = null;
@@ -597,6 +612,8 @@ gamesEl.addEventListener('toggle', (e) => {
 }, true);
 
 gamesEl.addEventListener('click', (e) => {
+  const rev = e.target.closest('button[data-reveal]');
+  if (rev) { revealed.add(Number(rev.dataset.reveal)); if (current?.games) render(current); return; }
   const fav = e.target.closest('button[data-fav]');
   if (fav) { toggleFavorite(fav.dataset.fav); if (current?.games) render(current); return; }
   const more = e.target.closest('.cd .more');
