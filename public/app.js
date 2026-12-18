@@ -69,6 +69,7 @@ function statusText(game) {
   if (game.status.state === 'pre') {
     return new Date(game.startTimeUTC).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
   }
+  if (game.status.state === 'final' && spoiled(game)) return 'Final'; // no "Final/OT" giveaway
   return game.status.label;
 }
 
