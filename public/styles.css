@@ -470,3 +470,5 @@ a.gc:hover .gc-play, a.gc:focus-visible .gc-play { transform: scale(1.08); filte
 .reveal { display: block; margin: 6px auto; font: 600 12px Inter, sans-serif; color: var(--muted); background: transparent; border: 1px dashed currentColor; border-radius: 8px; padding: 6px 12px; cursor: pointer; }
 .cd.nospoil .tot, .cd.nospoil .sxs, .cd.nospoil .gh, .cd.nospoil .gwrap, .cd.nospoil .gts, .cd.nospoil .more-bottom, .cd.nospoil .no-goals { display: none; }
 .cd.nospoil .videos { display: none; }
+.cd.nospoil .tb .nm small { display: none; }
+.cd.nospoil .tb.loser .nm { color: inherit; }
