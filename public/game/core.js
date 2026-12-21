@@ -1,6 +1,6 @@
 // Shared helpers for the box score designs.
 import { rinkSurface, HOME_PLATE } from './rink.js';
-import { mountReplay, loadReplay, replayTitleHtml, shareReplay } from './replay.js';
+import { mountReplay, mountVideoOverlay, loadReplay, replayTitleHtml, shareReplay } from './replay.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -321,7 +321,7 @@ export function initVideo(root) {
   }
   // The goal's tracking sprite, small in the video's top-left corner (clear of the score bug). NHL's embedded player can't be read or
   // controlled from here, so the sprite starts when the player loads and the nudge buttons line the two up by eye.
-  function clearOverlay() { lb.querySelector('.lb-ov-bar')?.remove(); frame.querySelector('.lb-ov')?.remove(); frame.classList.remove('has-ov'); stopOverlay?.(); stopOverlay = null; ovGen++; }
+  function clearOverlay() { stopOverlay?.(); stopOverlay = null; ovGen++; }
   function mountSpriteOverlay(link) {
     clearOverlay();
     const viz = link.parentElement?.querySelector('[data-replay-id]');
@@ -329,27 +329,7 @@ export function initVideo(root) {
     const d = viz.dataset, gen = ++ovGen;
     loadReplay(d.replayId).then((data) => {
       if (gen !== ovGen || !lb.open) return;
-      frame.classList.add('has-ov');
-      const box = document.createElement('div'); box.className = 'lb-ov rp-ov'; frame.appendChild(box);
-      const ctl = mountReplay(box, data, { ice: d.replayIce || null, scorerId: d.replayScorer, colors: { [d.replayAway]: d.replayAwayColor, [d.replayHome]: d.replayHomeColor }, names: d.replayNames ? JSON.parse(d.replayNames) : null, head: null, overlay: true });
-      stopOverlay = ctl;
-      const bar = document.createElement('div'); bar.className = 'lb-ov-bar';
-      bar.innerHTML = '<span>Sprite</span><button type="button" data-n="-5">&minus;0.5s</button><button type="button" data-n="5">+0.5s</button><button type="button" data-a="play">Pause</button><button type="button" data-a="restart">Restart both</button><label><input type="checkbox" checked> Show</label>';
-      lb.appendChild(bar);
-      const restart = () => { // reloading the player restarts the clip; the sprite goes back to the start with it
-        const f = frame.querySelector('iframe'); if (f) f.src = f.src;
-        ctl.seek(0); ctl.setPlaying(false);
-        f?.addEventListener('load', () => { ctl.seek(0); ctl.setPlaying(true); bar.querySelector('[data-a=play]').textContent = 'Pause'; }, { once: true });
-      };
-      bar.addEventListener('click', (e) => {
-        const b = e.target.closest('button'); if (!b) return;
-        if (b.dataset.n) ctl.seek(ctl.position() + Number(b.dataset.n));
-        else if (b.dataset.a === 'play') { ctl.setPlaying(!ctl.isPlaying()); b.textContent = ctl.isPlaying() ? 'Pause' : 'Play'; }
-        else restart();
-      });
-      bar.querySelector('input').addEventListener('change', (e) => { box.hidden = !e.target.checked; });
-      frame.querySelector('iframe')?.addEventListener('load', () => { ctl.seek(0); ctl.setPlaying(true); }, { once: true });
-      ctl.seek(0);
+      stopOverlay = mountVideoOverlay(lb, frame, data, { ice: d.replayIce || null, scorerId: d.replayScorer, colors: { [d.replayAway]: d.replayAwayColor, [d.replayHome]: d.replayHomeColor }, names: d.replayNames ? JSON.parse(d.replayNames) : null });
     }).catch(() => {});
   }
   document.querySelector('#lightbox-close').addEventListener('click', () => lb.close());

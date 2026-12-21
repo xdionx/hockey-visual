@@ -458,3 +458,33 @@ export function mountReplay(host, data, opts) {
     setPlaying, isPlaying: () => playing, position: () => pos, goalFrame,
   });
 }
+
+/**
+ * The goal's sprite small in the top-left corner of a video lightbox (clear of the score bug), with a bar under the video.
+ * NHL's embedded player can't be read or controlled from here, so the sprite starts when the player loads and the nudge buttons line the two up by eye.
+ * `lb` is the <dialog>, `frame` the element holding the iframe. Returns a function that removes the overlay.
+ */
+export function mountVideoOverlay(lb, frame, data, opts) {
+  frame.classList.add('has-ov');
+  const box = document.createElement('div'); box.className = 'lb-ov rp-ov'; frame.appendChild(box);
+  const ctl = mountReplay(box, data, { ...opts, head: null });
+  const bar = document.createElement('div'); bar.className = 'lb-ov-bar';
+  bar.innerHTML = '<span>Sprite</span><button type="button" data-n="-5">&minus;0.5s</button><button type="button" data-n="5">+0.5s</button><button type="button" data-a="play">Pause</button><button type="button" data-a="restart">Restart both</button><label><input type="checkbox" checked> Show</label>';
+  lb.appendChild(bar);
+  const playBtn = bar.querySelector('[data-a=play]');
+  const begin = () => { ctl.seek(0); ctl.setPlaying(true); playBtn.textContent = 'Pause'; };
+  bar.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.n) ctl.seek(ctl.position() + Number(b.dataset.n));
+    else if (b.dataset.a === 'play') { ctl.setPlaying(!ctl.isPlaying()); b.textContent = ctl.isPlaying() ? 'Pause' : 'Play'; }
+    else { // reloading the player restarts the clip; the sprite goes back to the start with it
+      const f = frame.querySelector('iframe'); if (f) f.src = f.src;
+      ctl.seek(0); ctl.setPlaying(false);
+      f?.addEventListener('load', begin, { once: true });
+    }
+  });
+  bar.querySelector('input').addEventListener('change', (e) => { box.hidden = !e.target.checked; });
+  frame.querySelector('iframe')?.addEventListener('load', begin, { once: true });
+  ctl.seek(0);
+  return () => { ctl(); bar.remove(); box.remove(); frame.classList.remove('has-ov'); };
+}

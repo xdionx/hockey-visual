@@ -1,7 +1,7 @@
 import { getData, getStatic, LIVE_REFRESH_MS, live, later, cancelLater } from './data.js';
 import { teamLink, teamColors, strengthBadge, onColor, lineCompareHtml } from './game/core.js';
 import { iceKey } from './game/rink.js';
-import { loadReplay, mountReplay, replayHead, replayTitleHtml, shareReplay } from './game/replay.js';
+import { loadReplay, mountReplay, mountVideoOverlay, replayHead, replayTitleHtml, shareReplay } from './game/replay.js';
 import { teamAudio, radioOpen } from './horn.js'; // horn.js also watches for goals in games with a horn on, on every page
 import { getDelay, delayScores, delayButton, onDelayChange, delayable } from './delay.js';
 import { clockSpan, startClocks } from './clock.js';
@@ -280,7 +280,7 @@ function goalReplay(game, g) {
 function goalPlay(game, g) {
   const title = `${g.team} · ${g.scorer.name} (${g.period === 'SO' ? 'SO' : `${g.time} ${g.periodName}`})`;
   if (g.highlight) {
-    return { icon: playIcon, attrs: `href="${esc(g.highlight)}"${g.highlightId ? ` data-video-id="${esc(g.highlightId)}" data-video-title="${esc(title)}"` : ' target="_blank" rel="noopener"'} aria-label="Watch ${esc(g.scorer.name)}'s goal"` };
+    return { icon: playIcon, attrs: `href="${esc(g.highlight)}"${g.highlightId ? ` data-video-id="${esc(g.highlightId)}" data-video-title="${esc(title)}"${goalReplay(game, g) ? ` data-ov-replay="${esc(goalReplay(game, g))}" data-goal-time="${esc(g.time)}" data-goal-team="${esc(g.team)}" data-goal-period="${esc(g.period)}"` : ''}` : ' target="_blank" rel="noopener"'} aria-label="Watch ${esc(g.scorer.name)}'s goal"` };
   }
   const replay = goalReplay(game, g);
   if (!replay) return { icon: '', attrs: '' };
@@ -369,6 +369,21 @@ function openVideo(link) {
   $('#lightbox-title').textContent = link.dataset.videoTitle;
   $('#lightbox-nhl').href = link.href;
   showLightbox();
+  if (link.dataset.ovReplay) addOverlay(link);
+}
+
+/** The goal's tracking sprite over the video (see mountVideoOverlay), when its replay data is out. */
+async function addOverlay(link) {
+  const replayId = link.dataset.ovReplay, gen = ++replayGen;
+  try {
+    const [game, data] = await Promise.all([getData(`games/${replayId.split('/')[0]}.json`), loadReplay(replayId)]);
+    if (gen !== replayGen || !lightbox.open) return;
+    const goals = game?.scoring ?? [];
+    const g = goals.find((x) => x.replay === replayId) ?? goals.find((x) => x.time === link.dataset.goalTime && x.team === link.dataset.goalTeam && String(x.period) === link.dataset.goalPeriod);
+    if (!g) return;
+    const c = teamColors(game, { dark: true });
+    stopReplay = mountVideoOverlay(lightbox, lightboxFrame, data, { ice: iceKey(game), scorerId: g.scorer.id, colors: { [game.away.abbrev]: c.away, [game.home.abbrev]: c.home }, names: [[g.scorer.id, g.scorer.name], ...g.assists.map((a) => [a.id, `${a.name} (A)`])] });
+  } catch { /* no overlay: the video plays as before */ }
 }
 
 // Step between a game's goals inside the lightbox (‹ › in its header, or the arrow keys).
