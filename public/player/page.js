@@ -258,7 +258,7 @@ async function load() {
   let last5p = null; // only the cards without our season numbers show it (the Games tab has the full game log)
   const last5 = { then: (f, r) => (last5p ??= (p.goalie ? Promise.resolve('') : lastFive(p).catch(() => ''))).then(f, r) };
   const views = {};
-  let range = 0; // goalies: 0 = all games, 10 = last 10 starts
+  let range = 10; // goalies: 0 = all games, 10 = last 10 starts (default, like the pregame team form card)
   let startsFor = null;
   const showGoalie = async (type, v) => {
     const startsP = (startsFor ??= {})[type] ??= loadStarts(p, v);
