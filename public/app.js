@@ -1,7 +1,7 @@
 import { getData, getStatic, LIVE_REFRESH_MS, live, later, cancelLater } from './data.js';
 import { teamLink, teamColors, strengthBadge, onColor, lineCompareHtml } from './game/core.js';
 import { iceKey } from './game/rink.js';
-import { loadReplay, mountReplay, mountVideoOverlay, replayHead, replayTitleHtml, shareReplay } from './game/replay.js';
+import { loadReplay, mountReplay, mountVideoOverlay, goalLabelHtml, replayHead, replayTitleHtml, shareReplay } from './game/replay.js';
 import { teamAudio, radioOpen } from './horn.js'; // horn.js also watches for goals in games with a horn on, on every page
 import { getDelay, delayScores, delayButton, onDelayChange, delayable } from './delay.js';
 import { clockSpan, startClocks } from './clock.js';
@@ -280,7 +280,7 @@ function goalReplay(game, g) {
 function goalPlay(game, g) {
   const title = `${g.team} · ${g.scorer.name} (${g.period === 'SO' ? 'SO' : `${g.time} ${g.periodName}`})`;
   if (g.highlight) {
-    return { icon: playIcon, attrs: `href="${esc(g.highlight)}"${g.highlightId ? ` data-video-id="${esc(g.highlightId)}" data-video-title="${esc(title)}"${goalReplay(game, g) ? ` data-ov-replay="${esc(goalReplay(game, g))}" data-goal-time="${esc(g.time)}" data-goal-team="${esc(g.team)}" data-goal-period="${esc(g.period)}"` : ''}` : ' target="_blank" rel="noopener"'} aria-label="Watch ${esc(g.scorer.name)}'s goal"` };
+    return { icon: playIcon, attrs: `href="${esc(g.highlight)}"${g.highlightId ? ` data-video-id="${esc(g.highlightId)}" data-video-title="${esc(title)}" data-video-label="${esc(goalLabelHtml(game, g))}"${goalReplay(game, g) ? ` data-ov-replay="${esc(goalReplay(game, g))}" data-goal-time="${esc(g.time)}" data-goal-team="${esc(g.team)}" data-goal-period="${esc(g.period)}"` : ''}` : ' target="_blank" rel="noopener"'} aria-label="Watch ${esc(g.scorer.name)}'s goal"` };
   }
   const replay = goalReplay(game, g);
   if (!replay) return { icon: '', attrs: '' };
@@ -366,7 +366,8 @@ function openVideo(link) {
   resetLightbox();
   lightboxFrame.innerHTML = `<iframe src="${BRIGHTCOVE_PLAYER}?videoId=${encodeURIComponent(link.dataset.videoId)}&autoplay=true"
     title="${esc(link.dataset.videoTitle)}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
-  $('#lightbox-title').textContent = link.dataset.videoTitle;
+  const ttl = $('#lightbox-title');
+  if (link.dataset.videoLabel) { ttl.innerHTML = link.dataset.videoLabel; ttl.classList.add('gl-title'); } else ttl.textContent = link.dataset.videoTitle;
   $('#lightbox-nhl').href = link.href;
   showLightbox();
   if (link.dataset.ovReplay) addOverlay(link);
@@ -420,7 +421,7 @@ function clearLightbox() { replayGen++; stopReplay?.(); stopReplay = null; light
 /** Put the lightbox back to plain video (a goal replay adds a two-line title, a Share button and its own frame style). */
 function resetLightbox() {
   lightboxFrame.classList.remove('replay');
-  $('#lightbox-title').classList.remove('rp-title');
+  $('#lightbox-title').classList.remove('rp-title', 'gl-title');
   const sh = lightbox.querySelector('.lb-share'); if (sh) sh.hidden = true;
 }
 

@@ -56,3 +56,11 @@
 .lb-ov-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 6px 10px; background: #111827; color: #cbd5e1; font-size: 13px; }
 .lb-ov-bar button { background: #243044; color: #fff; border: 0; border-radius: 6px; padding: 4px 10px; font: inherit; cursor: pointer; }
 .lb-ov-bar span { font-weight: 700; margin-right: 4px; }
+
+/* Goal label as the video lightbox title: team logo, scorer in bold caps, then score, period, time and assists */
+.lb-head h2.gl-title { white-space: normal; display: flex; flex-direction: column; gap: 1px; line-height: 1.25; }
+.gl-t1 { display: flex; align-items: center; gap: 8px; font-size: 17px; text-transform: uppercase; }
+.gl-t1 b { font-weight: 800; }
+.gl-logo { width: 26px; height: 26px; object-fit: contain; flex: none; }
+.gl-t2 { font-size: 13px; font-weight: 400; color: #cbd5e1; }
+.gl-t2 b { font-weight: 800; color: #fff; }

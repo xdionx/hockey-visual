@@ -251,9 +251,9 @@ export function elapsed(period, time) {
 // Videos play in a lightbox using NHL's public Brightcove embed player (same as the scores page).
 const BRIGHTCOVE_PLAYER = 'https://players.brightcove.net/6415718365001/EXtG1xJ7H_default/index.html';
 
-export function videoButton(id, title, text, cls = 'vid', href = '') {
+export function videoButton(id, title, text, cls = 'vid', href = '', label = '') {
   if (!id) return '';
-  return `<a class="${cls}" href="${esc(href || `https://www.nhl.com/video/${id}`)}" data-video-id="${esc(id)}" data-video-title="${esc(title)}" title="${esc(title)}" aria-label="${esc(title)}">${text}</a>`;
+  return `<a class="${cls}" href="${esc(href || `https://www.nhl.com/video/${id}`)}" data-video-id="${esc(id)}" data-video-title="${esc(title)}"${label ? ` data-video-label="${esc(label)}"` : ''} title="${esc(title)}" aria-label="${esc(title)}">${text}</a>`;
 }
 
 /**
@@ -292,7 +292,7 @@ export function initVideo(root) {
     frame.classList.remove('embed'); frame.classList.add('replay');
     frame.innerHTML = '<p class="rp-msg">Loading replay…</p>';
     const head = d.replayHead ? JSON.parse(d.replayHead) : null, ttl = document.querySelector('#lightbox-title');
-    if (head) { ttl.innerHTML = replayTitleHtml(head); ttl.classList.add('rp-title'); } else { ttl.textContent = d.replayTitle ?? 'Goal replay'; ttl.classList.remove('rp-title'); }
+    if (head) { ttl.innerHTML = replayTitleHtml(head); ttl.classList.add('rp-title'); ttl.classList.remove('gl-title'); } else { ttl.textContent = d.replayTitle ?? 'Goal replay'; ttl.classList.remove('rp-title', 'gl-title'); }
     document.querySelector('#lightbox-nhl').href = d.replayFallback || 'https://www.nhl.com';
     let share = lb.querySelector('.lb-share');
     if (!share) { share = document.createElement('button'); share.type = 'button'; share.className = 'lb-share'; share.textContent = 'Share'; lb.querySelector('.lb-head').insertBefore(share, document.querySelector('#lightbox-nhl')); }
@@ -308,14 +308,15 @@ export function initVideo(root) {
     });
   }
   function openLightbox(link) {
-    frame.classList.remove('replay'); document.querySelector('#lightbox-title').classList.remove('rp-title');
+    frame.classList.remove('replay'); document.querySelector('#lightbox-title').classList.remove('rp-title', 'gl-title');
     const sh = lb.querySelector('.lb-share'); if (sh) sh.hidden = true;
     const embed = link.dataset.embedUrl;
     const src = embed || `${BRIGHTCOVE_PLAYER}?videoId=${encodeURIComponent(link.dataset.videoId)}&autoplay=true`;
     frame.innerHTML = `<iframe src="${esc(src)}" title="${esc(link.dataset.videoTitle)}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
     frame.classList.toggle('embed', !!embed);
     mountSpriteOverlay(link);
-    document.querySelector('#lightbox-title').textContent = link.dataset.videoTitle;
+    const ttl = document.querySelector('#lightbox-title');
+    if (link.dataset.videoLabel) { ttl.innerHTML = link.dataset.videoLabel; ttl.classList.add('gl-title'); } else { ttl.textContent = link.dataset.videoTitle; ttl.classList.remove('gl-title'); }
     document.querySelector('#lightbox-nhl').href = embed || link.getAttribute('href') || `https://www.nhl.com/video/${link.dataset.videoId}`;
     lb.showModal();
   }

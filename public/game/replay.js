@@ -488,3 +488,17 @@ export function mountVideoOverlay(lb, frame, data, opts) {
   ctl.seek(0);
   return () => { ctl(); bar.remove(); box.remove(); frame.classList.remove('has-ov'); };
 }
+
+/**
+ * The video lightbox's title for one goal, as HTML (g is an entry of game.scoring): the scoring team's logo, the scorer and team in bold caps,
+ * then the score with the scoring team bold, the period and time, and the assists.
+ */
+export function goalLabelHtml(game, g) {
+  const side = game.away.abbrev === g.team ? 'away' : 'home', score = g.score ?? {};
+  const withTotal = (name, n) => (n != null ? `${name} (${n})` : name);
+  const sc = (s) => `${s === side ? '<b>' : ''}${esc(game[s].abbrev)} ${esc(score[s])}${s === side ? '</b>' : ''}`;
+  const per = g.period === 'SO' ? 'SO' : g.period === 'OT' ? 'OT' : /^\d+$/.test(String(g.period)) ? `P${g.period}` : esc(g.period ?? '');
+  const logo = game[side].logo ? `<img class="gl-logo" src="${esc(game[side].logo)}" alt="" onerror="this.remove()">` : '';
+  const ast = g.assists?.length ? g.assists.map((a) => esc(withTotal(a.name, a.assistsToDate))).join(', ') : 'Unassisted';
+  return `<span class="gl-t1">${logo}<b>${esc(withTotal(g.scorer.name, g.scorer.goalsToDate))} \u2014 ${esc(g.team)}</b></span><span class="gl-t2">${sc('away')} \u2013 ${sc('home')} \u00b7 ${per}${g.period === 'SO' ? '' : `, ${esc(g.time)}`} \u00b7 ${ast}</span>`;
+}
