@@ -3,7 +3,7 @@
 // game ids, then data/games/<id>.json for each (same files the box score page uses) and builds
 // the page from src/lastNight.js.
 import { getData, getStatic, later, cancelLater } from '../data.js';
-import { teamLink, teamColors, logo, headshot, esc, prettyDate, ratingColor, allSkaters, allGoalies, videoButton, visualizerButton, decisionLabel } from '../game/core.js';
+import { teamLink, teamColors, logo, headshot, esc, prettyDate, ratingColor, allSkaters, allGoalies, byRating, videoButton, visualizerButton, decisionLabel } from '../game/core.js';
 import { playerRow, ratingBadge } from '../game/d5-scorecards.js';
 import { iceKey } from '../game/rink.js';
 import { loadReplay, mountReplay, replayHead } from '../game/replay.js';
@@ -118,6 +118,27 @@ function renderGoalRows(goals) {
     return header + goalRow(g);
   }).join('');
 }
+
+// Player cards reuse the box score's playerRow/skaterCard/goalieCard (Share button included), but that
+// component's own click wiring (mountShare, in d5-scorecards.js) assumes one game for the whole page;
+// here every row can be from a different game, so resolve each click to its own player's own game.
+// Bound once (main itself persists across renders, unlike the elements inside it).
+main.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-share]');
+  if (!b) return;
+  e.preventDefault();
+  b.disabled = true;
+  try {
+    const id = Number(b.dataset.share);
+    const game = [...gameById.values()].find((g) => [...allSkaters(g), ...allGoalies(g)].some((x) => x.id === id));
+    if (!game) return;
+    const ranked = [...allSkaters(game), ...allGoalies(game)].sort(byRating);
+    const p = ranked.find((x) => x.id === id);
+    if (!p) return;
+    const [{ shareCard }, cards] = await Promise.all([import('../share.js'), import('../src/shareCards.js')]);
+    await shareCard(p.position === 'G' ? cards.goalieGameCard(game, p, { ranked }) : cards.skaterGameCard(game, p, { ranked }));
+  } finally { b.disabled = false; }
+});
 
 function statsStrip(stats) {
   const chips = [
