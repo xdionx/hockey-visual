@@ -1009,6 +1009,11 @@ main { padding: 0 0 48px; }
 .pg-chip { display: inline-block; min-width: 38px; padding: 1px 6px; border-radius: 4px; text-align: center; font: 700 11px Inter, sans-serif; color: #fff; }
 .pg-rk { font: 600 10px Inter, sans-serif; color: var(--b-mute); letter-spacing: .03em; }
 .pg-rk.hi { color: #22c55e; } .pg-rk.lo { color: #f43f5e; }
+/* season series */
+.pg-ser-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.pg-ser-g { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 8px; background: #0f172a; text-decoration: none; font: 600 13px Inter, sans-serif; color: #cbd5e1; }
+.pg-ser-g b { font: 700 15px "Barlow Condensed", sans-serif; font-variant-numeric: tabular-nums; color: var(--b-mute); }
+.pg-ser-g b.win { color: #f1f5f9; }
 /* tale of the tape */
 .pg-tr { display: grid; grid-template-columns: 92px minmax(0, 1fr) 190px minmax(0, 1fr) 92px; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid #172033; }
 .pg-thead { border: 0; padding-bottom: 0; } .pg-thead .h { text-align: right; }

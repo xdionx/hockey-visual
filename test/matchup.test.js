@@ -49,6 +49,26 @@ test('lastResults are newest first with OT/SO losses as OTL', () => {
   assert.deepEqual(lastResults(total, 'BBB'), ['OTL', 'L']); // game 2: BBB 2-2 CCC in OT (BBB home? away) , game 1 loss
 });
 
+import { seasonSeries } from '../src/matchup.js';
+test('seasonSeries lists earlier meetings between two teams, oldest first, with ids rebuilt from the game number', () => {
+  const t = {
+    season: 20262027,
+    g: [
+      [1, 'AAA', 'BBB', 3, 1, 30, 20, 28, 18, 60, 40, 'REG'],
+      [2, 'BBB', 'CCC', 2, 2, 25, 25, 25, 25, 50, 50, 'OT'],
+      [3, 'BBB', 'AAA', 4, 2, 20, 30, 18, 28, 40, 60, 'REG'],
+      [4, 'AAA', 'BBB', 1, 2, 20, 30, 18, 28, 40, 60, 'SO'],
+    ],
+  };
+  const series = seasonSeries(t, 'AAA', 'BBB', 4); // before game 4: only games 1 and 3 count
+  assert.deepEqual(series.map((g) => [g.id, g.away, g.home, g.awayScore, g.homeScore, g.end]), [
+    [2026020001, 'AAA', 'BBB', 3, 1, 'REG'],
+    [2026020003, 'BBB', 'AAA', 4, 2, 'REG'],
+  ]);
+  assert.equal(seasonSeries(t, 'AAA', 'BBB').length, 3); // no n cutoff: all three meetings
+  assert.equal(seasonSeries(t, 'AAA', 'CCC').length, 0); // never met
+});
+
 import { playersToWatch, goalieToWatch } from '../src/matchup.js';
 import { HOT_MIN_GP } from '../src/hotHand.js';
 test('playersToWatch puts hot skaters first, then top skaters, then a cold one', () => {
