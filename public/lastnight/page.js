@@ -103,7 +103,6 @@ function goalRow(g) {
   const game = gameById.get(g.gameId);
   const tags = [...(g.gwg ? ['GWG'] : []), ...(g.period === 'SO' ? ['SO'] : g.period === 'OT' ? ['OT'] : [])];
   return `<div class="goal-row" data-team="${esc(g.team)}" data-gwg="${g.gwg ? '1' : ''}" data-ot="${g.period === 'SO' || g.period === 'OT' ? '1' : ''}">
-    <button type="button" class="goal-thumb" aria-label="Play ${esc(g.scorer.fullName)} goal"></button>
     <div class="goal-info"><div class="who">${esc(g.scorer.fullName)}${g.scorer.goalsToDate != null ? ` (${g.scorer.goalsToDate})` : ''} — ${esc(g.team)}${tags.length ? ` <span class="goal-tag">${tags.join(' ')}</span>` : ''}</div>
     <div class="ctx">${esc(g.gameLabel)} · ${g.period === 'SO' ? 'Shootout' : `${g.period === 'OT' ? 'OT' : `P${g.period}`}, ${esc(g.time)}`} · ${g.assists.length ? esc(g.assists.map((a) => a.name).join(', ')) : 'unassisted'}</div></div>
     ${goalActs(game, g)}
@@ -151,8 +150,17 @@ function render(model) {
 
 const lightbox = $('#lightbox');
 const lightboxFrame = $('#lightbox-frame');
+const lightboxList = $('#lightbox-list');
 let replayGen = 0, stopReplay = null;
 let lbGoals = [], lbAt = -1;
+
+/** Every goal in the current list, down the right side of the lightbox, to jump straight to. */
+function renderPlaylist(list, at) {
+  if (!list.length) { lightboxList.hidden = true; lightboxList.innerHTML = ''; return; }
+  lightboxList.hidden = false;
+  lightboxList.innerHTML = list.map((el, i) => `<button type="button" class="lb-item${i === at ? ' on' : ''}" data-i="${i}">${esc(el.dataset.videoTitle ?? '')}</button>`).join('');
+  lightboxList.querySelectorAll('.lb-item').forEach((btn) => btn.addEventListener('click', () => openAt(list, Number(btn.dataset.i))));
+}
 
 function clearLightbox() { replayGen++; stopReplay?.(); stopReplay = null; lightboxFrame.innerHTML = ''; }
 function resetLightbox() { lightboxFrame.classList.remove('replay'); $('#lightbox-title').classList.remove('rp-title'); }
@@ -198,20 +206,23 @@ function openReplayLink(link) {
 function openAt(list, i) {
   lbGoals = list;
   lbAt = i;
-  const link = list[i];
-  if (link.dataset.replayId) openReplayLink(link); else openVideoLink(link);
+  openVideoLink(list[i]);
+  renderPlaylist(list, i);
 }
 
 function wireGoalPlaylist(container = document) {
-  // One link per goal row, in the order shown on the page: the replay (sprite) link when there is
-  // one, else the plain video link. Clicking a row's thumbnail or either action button opens this one.
+  // The video button always opens here, in the lightbox, playing the video highlight — never a
+  // plain NHL.com redirect. "Play all" and every goal's own play button share one playlist, in page
+  // order, shown down the right side of the lightbox so it's easy to jump straight to any one of them.
   const rows = [...container.querySelectorAll('.goal-row')];
-  const list = rows.map((row) => row.querySelector('.goal-viz[data-replay-id]') ?? row.querySelector('.goal-play[data-video-id]')).filter(Boolean);
-  // "Play all" and its lightbox's ‹ › step through video highlights only, never the replay sprite.
   const videoList = rows.map((row) => row.querySelector('.goal-play[data-video-id]')).filter(Boolean);
   container.querySelector('#playAll')?.addEventListener('click', () => { if (videoList.length) openAt(videoList, 0); });
-  list.forEach((el, i) => el.addEventListener('click', (e) => { e.preventDefault(); openAt(list, i); }));
-  rows.forEach((row, i) => { if (list[i]) row.querySelector('.goal-thumb')?.addEventListener('click', () => openAt(list, i)); });
+  videoList.forEach((el, i) => el.addEventListener('click', (e) => { e.preventDefault(); openAt(videoList, i); }));
+  // The visualizer/replay icon is separate: a single clip, not part of the playlist.
+  rows.forEach((row) => {
+    const viz = row.querySelector('.goal-viz[data-replay-id]');
+    viz?.addEventListener('click', (e) => { e.preventDefault(); lbGoals = []; lbAt = -1; openReplayLink(viz); renderPlaylist([], -1); });
+  });
 }
 
 function stepGoal(d) {

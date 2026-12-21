@@ -50,9 +50,6 @@ body { background: var(--bg); color: var(--text); --line: #1f2937; }
 
 .goal-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .goal-row:last-child { border-bottom: none; }
-.goal-thumb { position: relative; width: 60px; height: 40px; border-radius: 8px; background: linear-gradient(135deg,#1e293b,#0f1420); border: none; flex-shrink: 0; cursor: pointer; padding: 0; }
-.goal-thumb::after { content: "\25B6"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; color: #fff; }
-.goal-thumb:hover { filter: brightness(1.25); }
 .goal-info { flex: 1; min-width: 0; }
 .goal-info .who { font: 700 16px "Barlow Condensed", sans-serif; letter-spacing: .02em; text-transform: uppercase; }
 .goal-info .ctx { color: var(--muted); font-size: 12.5px; }
@@ -72,3 +69,15 @@ body { background: var(--bg); color: var(--text); --line: #1f2937; }
 .ln-tabs { display: flex; gap: 6px; padding: 0 0 10px; }
 .ln-tab { background: var(--chip); border: none; color: var(--muted); font: 700 14px "Barlow Condensed", sans-serif; text-transform: uppercase; letter-spacing: .05em; padding: 6px 14px; border-radius: 999px; cursor: pointer; }
 .ln-tab.on { color: var(--text); outline: 1px solid var(--link); }
+
+/* Goal lightbox playlist: every goal in the current list, down the right side, to click straight to. */
+#lightbox.lb-with-list { width: min(calc(100vw - 32px), calc((100vh - 80px) * 16 / 9 + 260px)); }
+@supports (height: 1dvh) { #lightbox.lb-with-list { width: min(calc(100vw - 32px), calc((100dvh - 80px) * 16 / 9 + 260px)); } }
+#lightbox .lb-body { display: flex; height: 100%; }
+#lightbox .lb-frame { flex: 1; min-width: 0; }
+#lightbox-list { width: 260px; flex-shrink: 0; overflow-y: auto; background: #0b0e14; border-left: 1px solid var(--line); }
+#lightbox-list[hidden] { display: none; }
+.lb-item { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); color: var(--muted); padding: 10px 12px; font: 600 13px Inter, sans-serif; cursor: pointer; }
+.lb-item:hover { background: #141b2b; }
+.lb-item.on { background: #16233a; color: #fff; }
+@media (max-width: 760px) { #lightbox.lb-with-list { width: calc(100vw - 32px); } #lightbox .lb-body { flex-direction: column; overflow-y: auto; } #lightbox-list { width: auto; max-height: 160px; border-left: none; border-top: 1px solid var(--line); } }
