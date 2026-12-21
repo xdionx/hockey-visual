@@ -37,6 +37,9 @@ import { tierOf } from './impact.js';
 // 9: deficiencies v2: skater penalties taken / drawn (pen, pd, pim), giveaways and takeaways (gv, tk), faceoffs (fw, fl);
 //    goalie shots and goals inside / outside the home plate (psa, pga, osa, oga) and perimeter goals (sf); game rows get
 //    power-play chances and goals for each side (appo, apg, hppo, hpg).
+// 19: power play / penalty kill fix: offsetting penalties at the same stoppage no longer each count as a chance (only
+//    the side with the extra penalty gives one up), and a goal with the trailing side at full strength (its own goalie
+//    pulled for an extra attacker, not actually shorthanded) no longer counts as a power-play goal.
 // (No bump for the goalie rating 7.5 + 2.5 per GSAx: ratings are re-read from the box scores every run, and
 //  scripts/update-data.js re-rates old box score goalies from these lines with refreshGoalies.)
 // 14: power-play shots and goals count less in momentum (ppShotMult 0.55, ppGoalMult 0.35).
@@ -47,7 +50,7 @@ import { tierOf } from './impact.js';
 //  re-read from the box scores every run, and scripts/update-data.js re-rates old box scores with refreshBlocks.)
 // 18: goalie penalties cost the goalie's rating (pc on goalie lines: src/penalties.js goaliePenaltyScore, in goals saved
 //     above expected), in the game rating (refreshGoalies) and the season points (goalieSeasonPoints).
-export const SEASON_VERSION = 18;
+export const SEASON_VERSION = 19;
 
 /**
  * Goalie season rating: 7.3 + 2.0 x goals saved above expected per rated game. A goalie's single games swing far more
@@ -209,6 +212,9 @@ export function fromPbp(pbp) {
   const pp = { away: { ppo: 0, ppg: 0 }, home: { ppo: 0, ppg: 0 } };
   const sideOf = new Map([[pbp.awayTeam?.id, 'away'], [pbp.homeTeam?.id, 'home']]);
   const gpc = new Map(); // goalie penalty charge per player (only goalie lines read it)
+  // Penalties at the same stoppage (same period + clock) that hit both sides offset each other (eg a scrum with
+  // a minor on each side, or two matching roughing calls): only the side taking the extra one gives up a chance.
+  const penAt = new Map(); // "period:time" -> { away, home }
   for (const e of pbp.plays) {
     const d = e.details ?? {};
     if (e.typeDescKey === 'penalty' && d.committedByPlayerId) {
@@ -222,18 +228,29 @@ export function fromPbp(pbp) {
       const k = penaltyKind(d);
       if (k === 'penalty-shot' || k === 'fight' || k === 'misconduct' || k === 'game-misconduct') continue;
       const own = sideOf.get(d.eventOwnerTeamId);
-      if (own) pp[own === 'away' ? 'home' : 'away'].ppo++; // chances for the other side
+      if (own) {
+        const key = `${e.periodDescriptor?.number}:${e.timeInPeriod}`;
+        const at = penAt.get(key) ?? { away: 0, home: 0 };
+        at[own]++;
+        penAt.set(key, at);
+      }
       if (k === 'bench') continue; // served by another player: no skater charged
       const c = dd(d.committedByPlayerId); if (c) { c.pen++; c.pim += d.duration ?? 0; }
       const dr = dd(d.drawnByPlayerId); if (dr) dr.pd++;
     } else if (e.typeDescKey === 'goal' && e.periodDescriptor?.periodType !== 'SO' && e.situationCode) {
-      // situationCode: away goalie, away skaters, home skaters, home goalie. A goal with the shooter's side up a skater (3+ left) is a power-play goal.
+      // situationCode: away goalie, away skaters, home skaters, home goalie. A goal with the shooter's side up a
+      // skater, and the trailing side actually shorthanded (not full strength with its own goalie pulled), is a power-play goal.
       const sc = String(e.situationCode);
       const own = sideOf.get(d.eventOwnerTeamId);
       const mine = Number(own === 'away' ? sc[1] : sc[2]);
       const theirs = Number(own === 'away' ? sc[2] : sc[1]);
-      if (own && mine > theirs && theirs >= 3) pp[own].ppg++;
+      if (own && mine > theirs && theirs >= 3 && theirs <= 4) pp[own].ppg++;
     }
+  }
+  for (const { away, home } of penAt.values()) {
+    const net = away - home;
+    if (net > 0) pp.home.ppo += net; // extra away penalties give home the chance(s)
+    else if (net < 0) pp.away.ppo += -net;
   }
   // A dressed backup goalie who never went in didn't play (the NHL doesn't count that as a game).
   const inNet = new Set(pbp.plays.map((e) => e.details?.goalieInNetId).filter(Boolean));
