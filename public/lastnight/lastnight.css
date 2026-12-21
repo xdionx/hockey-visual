@@ -53,6 +53,8 @@ body { background: var(--bg); color: var(--text); --line: #1f2937; }
 .ln-ice-head { width: 34px; height: 34px; border-radius: 50%; }
 .ln-toi { font: 700 16px "Barlow Condensed", sans-serif; font-variant-numeric: tabular-nums; color: var(--text); min-width: 52px; text-align: right; }
 
+.goal-game-h { font: 700 12px "Barlow Condensed", sans-serif; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 14px 0 4px; border-top: 1px solid var(--line); }
+.goal-game-h:first-child { padding-top: 0; border-top: none; }
 .goal-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .goal-row:last-child { border-bottom: none; }
 .goal-info { flex: 1; min-width: 0; }

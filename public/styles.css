@@ -463,6 +463,9 @@ a.gc:hover .gc-play, a.gc:focus-visible .gc-play { transform: scale(1.08); filte
 .lb-head .lb-steps button { font-size: 22px; line-height: 30px; padding: 0 0 2px; }
 .lb-head .lb-steps button:disabled { opacity: .3; cursor: default; background: rgba(255,255,255,.12); }
 @media (max-width: 480px) { .lb-steps small { display: none; } }
+.lb-auto { display: flex; align-items: center; gap: 5px; margin-left: 6px; font-size: 12px; color: #aab4c5; white-space: nowrap; cursor: pointer; }
+.lb-auto input { accent-color: #4f8cff; }
+@media (max-width: 560px) { .lb-auto { display: none; } }
 
 /* Hide scores */
 .hide-scores { font: 600 12px Inter, sans-serif; color: var(--muted); background: transparent; border: 1px solid currentColor; border-radius: 999px; padding: 5px 12px; cursor: pointer; }
