@@ -200,7 +200,7 @@ export function spotlight(game, c, players, scale) {
 const openRows = new Set();
 
 /** One compact row per player; tapping it opens the momentum bar, shot map and the rest in place. */
-function playerRow(game, p, c, scale, rank) {
+export function playerRow(game, p, c, scale, rank) {
   const g = p.position === 'G';
   const fo = g ? null : faceoffLine(p);
   const stats = g

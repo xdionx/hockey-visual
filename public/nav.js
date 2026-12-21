@@ -8,7 +8,7 @@ import { GROUPS, resolve, hrefFor, firstOf } from './src/statsNav.js';
 // Injected at the top of <body>; links are relative, so it works at the site root and under /test/.
 const path = location.pathname.split('/').pop() || 'index.html';
 const here = {
-  'index.html': 'scores', 'game.html': 'scores', 'player.html': 'stats', 'standings.html': 'standings', 'team.html': 'teams', 'players.html': 'players', 'sim.html': 'sim', 'stats.html': 'stats',
+  'index.html': 'scores', 'game.html': 'scores', 'last-night.html': 'lastNight', 'player.html': 'stats', 'standings.html': 'standings', 'team.html': 'teams', 'players.html': 'players', 'sim.html': 'sim', 'stats.html': 'stats',
 }[path] ?? null;
 const statsGroup = path === 'stats.html' ? resolve(location.search).group.id : null;
 const cur = (on) => (on ? ' aria-current="page"' : '');
@@ -21,6 +21,7 @@ nav.className = 'hv-nav';
 nav.innerHTML = `<div class="in"><a class="brand" href="./">NHL <i>Scores</i></a>
   <nav class="links" aria-label="Site">
     <a href="./"${cur(here === 'scores')}>Scores</a>
+    <a href="last-night.html"${cur(here === 'lastNight')}>Last Night</a>
     <a href="standings.html"${cur(here === 'standings')}>Standings</a>
     <a href="team.html"${cur(here === 'teams')}>Teams</a>
     <a href="players.html"${cur(here === 'players')}>Players</a>
@@ -29,7 +30,7 @@ nav.innerHTML = `<div class="in"><a class="brand" href="./">NHL <i>Scores</i></a
   </nav>
   <button class="search" type="button" aria-label="Search players or teams" title="Search (press /)">${SEARCH_ICON}</button>
   <button class="burger" type="button" aria-label="Menu" aria-expanded="false">&#9776;</button></div>
-  <div class="sheet"><a href="./"${cur(here === 'scores')}>Scores</a><a href="standings.html"${cur(here === 'standings')}>Standings</a><a href="team.html"${cur(here === 'teams')}>Teams</a><a href="players.html"${cur(here === 'players')}>Players</a><a href="stats.html">Momentum stats</a><div class="sub">${sub()}</div><a href="sim.html"${cur(here === 'sim')}>Simulator</a></div>`;
+  <div class="sheet"><a href="./"${cur(here === 'scores')}>Scores</a><a href="last-night.html"${cur(here === 'lastNight')}>Last Night</a><a href="standings.html"${cur(here === 'standings')}>Standings</a><a href="team.html"${cur(here === 'teams')}>Teams</a><a href="players.html"${cur(here === 'players')}>Players</a><a href="stats.html">Momentum stats</a><div class="sub">${sub()}</div><a href="sim.html"${cur(here === 'sim')}>Simulator</a></div>`;
 document.body.prepend(nav);
 document.body.classList.add('hv-has-nav');
 
