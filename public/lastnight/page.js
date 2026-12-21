@@ -39,7 +39,7 @@ const POS_LABEL = { F: 'Forwards', D: 'Defense', G: 'Goalies' };
 function heroCard(p, i) {
   const line = p.pos === 'G'
     ? `${esc(p.gameLabel)} · ${p.goalsAgainst} GA, ${p.savePct != null ? (p.savePct * 100).toFixed(1) : '—'} SV%`
-    : `${esc(p.gameLabel)} · ${p.goals}G ${p.assists}A`;
+    : `${esc(p.gameLabel)} · ${p.goals}G ${p.assists}A - ${p.points}P`;
   return `<div class="ln-hero-card${i === 0 ? ' top1' : ''}" style="--team:${teamColors(gameOf(p))[p.side]}">
     ${i === 0 ? '<span class="ln-star">&#9733;</span>' : ''}
     ${headshot(p, 'ln-head')}
@@ -121,8 +121,22 @@ function statsStrip(stats) {
 
 const GOALS_SHOWN = 8;
 
+// Every goal of the night with a video highlight, as detached links (not in the DOM): the one list
+// "Play all" and every goal's own play button step through, whether or not that goal is on screen.
+let nightVideoLinks = [];
+function buildNightVideoLinks(goals) {
+  return goals.filter((g) => g.highlightId).map((g) => {
+    const a = document.createElement('a');
+    a.dataset.videoId = g.highlightId;
+    a.dataset.videoTitle = `${g.team} · ${g.scorer.fullName}`;
+    a.href = g.highlight || `https://www.nhl.com/video/${g.highlightId}`;
+    return a;
+  });
+}
+
 function render(model) {
   if (!model.games.length) { main.innerHTML = '<p class="msg">No final games on this date yet.</p>'; return; }
+  nightVideoLinks = buildNightVideoLinks(model.goals);
   const hero = model.top3.map(heroCard).join('');
   const cols = ['F', 'D', 'G'].map((pos) => positionColumn(pos, model.positions[pos])).join('');
   const ice = model.iceTime;
@@ -212,17 +226,21 @@ function openAt(list, i) {
 
 function wireGoalPlaylist(container = document) {
   // The video button always opens here, in the lightbox, playing the video highlight — never a
-  // plain NHL.com redirect. "Play all" and every goal's own play button share one playlist, in page
-  // order, shown down the right side of the lightbox so it's easy to jump straight to any one of them.
+  // plain NHL.com redirect. "Play all" and every goal's own play button share one playlist covering
+  // the whole night, in page order, shown down the right side of the lightbox — whether or not the
+  // clicked goal happens to be one of the ones currently on screen.
   const rows = [...container.querySelectorAll('.goal-row')];
-  const videoList = rows.map((row) => row.querySelector('.goal-play[data-video-id]')).filter(Boolean);
-  container.querySelector('#playAll')?.addEventListener('click', () => { if (videoList.length) openAt(videoList, 0); });
-  videoList.forEach((el, i) => el.addEventListener('click', (e) => { e.preventDefault(); openAt(videoList, i); }));
-  // The visualizer/replay icon is separate: a single clip, not part of the playlist.
   rows.forEach((row) => {
+    const play = row.querySelector('.goal-play[data-video-id]');
+    if (play) {
+      const i = nightVideoLinks.findIndex((a) => a.dataset.videoId === play.dataset.videoId);
+      play.addEventListener('click', (e) => { e.preventDefault(); if (i >= 0) openAt(nightVideoLinks, i); });
+    }
+    // The visualizer/replay icon is separate: a single clip, not part of the playlist.
     const viz = row.querySelector('.goal-viz[data-replay-id]');
     viz?.addEventListener('click', (e) => { e.preventDefault(); lbGoals = []; lbAt = -1; openReplayLink(viz); renderPlaylist([], -1); });
   });
+  container.querySelector('#playAll')?.addEventListener('click', () => { if (nightVideoLinks.length) openAt(nightVideoLinks, 0); });
 }
 
 function stepGoal(d) {
