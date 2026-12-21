@@ -103,7 +103,7 @@ function goalRow(g) {
   const game = gameById.get(g.gameId);
   const tags = [...(g.gwg ? ['GWG'] : []), ...(g.period === 'SO' ? ['SO'] : g.period === 'OT' ? ['OT'] : [])];
   return `<div class="goal-row" data-team="${esc(g.team)}" data-gwg="${g.gwg ? '1' : ''}" data-ot="${g.period === 'SO' || g.period === 'OT' ? '1' : ''}">
-    <div class="goal-thumb"></div>
+    <button type="button" class="goal-thumb" aria-label="Play ${esc(g.scorer.fullName)} goal"></button>
     <div class="goal-info"><div class="who">${esc(g.scorer.fullName)}${g.scorer.goalsToDate != null ? ` (${g.scorer.goalsToDate})` : ''} — ${esc(g.team)}${tags.length ? ` <span class="goal-tag">${tags.join(' ')}</span>` : ''}</div>
     <div class="ctx">${esc(g.gameLabel)} · ${g.period === 'SO' ? 'Shootout' : `${g.period === 'OT' ? 'OT' : `P${g.period}`}, ${esc(g.time)}`} · ${g.assists.length ? esc(g.assists.map((a) => a.name).join(', ')) : 'unassisted'}</div></div>
     ${goalActs(game, g)}
@@ -204,10 +204,14 @@ function openAt(list, i) {
 
 function wireGoalPlaylist(container = document) {
   // One link per goal row, in the order shown on the page: the replay (sprite) link when there is
-  // one, else the plain video link. "Play all" and the lightbox's ‹ › step through this list.
-  const list = [...container.querySelectorAll('.goal-row')].map((row) => row.querySelector('.goal-viz[data-replay-id]') ?? row.querySelector('.goal-play[data-video-id]')).filter(Boolean);
-  container.querySelector('#playAll')?.addEventListener('click', () => { if (list.length) openAt(list, 0); });
+  // one, else the plain video link. Clicking a row's thumbnail or either action button opens this one.
+  const rows = [...container.querySelectorAll('.goal-row')];
+  const list = rows.map((row) => row.querySelector('.goal-viz[data-replay-id]') ?? row.querySelector('.goal-play[data-video-id]')).filter(Boolean);
+  // "Play all" and its lightbox's ‹ › step through video highlights only, never the replay sprite.
+  const videoList = rows.map((row) => row.querySelector('.goal-play[data-video-id]')).filter(Boolean);
+  container.querySelector('#playAll')?.addEventListener('click', () => { if (videoList.length) openAt(videoList, 0); });
   list.forEach((el, i) => el.addEventListener('click', (e) => { e.preventDefault(); openAt(list, i); }));
+  rows.forEach((row, i) => { if (list[i]) row.querySelector('.goal-thumb')?.addEventListener('click', () => openAt(list, i)); });
 }
 
 function stepGoal(d) {
@@ -225,13 +229,12 @@ $('#lightbox-close').addEventListener('click', () => lightbox.close());
 lightbox.addEventListener('click', (e) => e.target === lightbox && lightbox.close());
 lightbox.addEventListener('close', clearLightbox);
 
-// ---- "Show all" on the goals list: same rows, no cap, inside the view-all lightbox ----
+// ---- "Show all" on the goals list: expands the same list in place on the page, no cap ----
 function wireShowAllGoals(goals) {
-  $('#showAllGoals')?.addEventListener('click', () => {
-    $('#viewall-title').textContent = `All ${goals.length} goals`;
-    $('#viewall-body').innerHTML = goals.map(goalRow).join('');
-    wireGoalPlaylist($('#viewall-body')); // rebind so clips inside the dialog also play
-    $('#viewall').showModal();
+  $('#showAllGoals')?.addEventListener('click', (e) => {
+    $('#goalsList').innerHTML = goals.map(goalRow).join('');
+    wireGoalPlaylist($('#goalsList')); // rebind so the now-expanded rows play too
+    e.target.remove();
   });
 }
 

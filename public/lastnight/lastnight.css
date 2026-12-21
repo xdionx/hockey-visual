@@ -49,8 +49,9 @@ body { background: var(--bg); color: var(--text); }
 
 .goal-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .goal-row:last-child { border-bottom: none; }
-.goal-thumb { position: relative; width: 60px; height: 40px; border-radius: 8px; background: linear-gradient(135deg,#1e293b,#0f1420); flex-shrink: 0; }
+.goal-thumb { position: relative; width: 60px; height: 40px; border-radius: 8px; background: linear-gradient(135deg,#1e293b,#0f1420); border: none; flex-shrink: 0; cursor: pointer; padding: 0; }
 .goal-thumb::after { content: "\25B6"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; color: #fff; }
+.goal-thumb:hover { filter: brightness(1.25); }
 .goal-info { flex: 1; min-width: 0; }
 .goal-info .who { font: 700 16px "Barlow Condensed", sans-serif; letter-spacing: .02em; text-transform: uppercase; }
 .goal-info .ctx { color: var(--muted); font-size: 12.5px; }
