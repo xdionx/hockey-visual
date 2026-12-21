@@ -45,7 +45,7 @@ export function installGameLog(host, p) {
     if (!mine.length) return '<p class="pq-note">No goals found for this game.</p>';
     return mine.map((x) => `<div class="gl-goal">
       <div class="gl-goal-ctx">${esc(x.scoreAfter.away.abbrev)} ${x.scoreAfter.away.score}&ndash;${x.scoreAfter.home.score} ${esc(x.scoreAfter.home.abbrev)} &middot; ${x.period === 'SO' ? 'Shootout' : `${x.period === 'OT' ? 'OT' : `P${x.period}`}, ${esc(x.time)}`}</div>
-      <div class="gl-goal-ast">${x.assists.length ? esc(x.assists.map((a) => a.name).join(', ')) : 'Unassisted'}</div>
+      <div class="gl-goal-ast">${x.assists.length ? esc(x.assists.map((a) => `${a.name}${a.assistsToDate != null ? ` (${a.assistsToDate})` : ''}`).join(', ')) : 'Unassisted'}</div>
     </div>`).join('');
   };
   const ours = (g, type, season) => {

@@ -104,7 +104,7 @@ function goalRow(g) {
   const tags = [...(g.gwg ? ['GWG'] : []), ...(g.period === 'SO' ? ['SO'] : g.period === 'OT' ? ['OT'] : [])];
   return `<div class="goal-row" data-team="${esc(g.team)}" data-gwg="${g.gwg ? '1' : ''}" data-ot="${g.period === 'SO' || g.period === 'OT' ? '1' : ''}">
     <div class="goal-info"><div class="who">${esc(g.scorer.fullName)}${g.scorer.goalsToDate != null ? ` (${g.scorer.goalsToDate})` : ''} — ${esc(g.team)}${tags.length ? ` <span class="goal-tag">${tags.join(' ')}</span>` : ''}</div>
-    <div class="ctx">${esc(g.scoreAfter.away.abbrev)} ${g.scoreAfter.away.score}–${g.scoreAfter.home.score} ${esc(g.scoreAfter.home.abbrev)} · ${g.period === 'SO' ? 'Shootout' : `${g.period === 'OT' ? 'OT' : `P${g.period}`}, ${esc(g.time)}`} · ${g.assists.length ? esc(g.assists.map((a) => a.name).join(', ')) : 'unassisted'}</div></div>
+    <div class="ctx">${esc(g.scoreAfter.away.abbrev)} ${g.scoreAfter.away.score}–${g.scoreAfter.home.score} ${esc(g.scoreAfter.home.abbrev)} · ${g.period === 'SO' ? 'Shootout' : `${g.period === 'OT' ? 'OT' : `P${g.period}`}, ${esc(g.time)}`} · ${g.assists.length ? esc(g.assists.map((a) => `${a.name}${a.assistsToDate != null ? ` (${a.assistsToDate})` : ''}`).join(', ')) : 'unassisted'}</div></div>
     ${goalActs(game, g)}
   </div>`;
 }
@@ -160,6 +160,7 @@ function buildNightVideoLinks(goals) {
     const a = document.createElement('a');
     a.dataset.videoId = g.highlightId;
     a.dataset.videoTitle = `${g.team} · ${g.scorer.fullName}`;
+    a.dataset.gameLabel = g.gameLabel;
     a.href = g.highlight || `https://www.nhl.com/video/${g.highlightId}`;
     return a;
   });
@@ -200,11 +201,16 @@ let replayGen = 0, stopReplay = null;
 let lbGoals = [], lbAt = -1, activeFrame = null;
 const autoAdvToggle = $('#lightbox-autoadv');
 
-/** Every goal in the current list, down the right side of the lightbox, to jump straight to. */
+/** Every goal in the current list, down the right side of the lightbox, to jump straight to — grouped by game, same as the goal list on the page. */
 function renderPlaylist(list, at) {
   if (!list.length) { lightboxList.hidden = true; lightboxList.innerHTML = ''; return; }
   lightboxList.hidden = false;
-  lightboxList.innerHTML = list.map((el, i) => `<button type="button" class="lb-item${i === at ? ' on' : ''}" data-i="${i}">${esc(el.dataset.videoTitle ?? '')}</button>`).join('');
+  let lastGameLabel = null;
+  lightboxList.innerHTML = list.map((el, i) => {
+    const header = el.dataset.gameLabel && el.dataset.gameLabel !== lastGameLabel ? `<div class="lb-game-h">${esc(el.dataset.gameLabel)}</div>` : '';
+    lastGameLabel = el.dataset.gameLabel;
+    return header + `<button type="button" class="lb-item${i === at ? ' on' : ''}" data-i="${i}">${esc(el.dataset.videoTitle ?? '')}</button>`;
+  }).join('');
   lightboxList.querySelectorAll('.lb-item').forEach((btn) => btn.addEventListener('click', () => openAt(list, Number(btn.dataset.i))));
 }
 

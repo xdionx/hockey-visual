@@ -87,6 +87,7 @@ body { background: var(--bg); color: var(--text); --line: #1f2937; }
 #lightbox .lb-frame iframe { width: 100%; height: 100%; }
 #lightbox-list { width: 260px; flex-shrink: 0; overflow-y: auto; background: #0b0e14; border-left: 1px solid var(--line); }
 #lightbox-list[hidden] { display: none; }
+.lb-game-h { font: 700 11px "Barlow Condensed", sans-serif; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 10px 12px 4px; }
 .lb-item { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); color: var(--muted); padding: 10px 12px; font: 600 13px Inter, sans-serif; cursor: pointer; }
 .lb-item:hover { background: #141b2b; }
 .lb-item.on { background: #16233a; color: #fff; }
