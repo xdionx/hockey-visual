@@ -435,6 +435,7 @@ body.pc-page { --page: #0a0e17; --ink: #e8edf5; --mute: #8b95a7; --line: #1f2937
 .gl-goal { padding: 6px 0; border-bottom: 1px solid #1f2937; }
 .gl-goal:last-child { border-bottom: none; }
 .gl-goal-ctx { font: 700 14px "Barlow Condensed", sans-serif; letter-spacing: .02em; text-transform: uppercase; }
+.gl-scored { color: #4ade80; }
 .gl-goal-ast { color: var(--mute); font-size: 12.5px; }
 
 /* Aligned tiles: every tile in a grid row shares value / label / chip rows, so chips and numbers line up across the row */

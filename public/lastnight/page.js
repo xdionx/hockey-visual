@@ -105,7 +105,10 @@ function goalWhoHtml(g, tags) {
   return `${esc(g.scorer.fullName)}${g.scorer.goalsToDate != null ? ` (${g.scorer.goalsToDate})` : ''} — ${esc(g.team)}${tags?.length ? ` <span class="goal-tag">${tags.join(' ')}</span>` : ''}`;
 }
 function goalCtxHtml(g) {
-  return `${esc(g.scoreAfter.away.abbrev)} ${g.scoreAfter.away.score}–${g.scoreAfter.home.score} ${esc(g.scoreAfter.home.abbrev)} · ${g.period === 'SO' ? 'Shootout' : `${g.period === 'OT' ? 'OT' : `P${g.period}`}, ${esc(g.time)}`} · ${g.assists.length ? esc(g.assists.map((a) => `${a.name}${a.assistsToDate != null ? ` (${a.assistsToDate})` : ''}`).join(', ')) : 'unassisted'}`;
+  const away = `${esc(g.scoreAfter.away.abbrev)} ${g.scoreAfter.away.score}`;
+  const home = `${g.scoreAfter.home.score} ${esc(g.scoreAfter.home.abbrev)}`;
+  const score = g.side === 'away' ? `<b class="goal-scored">${away}</b>–${home}` : `${away}–<b class="goal-scored">${home}</b>`;
+  return `${score} · ${g.period === 'SO' ? 'Shootout' : `${g.period === 'OT' ? 'OT' : `P${g.period}`}, ${esc(g.time)}`} · ${g.assists.length ? esc(g.assists.map((a) => `${a.name}${a.assistsToDate != null ? ` (${a.assistsToDate})` : ''}`).join(', ')) : 'unassisted'}`;
 }
 
 function goalRow(g) {

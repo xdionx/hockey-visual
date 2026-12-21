@@ -60,6 +60,7 @@ body { background: var(--bg); color: var(--text); --line: #1f2937; }
 .goal-info { flex: 1; min-width: 0; }
 .goal-info .who { font: 700 16px "Barlow Condensed", sans-serif; letter-spacing: .02em; text-transform: uppercase; }
 .goal-info .ctx { color: var(--muted); font-size: 12.5px; }
+.goal-scored { color: #4ade80; font-weight: 700; }
 .goal-tag { display: inline-block; font: 700 10.5px "Barlow Condensed", sans-serif; letter-spacing: .04em; padding: 1px 5px; border-radius: 4px; background: var(--chip); margin-left: 4px; }
 .goal-acts { display: flex; gap: 6px; flex-shrink: 0; }
 .goal-acts a { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 8px; background: var(--chip); color: var(--text); text-decoration: none; }
