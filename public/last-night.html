@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="icons/favicon.svg?v=hv2" type="image/svg+xml">
+  <link rel="icon" href="icons/favicon.ico?v=hv2" sizes="any">
+  <link rel="icon" href="icons/favicon-32.png?v=hv2" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=hv2">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0a0e17">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="NHL Scores">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Last Night</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="game/game.css">
+  <link rel="stylesheet" href="game/replay.css">
+  <link rel="stylesheet" href="nav.css">
+  <link rel="stylesheet" href="lastnight/lastnight.css">
+</head>
+<body>
+  <header class="top">
+    <h1>Last Night</h1>
+    <p class="ln-sub">Who had the night to remember — and who didn't. By our scorecard rating, not the box score alone.</p>
+    <nav class="datebar" aria-label="Choose date">
+      <button id="prev" type="button" aria-label="Previous day">&#8249;</button>
+      <input id="date" type="date" aria-label="Game date">
+      <button id="next" type="button" aria-label="Next day">&#8250;</button>
+      <button id="today" type="button" class="today">Last night</button>
+    </nav>
+    <p id="dateLabel" class="date-label"></p>
+  </header>
+  <main id="ln-main" aria-live="polite"><p class="msg">Loading…</p></main>
+  <dialog id="viewall" class="lightbox ln-viewall" aria-labelledby="viewall-title">
+    <div class="lb-head">
+      <h2 id="viewall-title"></h2>
+      <button id="viewall-close" type="button" aria-label="Close">&times;</button>
+    </div>
+    <div id="viewall-body"></div>
+  </dialog>
+  <dialog id="lightbox" class="lightbox" aria-labelledby="lightbox-title">
+    <div class="lb-head">
+      <h2 id="lightbox-title"></h2>
+      <span id="lightbox-steps" class="lb-steps" hidden><button id="lightbox-prev" type="button" aria-label="Previous goal">&#8249;</button><small id="lightbox-pos"></small><button id="lightbox-next" type="button" aria-label="Next goal">&#8250;</button></span>
+      <a id="lightbox-nhl" href="#" target="_blank" rel="noopener">NHL.com</a>
+      <button id="lightbox-close" type="button" aria-label="Close video">&times;</button>
+    </div>
+    <div id="lightbox-frame" class="lb-frame"></div>
+  </dialog>
+  <script type="module" src="lastnight/page.js"></script>
+  <script type="module" src="nav.js"></script>
+</body>
+</html>
