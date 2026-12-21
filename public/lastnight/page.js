@@ -104,9 +104,19 @@ function goalRow(g) {
   const tags = [...(g.gwg ? ['GWG'] : []), ...(g.period === 'SO' ? ['SO'] : g.period === 'OT' ? ['OT'] : [])];
   return `<div class="goal-row" data-team="${esc(g.team)}" data-gwg="${g.gwg ? '1' : ''}" data-ot="${g.period === 'SO' || g.period === 'OT' ? '1' : ''}">
     <div class="goal-info"><div class="who">${esc(g.scorer.fullName)}${g.scorer.goalsToDate != null ? ` (${g.scorer.goalsToDate})` : ''} — ${esc(g.team)}${tags.length ? ` <span class="goal-tag">${tags.join(' ')}</span>` : ''}</div>
-    <div class="ctx">${esc(g.gameLabel)} · ${g.period === 'SO' ? 'Shootout' : `${g.period === 'OT' ? 'OT' : `P${g.period}`}, ${esc(g.time)}`} · ${g.assists.length ? esc(g.assists.map((a) => a.name).join(', ')) : 'unassisted'}</div></div>
+    <div class="ctx">${esc(g.scoreAfter.away.abbrev)} ${g.scoreAfter.away.score}–${g.scoreAfter.home.score} ${esc(g.scoreAfter.home.abbrev)} · ${g.period === 'SO' ? 'Shootout' : `${g.period === 'OT' ? 'OT' : `P${g.period}`}, ${esc(g.time)}`} · ${g.assists.length ? esc(g.assists.map((a) => a.name).join(', ')) : 'unassisted'}</div></div>
     ${goalActs(game, g)}
   </div>`;
+}
+
+/** Goal rows with a small heading dividing each game's goals, since allGoals() already groups them by game. */
+function renderGoalRows(goals) {
+  let lastGameId = null;
+  return goals.map((g) => {
+    const header = g.gameId !== lastGameId ? `<div class="goal-game-h">${esc(g.gameLabel)}</div>` : '';
+    lastGameId = g.gameId;
+    return header + goalRow(g);
+  }).join('');
 }
 
 function statsStrip(stats) {
@@ -150,7 +160,7 @@ function render(model) {
     </section>
     <section class="sec">
       <div class="sec-h"><h2>Goals from last night <small>&middot; ${model.goals.length} goals, ${model.games.length} games</small></h2>${model.goals.length ? '<button type="button" id="playAll" class="playall">&#9654; Play all</button>' : ''}</div>
-      <div id="goalsList">${goalsShown.map(goalRow).join('') || '<p class="ln-empty">No goals.</p>'}</div>
+      <div id="goalsList">${goalsShown.length ? renderGoalRows(goalsShown) : '<p class="ln-empty">No goals.</p>'}</div>
       ${model.goals.length > GOALS_SHOWN ? `<button type="button" id="showAllGoals" class="ln-showall">Show all ${model.goals.length} goals &rarr;</button>` : ''}
     </section>
     ${statsStrip(model.stats)}
@@ -166,7 +176,8 @@ const lightbox = $('#lightbox');
 const lightboxFrame = $('#lightbox-frame');
 const lightboxList = $('#lightbox-list');
 let replayGen = 0, stopReplay = null;
-let lbGoals = [], lbAt = -1;
+let lbGoals = [], lbAt = -1, activeFrame = null;
+const autoAdvToggle = $('#lightbox-autoadv');
 
 /** Every goal in the current list, down the right side of the lightbox, to jump straight to. */
 function renderPlaylist(list, at) {
@@ -176,7 +187,7 @@ function renderPlaylist(list, at) {
   lightboxList.querySelectorAll('.lb-item').forEach((btn) => btn.addEventListener('click', () => openAt(list, Number(btn.dataset.i))));
 }
 
-function clearLightbox() { replayGen++; stopReplay?.(); stopReplay = null; lightboxFrame.innerHTML = ''; }
+function clearLightbox() { replayGen++; stopReplay?.(); stopReplay = null; activeFrame = null; lightboxFrame.innerHTML = ''; }
 function resetLightbox() { lightboxFrame.classList.remove('replay'); $('#lightbox-title').classList.remove('rp-title'); }
 
 function showLightboxSteps() {
@@ -192,7 +203,17 @@ function showLightboxSteps() {
 
 function openVideoLink(link) {
   clearLightbox(); resetLightbox();
-  lightboxFrame.innerHTML = `<iframe src="https://players.brightcove.net/6415718365001/EXtG1xJ7H_default/index.html?videoId=${encodeURIComponent(link.dataset.videoId)}&autoplay=true" title="${esc(link.dataset.videoTitle)}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
+  const frame = document.createElement('iframe');
+  frame.src = `https://players.brightcove.net/6415718365001/EXtG1xJ7H_default/index.html?videoId=${encodeURIComponent(link.dataset.videoId)}&autoplay=true`;
+  frame.title = link.dataset.videoTitle;
+  frame.allow = 'autoplay; fullscreen; encrypted-media; picture-in-picture';
+  frame.allowFullscreen = true;
+  // Brightcove's embed speaks player.js over postMessage; subscribing to "ended" lets the
+  // playlist auto-advance once this clip finishes, same as a native player's ended event.
+  frame.addEventListener('load', () => frame.contentWindow.postMessage({ method: 'addEventListener', value: 'ended' }, '*'));
+  activeFrame = frame;
+  lightboxFrame.innerHTML = '';
+  lightboxFrame.appendChild(frame);
   $('#lightbox-title').textContent = link.dataset.videoTitle;
   $('#lightbox-nhl').href = link.getAttribute('href') || `https://www.nhl.com/video/${link.dataset.videoId}`;
   showLightboxSteps();
@@ -254,6 +275,12 @@ document.addEventListener('keydown', (e) => {
   if (!lightbox.open || e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input, select, textarea')) return;
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); stepGoal(e.key === 'ArrowLeft' ? -1 : 1); }
 });
+window.addEventListener('message', (e) => {
+  if (!lightbox.open || !activeFrame || e.source !== activeFrame.contentWindow || !autoAdvToggle.checked) return;
+  let data = e.data;
+  if (typeof data === 'string') { try { data = JSON.parse(data); } catch { return; } }
+  if (data?.event === 'ended') stepGoal(1);
+});
 $('#lightbox-close').addEventListener('click', () => lightbox.close());
 lightbox.addEventListener('click', (e) => e.target === lightbox && lightbox.close());
 lightbox.addEventListener('close', clearLightbox);
@@ -261,7 +288,7 @@ lightbox.addEventListener('close', clearLightbox);
 // ---- "Show all" on the goals list: expands the same list in place on the page, no cap ----
 function wireShowAllGoals(goals) {
   $('#showAllGoals')?.addEventListener('click', (e) => {
-    $('#goalsList').innerHTML = goals.map(goalRow).join('');
+    $('#goalsList').innerHTML = renderGoalRows(goals);
     wireGoalPlaylist($('#goalsList')); // rebind so the now-expanded rows play too
     e.target.remove();
   });

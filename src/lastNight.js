@@ -84,14 +84,18 @@ function gwgIndex(game, goals) {
   return -1;
 }
 
-/** Every goal across the night's games, in game order within each game, tagged with game context and a gwg flag. */
+/** Every goal across the night's games, in game order within each game, tagged with game context, a gwg flag, and the running score right after it. */
 export function allGoals(games) {
   const out = [];
   for (const game of games) {
     const gameLabel = label(game);
     const goals = (game.scoring ?? []).map((g) => ({ ...g, side: g.team === game.away.abbrev ? 'away' : 'home' }));
     const gwg = gwgIndex(game, goals);
-    goals.forEach((g, i) => out.push({ ...g, gameId: game.id, gameLabel, gwg: i === gwg }));
+    let away = 0, home = 0;
+    goals.forEach((g, i) => {
+      if (g.side === 'away') away++; else home++;
+      out.push({ ...g, gameId: game.id, gameLabel, gwg: i === gwg, scoreAfter: { away: { abbrev: game.away.abbrev, score: away }, home: { abbrev: game.home.abbrev, score: home } } });
+    });
   }
   return out;
 }
