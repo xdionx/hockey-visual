@@ -170,6 +170,30 @@ function strengths(game, pg, side) {
     <div class="w"><h4>Weak spots</h4><ul>${list(bad.sort((a, b) => b[0] - a[0]), 'Nothing in the bottom 8')}</ul></div></div>`;
 }
 
+/** Earlier meetings this season: a result + score for each, oldest first, linking to that game's box score. Context only. */
+function seasonSeriesCard(game, pg, c) {
+  const series = pg.series ?? [];
+  if (!series.length) return '';
+  const row = (g) => {
+    const [awayAb, homeAb] = [game.away.abbrev, game.home.abbrev];
+    const away = g.away === awayAb ? awayAb : homeAb;
+    const home = g.away === awayAb ? homeAb : awayAb;
+    const [aScore, hScore] = g.away === awayAb ? [g.awayScore, g.homeScore] : [g.homeScore, g.awayScore];
+    const winner = aScore > hScore ? away : home;
+    const ot = /OT|SO/.test(g.end ?? '') ? ` (${g.end === 'SO' ? 'SO' : 'OT'})` : '';
+    return `<a class="pg-ser-g" href="game.html?id=${g.id}">
+      <span class="pg-chip" style="background:${c[away === awayAb ? 'away' : 'home']};color:${onColor(c[away === awayAb ? 'away' : 'home'])}">${esc(away)}</span>
+      <b class="${winner === away ? 'win' : ''}">${aScore}</b>–<b class="${winner === home ? 'win' : ''}">${hScore}</b>
+      <span class="pg-chip" style="background:${c[home === awayAb ? 'away' : 'home']};color:${onColor(c[home === awayAb ? 'away' : 'home'])}">${esc(home)}</span>${ot}
+    </a>`;
+  };
+  const wins = series.reduce((n, g) => { const aw = g.away === game.away.abbrev ? g.awayScore > g.homeScore : g.homeScore > g.awayScore; return n + (aw ? 1 : 0); }, 0);
+  return `<div class="b-card pg-card pg-series"><h2>Season series</h2>
+    <p class="pg-lead">Earlier this season: ${esc(game.away.abbrev)} ${wins}-${series.length - wins} ${esc(game.home.abbrev)}.</p>
+    <div class="pg-ser-list">${series.map(row).join('')}</div>
+  </div>`;
+}
+
 function scoutCard(game, pg, c, side) {
   const t = game[side];
   const pv = game.preview?.[side] ?? {};
@@ -296,6 +320,7 @@ export function pregameCards(game, c) {
   const pg = game.pregame ?? {};
   return `<div class="pg">
     ${winCard(game, pg, c)}
+    ${seasonSeriesCard(game, pg, c)}
     ${fv('l', tape(game, pg, c, 'l'))}${fv('m', tape(game, pg, c, 'm'))}
     <div class="pg-duo">${scoutCard(game, pg, c, 'away')}${scoutCard(game, pg, c, 'home')}</div>
   </div>`;

@@ -13,7 +13,7 @@ import { tierVsSeason } from '../src/impact.js';
 import { getData, getStatic, LIVE_REFRESH_MS, later, cancelLater } from '../data.js';
 import { predictGame } from '../src/predict.js';
 import { notablePlayers, missingTop } from '../src/lineupAlert.js';
-import { teamTable, lastTable, goalieLine, teamGoalies, teamSkaters, playersToWatch, goalieToWatch, lastResults } from '../src/matchup.js';
+import { teamTable, lastTable, goalieLine, teamGoalies, teamSkaters, playersToWatch, goalieToWatch, lastResults, seasonSeries } from '../src/matchup.js';
 import { formsFor } from '../src/hotHand.js';
 import { noVigAway, BOOK_NAMES } from '../src/odds.js';
 import { lineView } from '../src/spread.js';
@@ -265,6 +265,7 @@ function withPregame(g, info) {
     line: info?.line ?? null,
     lineup: seasonTotal ? { away: side('away'), home: side('home') } : null,
     results: seasonTotal ? { away: lastResults(seasonTotal, g.away.abbrev, n), home: lastResults(seasonTotal, g.home.abbrev, n) } : null,
+    series: seasonTotal ? seasonSeries(seasonTotal, g.away.abbrev, g.home.abbrev, n) : null,
     teams: table ? { away: team('away'), home: team('home'), of: table.teams } : null,
   };
   return g;

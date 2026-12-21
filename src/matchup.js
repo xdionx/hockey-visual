@@ -110,6 +110,18 @@ export function lastResults(total, team, n = Infinity, last = 10) {
 }
 
 /**
+ * Earlier meetings this season between these two teams, oldest first: [{ id, away, home, awayScore, homeScore, end }].
+ * `season` is the season file's own season number (e.g. 20262027), used to rebuild each game's id from its number.
+ */
+export function seasonSeries(total, away, home, n = Infinity) {
+  const season = String(total?.season ?? '').slice(0, 4);
+  return (total?.g ?? []).map(gameObj)
+    .filter((g) => g.n < n && g.ag != null && g.hg != null && ((g.away === away && g.home === home) || (g.away === home && g.home === away)))
+    .sort((a, b) => a.n - b.n)
+    .map((g) => ({ id: Number(`${season}02${String(g.n).padStart(4, '0')}`), away: g.away, home: g.home, awayScore: g.ag, homeScore: g.hg, end: g.end }));
+}
+
+/**
  * Players to watch for one team coming into a game (skaters): hot ones first (up to 3, biggest gap first), then the team's
  * top momentum skaters to fill 4, then one cold skater. Each: { id, name, pos, why: 'hot'|'top'|'cold', flag: 'hot'|'cold'|'' (a top skater can be cold too), momPg, l5, dev, l5avg, early }.
  * `forms` is formsFor(total, recent) (built once for both teams).
