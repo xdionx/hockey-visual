@@ -99,12 +99,21 @@ function goalActs(game, g) {
   return `<div class="goal-acts">${visualizerButton(g.visualizer, `${title} · Goal visualizer`, '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="12" r="2" fill="currentColor"/><path d="M11 12h6" stroke="currentColor" stroke-width="2" stroke-dasharray="2 2"/></svg>', 'goal-viz', replayPayload)}${videoButton(g.highlightId, title, '&#9654;', 'goal-play', g.highlight)}</div>`;
 }
 
+/** The scorer line ("Name (N) — TEAM [tag]") and context line (score, period/time, assists) shared by the goal
+ * row and, in short form, the lightbox's goal playlist. */
+function goalWhoHtml(g, tags) {
+  return `${esc(g.scorer.fullName)}${g.scorer.goalsToDate != null ? ` (${g.scorer.goalsToDate})` : ''} — ${esc(g.team)}${tags?.length ? ` <span class="goal-tag">${tags.join(' ')}</span>` : ''}`;
+}
+function goalCtxHtml(g) {
+  return `${esc(g.scoreAfter.away.abbrev)} ${g.scoreAfter.away.score}–${g.scoreAfter.home.score} ${esc(g.scoreAfter.home.abbrev)} · ${g.period === 'SO' ? 'Shootout' : `${g.period === 'OT' ? 'OT' : `P${g.period}`}, ${esc(g.time)}`} · ${g.assists.length ? esc(g.assists.map((a) => `${a.name}${a.assistsToDate != null ? ` (${a.assistsToDate})` : ''}`).join(', ')) : 'unassisted'}`;
+}
+
 function goalRow(g) {
   const game = gameById.get(g.gameId);
   const tags = [...(g.gwg ? ['GWG'] : []), ...(g.period === 'SO' ? ['SO'] : g.period === 'OT' ? ['OT'] : [])];
   return `<div class="goal-row" data-team="${esc(g.team)}" data-gwg="${g.gwg ? '1' : ''}" data-ot="${g.period === 'SO' || g.period === 'OT' ? '1' : ''}">
-    <div class="goal-info"><div class="who">${esc(g.scorer.fullName)}${g.scorer.goalsToDate != null ? ` (${g.scorer.goalsToDate})` : ''} — ${esc(g.team)}${tags.length ? ` <span class="goal-tag">${tags.join(' ')}</span>` : ''}</div>
-    <div class="ctx">${esc(g.scoreAfter.away.abbrev)} ${g.scoreAfter.away.score}–${g.scoreAfter.home.score} ${esc(g.scoreAfter.home.abbrev)} · ${g.period === 'SO' ? 'Shootout' : `${g.period === 'OT' ? 'OT' : `P${g.period}`}, ${esc(g.time)}`} · ${g.assists.length ? esc(g.assists.map((a) => `${a.name}${a.assistsToDate != null ? ` (${a.assistsToDate})` : ''}`).join(', ')) : 'unassisted'}</div></div>
+    <div class="goal-info"><div class="who">${goalWhoHtml(g, tags)}</div>
+    <div class="ctx">${goalCtxHtml(g)}</div></div>
     ${goalActs(game, g)}
   </div>`;
 }
@@ -161,6 +170,8 @@ function buildNightVideoLinks(goals) {
     a.dataset.videoId = g.highlightId;
     a.dataset.videoTitle = `${g.team} · ${g.scorer.fullName}`;
     a.dataset.gameLabel = g.gameLabel;
+    a.dataset.who = goalWhoHtml(g);
+    a.dataset.ctx = goalCtxHtml(g);
     a.href = g.highlight || `https://www.nhl.com/video/${g.highlightId}`;
     return a;
   });
@@ -209,7 +220,7 @@ function renderPlaylist(list, at) {
   lightboxList.innerHTML = list.map((el, i) => {
     const header = el.dataset.gameLabel && el.dataset.gameLabel !== lastGameLabel ? `<div class="lb-game-h">${esc(el.dataset.gameLabel)}</div>` : '';
     lastGameLabel = el.dataset.gameLabel;
-    return header + `<button type="button" class="lb-item${i === at ? ' on' : ''}" data-i="${i}">${esc(el.dataset.videoTitle ?? '')}</button>`;
+    return header + `<button type="button" class="lb-item${i === at ? ' on' : ''}" data-i="${i}"><span class="lb-who">${el.dataset.who ?? esc(el.dataset.videoTitle ?? '')}</span><span class="lb-ctx">${el.dataset.ctx ?? ''}</span></button>`;
   }).join('');
   lightboxList.querySelectorAll('.lb-item').forEach((btn) => btn.addEventListener('click', () => openAt(list, Number(btn.dataset.i))));
 }

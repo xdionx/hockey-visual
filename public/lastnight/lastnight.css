@@ -88,7 +88,10 @@ body { background: var(--bg); color: var(--text); --line: #1f2937; }
 #lightbox-list { width: 260px; flex-shrink: 0; overflow-y: auto; background: #0b0e14; border-left: 1px solid var(--line); }
 #lightbox-list[hidden] { display: none; }
 .lb-game-h { font: 700 11px "Barlow Condensed", sans-serif; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 10px 12px 4px; }
-.lb-item { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); color: var(--muted); padding: 10px 12px; font: 600 13px Inter, sans-serif; cursor: pointer; }
+.lb-item { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 10px 12px; cursor: pointer; }
 .lb-item:hover { background: #141b2b; }
-.lb-item.on { background: #16233a; color: #fff; }
+.lb-item.on { background: #16233a; }
+.lb-who { display: block; font: 700 13.5px "Barlow Condensed", sans-serif; letter-spacing: .02em; text-transform: uppercase; color: var(--text); }
+.lb-item.on .lb-who { color: #fff; }
+.lb-ctx { display: block; font-size: 11.5px; color: var(--muted); margin-top: 2px; }
 @media (max-width: 760px) { #lightbox.lb-with-list { width: calc(100vw - 32px); } #lightbox .lb-body { flex-direction: column; overflow-y: auto; } #lightbox-list { width: auto; max-height: 160px; border-left: none; border-top: 1px solid var(--line); } }
