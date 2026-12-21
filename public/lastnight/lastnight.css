@@ -21,6 +21,13 @@ body { background: var(--bg); color: var(--text); }
 
 .ln-poscols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
 @media (max-width: 900px) { .ln-poscols { grid-template-columns: 1fr; } }
+
+/* Three narrow columns don't have room for the player row's full stat line (it's built for the box
+   score's two wide side-by-side columns) — the name column was losing the fight and collapsing to
+   zero width. Reuse the row's own narrow-screen fallback (game.css) unconditionally in here instead. */
+.ln-poscol .pr summary { grid-template-columns: 20px 34px minmax(0, 1fr) 46px 12px; }
+.ln-poscol .pr-stats { display: none; }
+.ln-poscol .pr-bar { grid-column: 3 / 5; }
 .ln-poscol { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
 .ln-poscol-h { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
 .ln-poscol-h h2 { margin: 0; font-size: 15px; }
