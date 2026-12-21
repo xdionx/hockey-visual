@@ -5,6 +5,7 @@ import { esc, decisionLabel } from '../game/core.js';
 import { getData } from '../data.js';
 import { fmt } from './store.js';
 import { LOG_PAGE, logFromPlog, logSeasons, oursFromBox } from '../src/gameLog.js';
+import { allGoals } from '../src/lastNight.js';
 import { loadPlayerLog } from './skater.js';
 
 const day = (d) => (d ? new Date(`${d}T12:00:00Z`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : '-');
@@ -29,6 +30,23 @@ export function installGameLog(host, p) {
       }));
     }
     return st.cache.get(key);
+  };
+  // The full box score, just for a game whose goal(s) got expanded (ours() skips it for the common
+  // plog-backed path, to keep the table itself light).
+  const goalGames = new Map();
+  const gameFor = (id) => {
+    if (!goalGames.has(id)) goalGames.set(id, getData(`games/${id}.json`).catch(() => null));
+    return goalGames.get(id);
+  };
+  /** This player's own goal(s) in that game: when, who assisted, and the score right after — same detail as Last Night's goal list. */
+  const goalDetail = (game) => {
+    if (!game) return '<p class="pq-note">Couldn\'t load this game\'s goals.</p>';
+    const mine = allGoals([game]).filter((x) => x.scorer.id === p.id);
+    if (!mine.length) return '<p class="pq-note">No goals found for this game.</p>';
+    return mine.map((x) => `<div class="gl-goal">
+      <div class="gl-goal-ctx">${esc(x.scoreAfter.away.abbrev)} ${x.scoreAfter.away.score}&ndash;${x.scoreAfter.home.score} ${esc(x.scoreAfter.home.abbrev)} &middot; ${x.period === 'SO' ? 'Shootout' : `${x.period === 'OT' ? 'OT' : `P${x.period}`}, ${esc(x.time)}`}</div>
+      <div class="gl-goal-ast">${x.assists.length ? esc(x.assists.map((a) => a.name).join(', ')) : 'Unassisted'}</div>
+    </div>`).join('');
   };
   const ours = (g, type, season) => {
     const key = g.id;
@@ -61,7 +79,10 @@ export function installGameLog(host, p) {
       const dec = g.dec ? (x?.game ? decisionLabel(x.game, g.dec) : g.dec) : (g.gs ? '-' : 'Relief');
       return `<tr data-gl="${g.id}"><td class="l">${link}</td><td class="l">${opp}</td><td>${esc(dec)}</td><td>${g.sa ?? '-'}</td><td>${g.ga ?? '-'}</td><td>${g.sv != null ? fmt.sv(g.sv) : '-'}</td><td>${esc(g.toi ?? '-')}</td><td class="pc-o ${(o?.gsax ?? 0) >= 0 ? 'up' : 'down'}">${o?.gsax != null ? sg(o.gsax) : '-'}</td><td>${rating}</td></tr>`;
     }
-    return `<tr data-gl="${g.id}"><td class="l">${link}</td><td class="l">${opp}</td><td>${g.g}</td><td>${g.a}</td><td><b>${g.p}</b></td><td>${g.pm ?? '-'}</td><td>${g.sog ?? 0}</td><td>${esc(g.toi ?? '-')}</td><td class="pc-o">${o?.sat ?? '-'}</td><td class="pc-o ${(o?.mom ?? 0) >= 0 ? 'up' : 'down'}">${o?.mom != null ? sg(o.mom) : '-'}</td><td>${rating}</td></tr>`;
+    const goals = g.g > 0 ? `<button type="button" class="gl-goal-btn" data-gl-goal="${g.id}" aria-expanded="false">${g.g}</button>` : g.g;
+    const main = `<tr data-gl="${g.id}"><td class="l">${link}</td><td class="l">${opp}</td><td>${goals}</td><td>${g.a}</td><td><b>${g.p}</b></td><td>${g.pm ?? '-'}</td><td>${g.sog ?? 0}</td><td>${esc(g.toi ?? '-')}</td><td class="pc-o">${o?.sat ?? '-'}</td><td class="pc-o ${(o?.mom ?? 0) >= 0 ? 'up' : 'down'}">${o?.mom != null ? sg(o.mom) : '-'}</td><td>${rating}</td></tr>`;
+    const detail = g.g > 0 ? `<tr class="gl-goal-row" data-gl-detail="${g.id}" hidden><td colspan="11"></td></tr>` : '';
+    return main + detail;
   };
 
   let token = 0;
@@ -92,6 +113,21 @@ export function installGameLog(host, p) {
     const t = e.target.closest('[data-gl-type]');
     if (t && !t.disabled && Number(t.dataset.glType) !== st.type) { st.type = Number(t.dataset.glType); start(); return paint(); }
     if (e.target.closest('[data-gl-more]')) { st.shown += LOG_PAGE; paint(); }
+    const goalBtn = e.target.closest('[data-gl-goal]');
+    if (goalBtn) {
+      const id = goalBtn.dataset.glGoal;
+      const detailRow = host.querySelector(`[data-gl-detail="${id}"]`);
+      if (!detailRow) return;
+      const open = goalBtn.getAttribute('aria-expanded') === 'true';
+      goalBtn.setAttribute('aria-expanded', String(!open));
+      detailRow.hidden = open;
+      if (!open && !detailRow.dataset.loaded) {
+        detailRow.dataset.loaded = '1';
+        const td = detailRow.querySelector('td');
+        td.innerHTML = '<p class="pq-note">Loading goals&hellip;</p>';
+        gameFor(id).then((game) => { td.innerHTML = goalDetail(game); });
+      }
+    }
   });
   host.addEventListener('change', (e) => {
     const s = e.target.closest('[data-gl-season]');
