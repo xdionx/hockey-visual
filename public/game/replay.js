@@ -450,5 +450,11 @@ export function mountReplay(host, data, opts) {
     prev = performance.now();
   });
   raf = requestAnimationFrame((t) => { prev = t; loop(t); });
-  return () => { dead = true; cancelAnimationFrame(raf); };
+  const stop = () => { dead = true; cancelAnimationFrame(raf); };
+  // Handle for the video overlay (see initVideo): drive the sprite from outside, in frames.
+  const setPlaying = (on) => { playing = on; play.innerHTML = on ? '&#10074;&#10074;' : '&#9654;'; play.setAttribute('aria-label', on ? 'Pause' : 'Play'); prev = performance.now(); };
+  return Object.assign(stop, {
+    seek: (f) => { pos = Math.max(0, Math.min(frames.length - 1, f)); prev = performance.now(); },
+    setPlaying, isPlaying: () => playing, position: () => pos, goalFrame,
+  });
 }
