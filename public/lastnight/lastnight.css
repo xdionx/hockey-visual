@@ -17,7 +17,7 @@ body { background: var(--bg); color: var(--text); --line: #1f2937; }
 .ln-info { flex: 1; min-width: 0; }
 .ln-name { font: 700 17px "Barlow Condensed", sans-serif; letter-spacing: .02em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ln-line { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ln-star { position: absolute; top: -6px; right: -6px; font-size: 16px; }
+.ln-star { position: absolute; top: -9px; left: -9px; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; font-size: 13px; color: #111; background: #f5b324; border-radius: 50%; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
 
 .ln-poscols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
 @media (max-width: 900px) { .ln-poscols { grid-template-columns: 1fr; } }
