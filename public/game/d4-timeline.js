@@ -122,8 +122,8 @@ function penPill(game, c, p) {
   const bench = p.kind === 'bench' || !x.player || x.player === 'Bench';
   const who = bench ? 'Bench minor' : x.player;
   const tip = [`${x.infraction ?? 'Penalty'}, ${p.minutes} min`, x.drawnBy ? `drawn by ${x.drawnBy}` : '', x.servedBy ? `served by ${x.servedBy}` : ''].filter(Boolean).join(', ');
-  const drawn = x.drawnBy && !bench ? ` <i class="pt-drawn">drawn by ${esc(x.drawnBy)}</i>` : '';
-  return `<div class="pt-pill" style="--team:${c[p.side]}" title="${esc(`${x.team} · ${tip}`)}">${WHISTLE}<b>${esc(who)}</b><span>${esc(x.infraction ?? '')} · ${p.minutes}${drawn}</span>${outcomeHtml(game, c, p)}</div>`;
+  const drawn = x.drawnBy && !bench ? `<i class="pt-drawn">drawn by ${esc(x.drawnBy)}</i>` : '';
+  return `<div class="pt-pill" style="--team:${c[p.side]}" title="${esc(`${x.team} · ${tip}`)}">${WHISTLE}<b>${esc(who)}</b><span>${esc(x.infraction ?? '')} · ${p.minutes} PIM</span>${outcomeHtml(game, c, p)}${drawn}</div>`;
 }
 
 // Shown or hidden, kept for the session's later visits and across live refreshes.
