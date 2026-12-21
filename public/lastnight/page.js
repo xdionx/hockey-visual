@@ -1,0 +1,292 @@
+// Last Night: top and bottom scorecard ratings league-wide for one date, split by position,
+// ice time leaders, and every goal from the night. Loads data/scores/<date>.json for the night's
+// game ids, then data/games/<id>.json for each (same files the box score page uses) and builds
+// the page from src/lastNight.js.
+import { getData, getStatic, later, cancelLater } from '../data.js';
+import { teamLink, teamColors, logo, headshot, esc, prettyDate, ratingColor, allSkaters, allGoalies, videoButton, visualizerButton, decisionLabel } from '../game/core.js';
+import { playerRow, ratingBadge } from '../game/d5-scorecards.js';
+import { iceKey } from '../game/rink.js';
+import { loadReplay, mountReplay, replayHead } from '../game/replay.js';
+import { buildLastNight } from '../src/lastNight.js';
+
+const $ = (s) => document.querySelector(s);
+const main = $('#ln-main');
+const params = new URLSearchParams(location.search);
+let refreshTimer = null;
+
+function shiftDate(iso, days) {
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+async function defaultDate() {
+  const q = params.get('date');
+  if (q) return q;
+  const latest = await getStatic('latest.json').catch(() => null);
+  return shiftDate(latest?.date ?? new Date().toISOString().slice(0, 10), -1); // "last night" relative to today's slate
+}
+
+function setTitle(iso) {
+  const short = new Date(`${iso}T12:00:00Z`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+  document.title = `Last Night · ${short}`;
+}
+
+// ---- Rendering ----
+
+const POS_LABEL = { F: 'Forwards', D: 'Defense', G: 'Goalies' };
+
+function heroCard(p, i) {
+  const line = p.pos === 'G'
+    ? `${esc(p.gameLabel)} · ${p.goalsAgainst} GA, ${p.savePct != null ? (p.savePct * 100).toFixed(1) : '—'} SV%`
+    : `${esc(p.gameLabel)} · ${p.goals}G ${p.assists}A`;
+  return `<div class="ln-hero-card${i === 0 ? ' top1' : ''}" style="--team:${teamColors(gameOf(p))[p.side]}">
+    ${i === 0 ? '<span class="ln-star">&#9733;</span>' : ''}
+    ${headshot(p, 'ln-head')}
+    <div class="ln-info"><div class="ln-name">${esc(p.fullName)}</div><div class="ln-line">${line}</div></div>
+    ${ratingBadge(p.rating, true)}
+  </div>`;
+}
+
+// Keep a lookup from player row back to its full game object (needed for team colors and the expand card).
+let gameById = new Map();
+const gameOf = (p) => gameById.get(p.gameId);
+
+function statLine(p) {
+  if (p.pos === 'G') {
+    const sv = p.savePct != null ? (p.savePct * 100).toFixed(1) : '—';
+    const svx = p.savePctAboveExpected != null ? `${p.savePctAboveExpected > 0 ? '+' : ''}${(p.savePctAboveExpected * 100).toFixed(1)}` : '—';
+    return `<b>${p.goalsAgainst}</b>GA <b>${p.xga != null ? p.xga.toFixed(1) : '—'}</b>xGA <b>${sv}</b>SV% <b>${svx}</b>SV%ax`;
+  }
+  return `<b>${p.goals}</b>G <b>${p.assists}</b>A <b>${p.points}</b>P <b>${p.momentum != null ? `${p.momentum > 0 ? '+' : ''}${p.momentum.toFixed(1)}` : '—'}</b>MOM`;
+}
+
+/** Same expandable row used on the Game Stats tab, so tapping it opens its full scorecard in place. */
+function posRow(p, rank) {
+  const game = gameOf(p);
+  const c = teamColors(game);
+  const scale = Math.max(1.5, ...allSkaters(game).map((x) => Object.values(x.gameScoreParts).reduce((a, v) => a + Math.max(0, v), 0)), ...allSkaters(game).map((x) => -Object.values(x.gameScoreParts).reduce((a, v) => a + Math.min(0, v), 0))) * 1.05;
+  return playerRow(game, p, c, scale, rank);
+}
+
+function positionColumn(pos, group) {
+  const big = group.big.map((p, i) => posRow(p, i + 1)).join('');
+  const rough = group.rough.map((p, i) => posRow(p, i + 1)).join('');
+  return `<div class="ln-poscol">
+    <div class="ln-poscol-h"><h2>${POS_LABEL[pos]}</h2><button type="button" class="ln-viewall-btn" data-pos="${pos}">See all &rarr;</button></div>
+    ${group.big.length ? `<div class="grp-label">Big nights</div><div class="pr-cols one">${big}</div>` : ''}
+    ${group.rough.length ? `<div class="grp-label">Rough nights</div><div class="pr-cols one">${rough}</div>` : ''}
+    ${!group.big.length && !group.rough.length ? '<p class="ln-empty">Nobody crossed either line tonight.</p>' : ''}
+  </div>`;
+}
+
+function iceRow(p) {
+  const mm = String(Math.floor((p.toiSeconds ?? 0) / 60)).padStart(2, '0');
+  const ss = String((p.toiSeconds ?? 0) % 60).padStart(2, '0');
+  return `<div class="ln-ice-row">${headshot(p, 'ln-ice-head')}<div class="ln-info"><div class="ln-name">${esc(p.fullName)}</div><div class="ln-line">${esc(p.gameLabel)}</div></div><span class="ln-toi">${mm}:${ss}</span></div>`;
+}
+
+function goalActs(game, g) {
+  const title = `${esc(g.team)} · ${esc(g.scorer.fullName)}`;
+  const c = teamColors(game);
+  const replayPayload = g.replay ? {
+    id: g.replay, scorer: g.scorer.id, title: `${title} · Goal replay`, head: JSON.stringify(replayHead(game, g)),
+    fallback: g.visualizer ?? '', ice: iceKey(game) ?? '', away: game.away.abbrev, home: game.home.abbrev,
+    'away-color': c.away, 'home-color': c.home,
+    names: JSON.stringify([[g.scorer.id, g.scorer.name], ...g.assists.map((a) => [a.id, `${a.name} (A)`])]),
+    roster: JSON.stringify([...allSkaters(game), ...allGoalies(game)].map((p) => [p.id, p.name ?? p.fullName, p.position, p.headshot ?? null])),
+  } : null;
+  return `<div class="goal-acts">${visualizerButton(g.visualizer, `${title} · Goal visualizer`, '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="12" r="2" fill="currentColor"/><path d="M11 12h6" stroke="currentColor" stroke-width="2" stroke-dasharray="2 2"/></svg>', 'goal-viz', replayPayload)}${videoButton(g.highlightId, title, '&#9654;', 'goal-play', g.highlight)}</div>`;
+}
+
+function goalRow(g) {
+  const game = gameById.get(g.gameId);
+  const tags = [...(g.gwg ? ['GWG'] : []), ...(g.period === 'SO' ? ['SO'] : g.period === 'OT' ? ['OT'] : [])];
+  return `<div class="goal-row" data-team="${esc(g.team)}" data-gwg="${g.gwg ? '1' : ''}" data-ot="${g.period === 'SO' || g.period === 'OT' ? '1' : ''}">
+    <div class="goal-thumb"></div>
+    <div class="goal-info"><div class="who">${esc(g.scorer.fullName)}${g.scorer.goalsToDate != null ? ` (${g.scorer.goalsToDate})` : ''} — ${esc(g.team)}${tags.length ? ` <span class="goal-tag">${tags.join(' ')}</span>` : ''}</div>
+    <div class="ctx">${esc(g.gameLabel)} · ${g.period === 'SO' ? 'Shootout' : `${g.period === 'OT' ? 'OT' : `P${g.period}`}, ${esc(g.time)}`} · ${g.assists.length ? esc(g.assists.map((a) => a.name).join(', ')) : 'unassisted'}</div></div>
+    ${goalActs(game, g)}
+  </div>`;
+}
+
+function statsStrip(stats) {
+  const chips = [
+    `${stats.gamesPlayed} game${stats.gamesPlayed === 1 ? '' : 's'} played`,
+    `<b>${stats.nineplus}</b> rating${stats.nineplus === 1 ? '' : 's'} of 9+`,
+    stats.goalieOnTop ? 'Top rating of the night was a goalie' : 'Top rating of the night was a skater',
+    stats.starChecked ? `Top-rated skater or goalie matched the NHL's 1st star in <b>${stats.starMatches} of ${stats.starChecked}</b> games` : '',
+  ].filter(Boolean);
+  return `<div class="sec"><div class="sec-h"><h2>By the numbers</h2></div><div class="chip-row">${chips.map((c) => `<span class="chip">${c}</span>`).join('')}</div></div>`;
+}
+
+const GOALS_SHOWN = 8;
+
+function render(model) {
+  if (!model.games.length) { main.innerHTML = '<p class="msg">No final games on this date yet.</p>'; return; }
+  const hero = model.top3.map(heroCard).join('');
+  const cols = ['F', 'D', 'G'].map((pos) => positionColumn(pos, model.positions[pos])).join('');
+  const ice = model.iceTime;
+  const goalsShown = model.goals.slice(0, GOALS_SHOWN);
+  main.innerHTML = `
+    <section class="ln-hero"><h2>Top 3 of the night</h2><div class="ln-hero-grid">${hero}</div></section>
+    <section class="ln-poscols">${cols}</section>
+    <section class="grid2">
+      <div class="sec"><div class="sec-h"><h2>Ice time leaders &middot; Forwards</h2></div>${ice.F.map(iceRow).join('') || '<p class="ln-empty">No data.</p>'}</div>
+      <div class="sec"><div class="sec-h"><h2>Ice time leaders &middot; Defense</h2></div>${ice.D.map(iceRow).join('') || '<p class="ln-empty">No data.</p>'}</div>
+    </section>
+    <section class="sec">
+      <div class="sec-h"><h2>Goals from last night <small>&middot; ${model.goals.length} goals, ${model.games.length} games</small></h2>${model.goals.length ? '<button type="button" id="playAll" class="playall">&#9654; Play all</button>' : ''}</div>
+      <div id="goalsList">${goalsShown.map(goalRow).join('') || '<p class="ln-empty">No goals.</p>'}</div>
+      ${model.goals.length > GOALS_SHOWN ? `<button type="button" id="showAllGoals" class="ln-showall">Show all ${model.goals.length} goals &rarr;</button>` : ''}
+    </section>
+    ${statsStrip(model.stats)}
+  `;
+  wireGoalPlaylist();
+  wireViewAll(model);
+  wireShowAllGoals(model.goals);
+}
+
+// ---- Goal video/replay lightbox, with Play all + step through every goal of the night ----
+
+const lightbox = $('#lightbox');
+const lightboxFrame = $('#lightbox-frame');
+let replayGen = 0, stopReplay = null;
+let lbGoals = [], lbAt = -1;
+
+function clearLightbox() { replayGen++; stopReplay?.(); stopReplay = null; lightboxFrame.innerHTML = ''; }
+function resetLightbox() { lightboxFrame.classList.remove('replay'); $('#lightbox-title').classList.remove('rp-title'); }
+
+function showLightboxSteps() {
+  const steps = $('#lightbox-steps');
+  steps.hidden = lbGoals.length < 2;
+  if (!steps.hidden) {
+    $('#lightbox-pos').textContent = `${lbAt + 1} / ${lbGoals.length}`;
+    $('#lightbox-prev').disabled = lbAt <= 0;
+    $('#lightbox-next').disabled = lbAt >= lbGoals.length - 1;
+  }
+  if (!lightbox.open) lightbox.showModal();
+}
+
+function openVideoLink(link) {
+  clearLightbox(); resetLightbox();
+  lightboxFrame.innerHTML = `<iframe src="https://players.brightcove.net/6415718365001/EXtG1xJ7H_default/index.html?videoId=${encodeURIComponent(link.dataset.videoId)}&autoplay=true" title="${esc(link.dataset.videoTitle)}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
+  $('#lightbox-title').textContent = link.dataset.videoTitle;
+  $('#lightbox-nhl').href = link.getAttribute('href') || `https://www.nhl.com/video/${link.dataset.videoId}`;
+  showLightboxSteps();
+}
+
+function openReplayLink(link) {
+  const d = link.dataset;
+  clearLightbox(); resetLightbox();
+  lightboxFrame.classList.add('replay');
+  lightboxFrame.innerHTML = '<p class="rp-msg">Loading replay&hellip;</p>';
+  $('#lightbox-title').textContent = d.replayTitle ?? 'Goal replay';
+  $('#lightbox-nhl').href = d.replayFallback || 'https://www.nhl.com';
+  showLightboxSteps();
+  const gen = ++replayGen;
+  loadReplay(d.replayId).then((data) => {
+    if (gen !== replayGen || !lightbox.open) return;
+    const head = d.replayHead ? JSON.parse(d.replayHead) : null;
+    stopReplay = mountReplay(lightboxFrame, data, { ice: d.replayIce || null, scorerId: d.replayScorer, colors: { [d.replayAway]: d.replayAwayColor, [d.replayHome]: d.replayHomeColor }, names: d.replayNames ? JSON.parse(d.replayNames) : null, roster: d.replayRoster ? JSON.parse(d.replayRoster) : null, head });
+  }).catch(() => {
+    if (gen !== replayGen) return;
+    lightboxFrame.innerHTML = `<p class="rp-msg">The replay isn't available here.${d.replayFallback ? ` <a href="${esc(d.replayFallback)}" target="_blank" rel="noopener">Watch it on NHL.com</a>` : ''}</p>`;
+  });
+}
+
+function openAt(list, i) {
+  lbGoals = list;
+  lbAt = i;
+  const link = list[i];
+  if (link.dataset.replayId) openReplayLink(link); else openVideoLink(link);
+}
+
+function wireGoalPlaylist(container = document) {
+  // One link per goal row, in the order shown on the page: the replay (sprite) link when there is
+  // one, else the plain video link. "Play all" and the lightbox's ‹ › step through this list.
+  const list = [...container.querySelectorAll('.goal-row')].map((row) => row.querySelector('.goal-viz[data-replay-id]') ?? row.querySelector('.goal-play[data-video-id]')).filter(Boolean);
+  container.querySelector('#playAll')?.addEventListener('click', () => { if (list.length) openAt(list, 0); });
+  list.forEach((el, i) => el.addEventListener('click', (e) => { e.preventDefault(); openAt(list, i); }));
+}
+
+function stepGoal(d) {
+  const i = lbAt + d;
+  if (!lightbox.open || i < 0 || i >= lbGoals.length) return;
+  openAt(lbGoals, i);
+}
+$('#lightbox-prev').addEventListener('click', () => stepGoal(-1));
+$('#lightbox-next').addEventListener('click', () => stepGoal(1));
+document.addEventListener('keydown', (e) => {
+  if (!lightbox.open || e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input, select, textarea')) return;
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); stepGoal(e.key === 'ArrowLeft' ? -1 : 1); }
+});
+$('#lightbox-close').addEventListener('click', () => lightbox.close());
+lightbox.addEventListener('click', (e) => e.target === lightbox && lightbox.close());
+lightbox.addEventListener('close', clearLightbox);
+
+// ---- "Show all" on the goals list: same rows, no cap, inside the view-all lightbox ----
+function wireShowAllGoals(goals) {
+  $('#showAllGoals')?.addEventListener('click', () => {
+    $('#viewall-title').textContent = `All ${goals.length} goals`;
+    $('#viewall-body').innerHTML = goals.map(goalRow).join('');
+    wireGoalPlaylist($('#viewall-body')); // rebind so clips inside the dialog also play
+    $('#viewall').showModal();
+  });
+}
+
+// ---- "See all" on a position column: full ranked list for that position, sortable, in the view-all lightbox ----
+function wireViewAll(model) {
+  document.querySelectorAll('.ln-viewall-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const pos = btn.dataset.pos;
+      renderViewAll(model, pos);
+      $('#viewall').showModal();
+    });
+  });
+}
+
+function renderViewAll(model, pos) {
+  const players = model.allPositions[pos];
+  $('#viewall-title').innerHTML = `${POS_LABEL[pos]} &mdash; Last Night`;
+  const tabs = ['F', 'D', 'G'].map((p) => `<button type="button" class="ln-tab${p === pos ? ' on' : ''}" data-pos="${p}">${POS_LABEL[p]}</button>`).join('');
+  $('#viewall-body').innerHTML = `<div class="ln-tabs">${tabs}</div><div class="pr-cols one">${players.map((p, i) => posRow(p, i + 1)).join('')}</div>`;
+  $('#viewall-body').querySelectorAll('.ln-tab').forEach((t) => t.addEventListener('click', () => renderViewAll(model, t.dataset.pos)));
+}
+$('#viewall-close').addEventListener('click', () => $('#viewall').close());
+$('#viewall').addEventListener('click', (e) => e.target === $('#viewall') && $('#viewall').close());
+
+// ---- Load ----
+
+async function load(iso) {
+  main.innerHTML = '<p class="msg">Loading&hellip;</p>';
+  setTitle(iso);
+  $('#date').value = iso;
+  $('#dateLabel').textContent = prettyDate(iso);
+  try {
+    const day = await getData(`scores/${iso}.json`);
+    const ids = (day?.games ?? []).filter((g) => g.status?.state === 'final').map((g) => g.id);
+    if (!ids.length) { main.innerHTML = '<p class="msg">No final games on this date.</p>'; return; }
+    const games = (await Promise.all(ids.map((id) => getData(`games/${id}.json`).catch(() => null)))).filter(Boolean);
+    gameById = new Map(games.map((g) => [g.id, g]));
+    const model = buildLastNight(games);
+    render(model);
+  } catch (err) {
+    main.innerHTML = `<p class="msg">Couldn't load last night: ${esc(err.message)}</p>`;
+  }
+}
+
+function goto(iso) {
+  const url = new URL(location.href);
+  url.searchParams.set('date', iso);
+  history.replaceState(null, '', url);
+  cancelLater(refreshTimer);
+  load(iso);
+}
+
+$('#prev').addEventListener('click', () => goto(shiftDate($('#date').value, -1)));
+$('#next').addEventListener('click', () => goto(shiftDate($('#date').value, 1)));
+$('#date').addEventListener('change', () => goto($('#date').value));
+$('#today').addEventListener('click', async () => goto(await defaultDate()));
+
+defaultDate().then(goto);
