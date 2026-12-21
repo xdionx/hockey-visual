@@ -1,6 +1,10 @@
 /* Last Night page: hero top 3, three position columns, ice time leaders, goal playlist, stats strip.
    Reuses the site's dark theme vars (styles.css) and the box score's player-row/goal-card look (game.css). */
 
+/* game.css's own body rule defaults to its light theme unless body[data-design] is set (game.js
+   sets that on the box score page); since this page never sets it, reassert the dark theme here. */
+body { background: var(--bg); color: var(--text); }
+
 #ln-main { max-width: 1200px; margin: 0 auto; padding: 8px 16px 40px; display: grid; grid-template-columns: 1fr; gap: 20px; }
 .ln-sub { width: 100%; margin: 2px 0 0; color: var(--muted); font-size: 14px; }
 
