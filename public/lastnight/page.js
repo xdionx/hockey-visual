@@ -212,8 +212,7 @@ const lightbox = $('#lightbox');
 const lightboxFrame = $('#lightbox-frame');
 const lightboxList = $('#lightbox-list');
 let replayGen = 0, stopReplay = null;
-let lbGoals = [], lbAt = -1, activeFrame = null;
-const autoAdvToggle = $('#lightbox-autoadv');
+let lbGoals = [], lbAt = -1;
 
 /** Every goal in the current list, down the right side of the lightbox, to jump straight to — grouped by game, same as the goal list on the page. */
 function renderPlaylist(list, at) {
@@ -228,7 +227,7 @@ function renderPlaylist(list, at) {
   lightboxList.querySelectorAll('.lb-item').forEach((btn) => btn.addEventListener('click', () => openAt(list, Number(btn.dataset.i))));
 }
 
-function clearLightbox() { replayGen++; stopReplay?.(); stopReplay = null; activeFrame = null; lightboxFrame.innerHTML = ''; }
+function clearLightbox() { replayGen++; stopReplay?.(); stopReplay = null; lightboxFrame.innerHTML = ''; }
 function resetLightbox() { lightboxFrame.classList.remove('replay'); $('#lightbox-title').classList.remove('rp-title'); }
 
 function showLightboxSteps() {
@@ -249,10 +248,6 @@ function openVideoLink(link) {
   frame.title = link.dataset.videoTitle;
   frame.allow = 'autoplay; fullscreen; encrypted-media; picture-in-picture';
   frame.allowFullscreen = true;
-  // Brightcove's embed speaks player.js over postMessage; subscribing to "ended" lets the
-  // playlist auto-advance once this clip finishes, same as a native player's ended event.
-  frame.addEventListener('load', () => frame.contentWindow.postMessage({ method: 'addEventListener', value: 'ended' }, '*'));
-  activeFrame = frame;
   lightboxFrame.innerHTML = '';
   lightboxFrame.appendChild(frame);
   $('#lightbox-title').textContent = link.dataset.videoTitle;
@@ -315,12 +310,6 @@ $('#lightbox-next').addEventListener('click', () => stepGoal(1));
 document.addEventListener('keydown', (e) => {
   if (!lightbox.open || e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input, select, textarea')) return;
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); stepGoal(e.key === 'ArrowLeft' ? -1 : 1); }
-});
-window.addEventListener('message', (e) => {
-  if (!lightbox.open || !activeFrame || e.source !== activeFrame.contentWindow || !autoAdvToggle.checked) return;
-  let data = e.data;
-  if (typeof data === 'string') { try { data = JSON.parse(data); } catch { return; } }
-  if (data?.event === 'ended') stepGoal(1);
 });
 $('#lightbox-close').addEventListener('click', () => lightbox.close());
 lightbox.addEventListener('click', (e) => e.target === lightbox && lightbox.close());
