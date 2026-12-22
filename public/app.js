@@ -1,7 +1,7 @@
 import { getData, getStatic, LIVE_REFRESH_MS, live, later, cancelLater } from './data.js';
 import { teamLink, teamColors, strengthBadge, onColor, lineCompareHtml } from './game/core.js';
 import { iceKey } from './game/rink.js';
-import { loadReplay, mountReplay, mountVideoOverlay, goalLabelHtml, replayHead, replayTitleHtml, shareReplay } from './game/replay.js';
+import { loadReplay, mountReplay, addGoalOverlay, goalLabelHtml, replayHead, replayTitleHtml, shareReplay } from './game/replay.js';
 import { teamAudio, radioOpen } from './horn.js'; // horn.js also watches for goals in games with a horn on, on every page
 import { getDelay, delayScores, delayButton, onDelayChange, delayable } from './delay.js';
 import { clockSpan, startClocks } from './clock.js';
@@ -375,16 +375,9 @@ function openVideo(link) {
 
 /** The goal's tracking sprite over the video (see mountVideoOverlay), when its replay data is out. */
 async function addOverlay(link) {
-  const replayId = link.dataset.ovReplay, gen = ++replayGen;
-  try {
-    const [game, data] = await Promise.all([getData(`games/${replayId.split('/')[0]}.json`), loadReplay(replayId)]);
-    if (gen !== replayGen || !lightbox.open) return;
-    const goals = game?.scoring ?? [];
-    const g = goals.find((x) => x.replay === replayId) ?? goals.find((x) => x.time === link.dataset.goalTime && x.team === link.dataset.goalTeam && String(x.period) === link.dataset.goalPeriod);
-    if (!g) return;
-    const c = teamColors(game, { dark: true });
-    stopReplay = mountVideoOverlay(lightbox, lightboxFrame, data, { clipKey: replayId, ice: iceKey(game), scorerId: g.scorer.id, colors: { [game.away.abbrev]: c.away, [game.home.abbrev]: c.home }, names: [[g.scorer.id, g.scorer.name], ...g.assists.map((a) => [a.id, `${a.name} (A)`])] });
-  } catch { /* no overlay: the video plays as before */ }
+  const gen = ++replayGen;
+  const stop = await addGoalOverlay(lightbox, lightboxFrame, link, () => gen === replayGen);
+  if (stop) { if (gen !== replayGen || !lightbox.open) stop(); else stopReplay = stop; }
 }
 
 // Step between a game's goals inside the lightbox (‹ › in its header, or the arrow keys).

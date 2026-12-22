@@ -15,7 +15,7 @@ import { storyColumns } from './d6-storycols.js';
 /** The goal's highlight clip (opens in the page's video player), or an empty slot so rows line up. */
 export function clipButton(clip) {
   if (!clip?.id) return '<span class="st-clip none" aria-hidden="true"></span>';
-  return videoButton(clip.id, clip.title, '<span aria-hidden="true">&#9654;</span>', 'st-clip', clip.href);
+  return videoButton(clip.id, clip.title, '<span aria-hidden="true">&#9654;</span>', 'st-clip', clip.href, clip.label ?? '', clip.replay ?? '');
 }
 
 /** One Story beat: a label and short points; "How it unfolded" adds the period-by-period goal list. */

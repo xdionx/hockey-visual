@@ -1,6 +1,6 @@
 // Shared helpers for the box score designs.
 import { rinkSurface, HOME_PLATE } from './rink.js';
-import { mountReplay, mountVideoOverlay, loadReplay, replayTitleHtml, shareReplay } from './replay.js';
+import { mountReplay, addGoalOverlay, loadReplay, replayTitleHtml, shareReplay } from './replay.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -251,9 +251,9 @@ export function elapsed(period, time) {
 // Videos play in a lightbox using NHL's public Brightcove embed player (same as the scores page).
 const BRIGHTCOVE_PLAYER = 'https://players.brightcove.net/6415718365001/EXtG1xJ7H_default/index.html';
 
-export function videoButton(id, title, text, cls = 'vid', href = '', label = '') {
+export function videoButton(id, title, text, cls = 'vid', href = '', label = '', ovReplay = '') {
   if (!id) return '';
-  return `<a class="${cls}" href="${esc(href || `https://www.nhl.com/video/${id}`)}" data-video-id="${esc(id)}" data-video-title="${esc(title)}"${label ? ` data-video-label="${esc(label)}"` : ''} title="${esc(title)}" aria-label="${esc(title)}">${text}</a>`;
+  return `<a class="${cls}" href="${esc(href || `https://www.nhl.com/video/${id}`)}" data-video-id="${esc(id)}" data-video-title="${esc(title)}"${label ? ` data-video-label="${esc(label)}"` : ''}${ovReplay ? ` data-ov-replay="${esc(ovReplay)}"` : ''} title="${esc(title)}" aria-label="${esc(title)}">${text}</a>`;
 }
 
 /**
@@ -325,13 +325,15 @@ export function initVideo(root) {
   function clearOverlay() { stopOverlay?.(); stopOverlay = null; ovGen++; }
   function mountSpriteOverlay(link) {
     clearOverlay();
-    const viz = link.parentElement?.querySelector('[data-replay-id]');
-    if (!viz || link.dataset.embedUrl) return;
-    const d = viz.dataset, gen = ++ovGen;
-    loadReplay(d.replayId).then((data) => {
-      if (gen !== ovGen || !lb.open) return;
-      stopOverlay = mountVideoOverlay(lb, frame, data, { clipKey: d.replayId, ice: d.replayIce || null, scorerId: d.replayScorer, colors: { [d.replayAway]: d.replayAwayColor, [d.replayHome]: d.replayHomeColor }, names: d.replayNames ? JSON.parse(d.replayNames) : null });
-    }).catch(() => {});
+    if (link.dataset.embedUrl) return;
+    const viz = link.parentElement?.querySelector('[data-replay-id]'); // a goal card's replay button sits next to its video button
+    const replayId = link.dataset.ovReplay || viz?.dataset.replayId;
+    if (!replayId) return;
+    const gen = ++ovGen;
+    addGoalOverlay(lb, frame, { dataset: { ...link.dataset, ovReplay: replayId } }, () => gen === ovGen).then((stop) => {
+      if (!stop) return;
+      if (gen !== ovGen || !lb.open) stop(); else stopOverlay = stop;
+    });
   }
   document.querySelector('#lightbox-close').addEventListener('click', () => lb.close());
   lb.addEventListener('click', (e) => e.target === lb && lb.close());

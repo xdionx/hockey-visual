@@ -6,7 +6,7 @@ import { getData, getStatic, later, cancelLater } from '../data.js';
 import { teamLink, teamColors, logo, headshot, esc, prettyDate, ratingColor, allSkaters, allGoalies, byRating, videoButton, visualizerButton, decisionLabel } from '../game/core.js';
 import { playerRow, ratingBadge, skaterCard, goalieCard, shareBtn } from '../game/d5-scorecards.js';
 import { iceKey } from '../game/rink.js';
-import { loadReplay, mountReplay, replayHead } from '../game/replay.js';
+import { loadReplay, mountReplay, replayHead, addGoalOverlay, goalLabelHtml } from '../game/replay.js';
 import { buildLastNight } from '../src/lastNight.js';
 
 const $ = (s) => document.querySelector(s);
@@ -116,7 +116,7 @@ function goalActs(game, g) {
     names: JSON.stringify([[g.scorer.id, g.scorer.name], ...g.assists.map((a) => [a.id, `${a.name} (A)`])]),
     roster: JSON.stringify([...allSkaters(game), ...allGoalies(game)].map((p) => [p.id, p.name ?? p.fullName, p.position, p.headshot ?? null])),
   } : null;
-  return `<div class="goal-acts">${visualizerButton(g.visualizer, `${title} · Goal visualizer`, '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="12" r="2" fill="currentColor"/><path d="M11 12h6" stroke="currentColor" stroke-width="2" stroke-dasharray="2 2"/></svg>', 'goal-viz', replayPayload)}${videoButton(g.highlightId, title, '&#9654;', 'goal-play', g.highlight)}</div>`;
+  return `<div class="goal-acts">${visualizerButton(g.visualizer, `${title} · Goal visualizer`, '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="12" r="2" fill="currentColor"/><path d="M11 12h6" stroke="currentColor" stroke-width="2" stroke-dasharray="2 2"/></svg>', 'goal-viz', replayPayload)}${videoButton(g.highlightId, title, '&#9654;', 'goal-play', g.highlight, goalLabelHtml(game, g), g.replay ?? '')}</div>`;
 }
 
 /** The scorer line (team logo, "Name (N)" [tag]) and context line (score, period/time, assists) shared by the
@@ -250,7 +250,7 @@ function renderPlaylist(list, at) {
 }
 
 function clearLightbox() { replayGen++; stopReplay?.(); stopReplay = null; lightboxFrame.innerHTML = ''; }
-function resetLightbox() { lightboxFrame.classList.remove('replay'); $('#lightbox-title').classList.remove('rp-title'); }
+function resetLightbox() { lightboxFrame.classList.remove('replay'); $('#lightbox-title').classList.remove('rp-title', 'gl-title'); }
 
 function showLightboxSteps() {
   const steps = $('#lightbox-steps');
@@ -272,9 +272,14 @@ function openVideoLink(link) {
   frame.allowFullscreen = true;
   lightboxFrame.innerHTML = '';
   lightboxFrame.appendChild(frame);
-  $('#lightbox-title').textContent = link.dataset.videoTitle;
+  const ttl = $('#lightbox-title');
+  if (link.dataset.videoLabel) { ttl.innerHTML = link.dataset.videoLabel; ttl.classList.add('gl-title'); } else ttl.textContent = link.dataset.videoTitle;
   $('#lightbox-nhl').href = link.getAttribute('href') || `https://www.nhl.com/video/${link.dataset.videoId}`;
   showLightboxSteps();
+  if (link.dataset.ovReplay) { // the goal's tracking sprite over the video
+    const gen = ++replayGen;
+    addGoalOverlay(lightbox, lightboxFrame, link, () => gen === replayGen).then((stop) => { if (stop) { if (gen !== replayGen || !lightbox.open) stop(); else stopReplay = stop; } });
+  }
 }
 
 function openReplayLink(link) {
