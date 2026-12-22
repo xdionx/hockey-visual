@@ -472,8 +472,11 @@ export function mountVideoOverlay(lb, frame, data, opts) {
   bar.innerHTML = '<span>Sprite</span><button type="button" data-n="-5">&minus;0.5s</button><button type="button" data-n="5">+0.5s</button><output class="lb-ov-off"></output><button type="button" data-a="play">Pause</button><button type="button" data-a="restart">Restart both</button><button type="button" data-a="show">Hide</button>';
   lb.appendChild(bar); lb.classList.add('has-ovbar'); // the dialog is sized to leave room for the bar, so it is always in view
   const playBtn = bar.querySelector('[data-a=play]'), offOut = bar.querySelector('.lb-ov-off');
-  // The nudges add up to an offset (in frames) that is kept: it is where the sprite starts after every restart, and for the next goal.
-  let offset = Number(localStorage.getItem('hv-ov-offset')) || 0, timer = 0;
+  // The nudges add up to an offset (in frames) that is kept: it is where the sprite starts after every restart of this clip.
+  // Saved per clip (by its replay id), since each clip starts at a different point in the play.
+  const KEY = 'hv-ov-offsets';
+  const saved = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } };
+  let offset = Number(saved()[opts.clipKey]) || 0, timer = 0;
   const showOffset = () => { offOut.textContent = offset ? `${offset > 0 ? '+' : '\u2212'}${(Math.abs(offset) / FPS).toFixed(1)}s` : ''; };
   const begin = () => { // a negative offset holds the sprite at the start for that long
     clearTimeout(timer);
@@ -484,7 +487,7 @@ export function mountVideoOverlay(lb, frame, data, opts) {
   showOffset();
   bar.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.n) { offset += Number(b.dataset.n); localStorage.setItem('hv-ov-offset', String(offset)); showOffset(); ctl.seek(ctl.position() + Number(b.dataset.n)); }
+    if (b.dataset.n) { offset += Number(b.dataset.n); localStorage.setItem(KEY, JSON.stringify({ ...saved(), [opts.clipKey]: offset })); showOffset(); ctl.seek(ctl.position() + Number(b.dataset.n)); }
     else if (b.dataset.a === 'play') { ctl.setPlaying(!ctl.isPlaying()); b.textContent = ctl.isPlaying() ? 'Pause' : 'Play'; }
     else if (b.dataset.a === 'show') { box.hidden = !box.hidden; b.textContent = box.hidden ? 'Show' : 'Hide'; }
     else { // reloading the player restarts the clip; the sprite goes back to its start with it

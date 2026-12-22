@@ -383,7 +383,7 @@ async function addOverlay(link) {
     const g = goals.find((x) => x.replay === replayId) ?? goals.find((x) => x.time === link.dataset.goalTime && x.team === link.dataset.goalTeam && String(x.period) === link.dataset.goalPeriod);
     if (!g) return;
     const c = teamColors(game, { dark: true });
-    stopReplay = mountVideoOverlay(lightbox, lightboxFrame, data, { ice: iceKey(game), scorerId: g.scorer.id, colors: { [game.away.abbrev]: c.away, [game.home.abbrev]: c.home }, names: [[g.scorer.id, g.scorer.name], ...g.assists.map((a) => [a.id, `${a.name} (A)`])] });
+    stopReplay = mountVideoOverlay(lightbox, lightboxFrame, data, { clipKey: replayId, ice: iceKey(game), scorerId: g.scorer.id, colors: { [game.away.abbrev]: c.away, [game.home.abbrev]: c.home }, names: [[g.scorer.id, g.scorer.name], ...g.assists.map((a) => [a.id, `${a.name} (A)`])] });
   } catch { /* no overlay: the video plays as before */ }
 }
 
