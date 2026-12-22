@@ -2,6 +2,7 @@
 // Data comes from the Worker (/replay/<gameId>/<eventId>.json, see slimTracking in worker/index.js). If it can't load,
 // the lightbox says so and offers NHL.com's own visualizer instead.
 import { LIVE_API } from '../config.js';
+import { getData } from '../data.js';
 
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -526,4 +527,23 @@ export function goalLabelHtml(game, g) {
   const logo = game[side].logo ? `<img class="gl-logo" src="${esc(game[side].logo)}" alt="" onerror="this.remove()">` : '';
   const ast = g.assists?.length ? g.assists.map((a) => esc(withTotal(a.name, a.assistsToDate))).join(', ') : 'Unassisted';
   return `<span class="gl-t1">${logo}<b>${esc(withTotal(g.scorer.name, g.scorer.goalsToDate))} \u2014 ${esc(g.team)}</b></span><span class="gl-t2">${sc('away')} \u2013 ${sc('home')} \u00b7 ${per}${g.period === 'SO' ? '' : `, ${esc(g.time)}`} \u00b7 ${ast}</span>`;
+}
+
+/**
+ * The sprite overlay for a video link that carries data-ov-replay="<gameId>/<eventId>" (and, as a fallback to find the goal, data-goal-time/team/period).
+ * Loads the game and the tracking, then calls mountVideoOverlay. Resolves to its remove function, or null when the overlay isn't available (the video plays as before).
+ * `isCurrent()` says whether this video is still the one showing, so a slow load doesn't draw over the next goal.
+ */
+export async function addGoalOverlay(lb, frame, link, isCurrent) {
+  const replayId = link.dataset.ovReplay;
+  if (!replayId) return null;
+  try {
+    const [game, data] = await Promise.all([getData(`games/${replayId.split('/')[0]}.json`), loadReplay(replayId)]);
+    if (!isCurrent() || !lb.open) return null;
+    const goals = game?.scoring ?? [];
+    const g = goals.find((x) => x.replay === replayId) ?? goals.find((x) => x.time === link.dataset.goalTime && x.team === link.dataset.goalTeam && String(x.period) === link.dataset.goalPeriod);
+    if (!g) return null;
+    const c = (await import('./core.js')).teamColors(game, { dark: true }), { iceKey } = await import('./rink.js');
+    return mountVideoOverlay(lb, frame, data, { clipKey: replayId, ice: iceKey(game), scorerId: g.scorer.id, colors: { [game.away.abbrev]: c.away, [game.home.abbrev]: c.home }, names: [[g.scorer.id, g.scorer.name], ...g.assists.map((a) => [a.id, `${a.name} (A)`])] });
+  } catch { return null; }
 }

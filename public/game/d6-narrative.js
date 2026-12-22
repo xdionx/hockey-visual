@@ -3,6 +3,7 @@
 import { allSkaters, allGoalies, elapsed, penKind, byRating } from './core.js';
 import { decisiveItems, decisivePenalties } from './d6-penalties.js';
 import { shotSummary } from './d4-analytics.js';
+import { goalLabelHtml } from './replay.js';
 
 const other = (s) => (s === 'away' ? 'home' : 'away');
 const mins = (s) => { const m = Math.max(1, Math.round(s / 60)); return `${m} minute${m === 1 ? '' : 's'}`; };
@@ -89,7 +90,7 @@ function unfolded(game, final) {
     return {
       at: elapsed(g.period, g.time), time: g.time, period: g.period, side: g.side, flag, goal: true,
       text: `${who} (${g.team}) ${did}${how}${g === gwg && !otWinner ? ', the game-winner' : ''}`,
-      clip: g.highlightId ? { id: g.highlightId, href: g.highlight, title: `${g.team} · ${g.scorer.fullName} · ${g.time} ${g.periodName ?? ''}`.trim() } : null,
+      clip: g.highlightId ? { id: g.highlightId, href: g.highlight, title: `${g.team} · ${g.scorer.fullName} · ${g.time} ${g.periodName ?? ''}`.trim(), label: goalLabelHtml(game, g), replay: g.replay } : null,
       score: `${ab('away')} ${g.after.away} – ${g.after.home} ${ab('home')}`,
     };
   });
