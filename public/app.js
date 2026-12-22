@@ -2,6 +2,7 @@ import { getData, getStatic, LIVE_REFRESH_MS, live, later, cancelLater } from '.
 import { teamLink, teamColors, strengthBadge, onColor, lineCompareHtml } from './game/core.js';
 import { iceKey } from './game/rink.js';
 import { loadReplay, mountReplay, addGoalOverlay, goalLabelHtml, replayHead, replayTitleHtml, shareReplay } from './game/replay.js';
+import { playClip, stopClip } from './game/videoPlayer.js';
 import { teamAudio, radioOpen } from './horn.js'; // horn.js also watches for goals in games with a horn on, on every page
 import { getDelay, delayScores, delayButton, onDelayChange, delayable } from './delay.js';
 import { clockSpan, startClocks } from './clock.js';
@@ -351,7 +352,6 @@ function goalTile(game, g, tc) {
 
 // Videos play in a lightbox using NHL's public Brightcove embed player.
 // The href stays the NHL.com page, so a middle-click or a missing id still works.
-const BRIGHTCOVE_PLAYER = 'https://players.brightcove.net/6415718365001/EXtG1xJ7H_default/index.html';
 
 function videoLink(href, id, title, text, cls = '', label = title) {
   const data = id ? ` data-video-id="${esc(id)}" data-video-title="${esc(title)}"` : ' target="_blank" rel="noopener"';
@@ -364,8 +364,7 @@ const lightboxFrame = $('#lightbox-frame');
 function openVideo(link) {
   clearLightbox();
   resetLightbox();
-  lightboxFrame.innerHTML = `<iframe src="${BRIGHTCOVE_PLAYER}?videoId=${encodeURIComponent(link.dataset.videoId)}&autoplay=true"
-    title="${esc(link.dataset.videoTitle)}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
+  playClip(lightboxFrame, link.dataset.videoId, link.dataset.videoTitle);
   const ttl = $('#lightbox-title');
   if (link.dataset.videoLabel) { ttl.innerHTML = link.dataset.videoLabel; ttl.classList.add('gl-title'); } else ttl.textContent = link.dataset.videoTitle;
   $('#lightbox-nhl').href = link.href;
@@ -405,11 +404,11 @@ function stepGoal(d) {
 $('#lightbox-prev').addEventListener('click', () => stepGoal(-1));
 $('#lightbox-next').addEventListener('click', () => stepGoal(1));
 document.addEventListener('keydown', (e) => {
-  if (!lightbox.open || e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input, select, textarea')) return;
+  if (!lightbox.open || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input, select, textarea')) return;
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); stepGoal(e.key === 'ArrowLeft' ? -1 : 1); }
 });
 /** Stop whatever the lightbox is playing (video or replay) before the next one loads. */
-function clearLightbox() { replayGen++; stopReplay?.(); stopReplay = null; lightboxFrame.innerHTML = ''; }
+function clearLightbox() { replayGen++; stopReplay?.(); stopReplay = null; stopClip(lightboxFrame); lightboxFrame.innerHTML = ''; }
 
 /** Put the lightbox back to plain video (a goal replay adds a two-line title, a Share button and its own frame style). */
 function resetLightbox() {

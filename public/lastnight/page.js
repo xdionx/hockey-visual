@@ -7,6 +7,7 @@ import { teamLink, teamColors, logo, headshot, esc, prettyDate, ratingColor, all
 import { playerRow, ratingBadge, skaterCard, goalieCard, shareBtn } from '../game/d5-scorecards.js';
 import { iceKey } from '../game/rink.js';
 import { loadReplay, mountReplay, replayHead, addGoalOverlay, goalLabelHtml } from '../game/replay.js';
+import { playClip, stopClip } from '../game/videoPlayer.js';
 import { buildLastNight } from '../src/lastNight.js';
 
 const $ = (s) => document.querySelector(s);
@@ -394,7 +395,7 @@ function renderPlaylist(list, at) {
   });
 }
 
-function clearLightbox() { replayGen++; stopReplay?.(); stopReplay = null; lightboxFrame.innerHTML = ''; }
+function clearLightbox() { replayGen++; stopReplay?.(); stopReplay = null; stopClip(lightboxFrame); lightboxFrame.innerHTML = ''; }
 function resetLightbox() { lightboxFrame.classList.remove('replay'); $('#lightbox-title').classList.remove('rp-title', 'gl-title'); }
 
 function showLightboxSteps() {
@@ -410,13 +411,7 @@ function showLightboxSteps() {
 
 function openVideoLink(link) {
   clearLightbox(); resetLightbox();
-  const frame = document.createElement('iframe');
-  frame.src = `https://players.brightcove.net/6415718365001/EXtG1xJ7H_default/index.html?videoId=${encodeURIComponent(link.dataset.videoId)}&autoplay=true`;
-  frame.title = link.dataset.videoTitle;
-  frame.allow = 'autoplay; fullscreen; encrypted-media; picture-in-picture';
-  frame.allowFullscreen = true;
-  lightboxFrame.innerHTML = '';
-  lightboxFrame.appendChild(frame);
+  playClip(lightboxFrame, link.dataset.videoId, link.dataset.videoTitle);
   const ttl = $('#lightbox-title');
   if (link.dataset.videoLabel) { ttl.innerHTML = link.dataset.videoLabel; ttl.classList.add('gl-title'); } else ttl.textContent = link.dataset.videoTitle;
   $('#lightbox-nhl').href = link.getAttribute('href') || `https://www.nhl.com/video/${link.dataset.videoId}`;
@@ -480,7 +475,7 @@ function stepGoal(d) {
 $('#lightbox-prev').addEventListener('click', () => stepGoal(-1));
 $('#lightbox-next').addEventListener('click', () => stepGoal(1));
 document.addEventListener('keydown', (e) => {
-  if (!lightbox.open || e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input, select, textarea')) return;
+  if (!lightbox.open || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input, select, textarea')) return;
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); stepGoal(e.key === 'ArrowLeft' ? -1 : 1); }
 });
 $('#lightbox-close').addEventListener('click', () => lightbox.close());
