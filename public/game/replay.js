@@ -113,7 +113,6 @@ export function replayHead(game, g) {
     period: ordinal(g.period), remain: elapsed == null ? null : Math.max(0, len - elapsed),
     onIce: g.onIce ?? null,
     shotType: g.shotType ?? null,
-    goalKey: g.replay ? { game: g.replay.split('/')[0], period: g.period, time: g.time } : null,
     drop: g.drop && toSec(g.drop.time) != null ? { remain: Math.max(0, len - toSec(g.drop.time)), x: g.drop.x, y: g.drop.y } : null,
   };
 }
@@ -265,18 +264,6 @@ export function loadReplay(id) {
   return cache.get(id);
 }
 
-const shotCache = new Map();
-/** The player's NHL EDGE hardest shots, regular season and playoffs, from season `from` through the goal's (empty when it can't load). */
-function loadHardestShots(playerId, goal, from) {
-  if (!LIVE_API || !playerId || !goal) return Promise.resolve([]);
-  const paths = [];
-  for (let y = from; y <= Number(goal.game.slice(0, 4)); y++) for (const type of [2, 3]) paths.push(`shots/${playerId}/${y}${y + 1}/${type}.json`);
-  return Promise.all(paths.map((path) => {
-    if (!shotCache.has(path)) shotCache.set(path, fetch(apiUrl(path)).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((j) => { if (!j) shotCache.delete(path); return j?.shots ?? []; }));
-    return shotCache.get(path);
-  })).then((lists) => lists.flat());
-}
-
 /** Draws the replay into `host` and returns a stop() function. opts: { ice, scorerId, colors: {ABBREV: color}, names: [[playerId, label]], roster: [[playerId, name, position]], head: replayHead() } */
 export function mountReplay(host, data, opts) {
   const { players } = data;
@@ -325,24 +312,19 @@ export function mountReplay(host, data, opts) {
   const other = teams.find((t) => t !== left);
   const lists = roster.size ? [panelHtml(left), panelHtml(other)] : ['', ''];
   const clockHead = opts.head && opts.head.remain != null ? opts.head : null;
-  host.innerHTML = `<div class="rp-clock-row">${clockHead ? '<span class="rp-clock"></span>' : ''}<span class="rp-mph"></span></div><div class="rp-stage">${lists[0]}<canvas class="rp-canvas" width="${W}" height="${H}"></canvas>${lists[1]}</div>
+  host.innerHTML = `${clockHead ? '<div class="rp-clock-row"><span class="rp-clock"></span></div>' : ''}<div class="rp-stage">${lists[0]}<canvas class="rp-canvas" width="${W}" height="${H}"></canvas>${lists[1]}</div>
     <div class="rp-bar"><button type="button" class="rp-play" aria-label="Pause">&#10074;&#10074;</button>
     <input class="rp-scrub" type="range" min="0" max="${frames.length - 1}" step="0.01" value="0" aria-label="Replay position">
     <select class="rp-speed" aria-label="Speed"><option value=".25">0.25x</option><option value=".5">0.5x</option><option value="1" selected>1x</option><option value="2">2x</option></select>
     <label><input type="checkbox" class="rp-trail" checked> Trail</label><label><input type="checkbox" class="rp-smooth" checked> Smooth</label>${assistKeys.some(Boolean) ? '<label><input type="checkbox" class="rp-pass" checked> Passes</label>' : ''}</div>`;
   const q = (s) => host.querySelector(s);
   const clockEl = q('.rp-clock');
-  // Shot speed, estimated from the puck's frames; very hard shots wait for NHL EDGE (see shotReadout).
-  const mphEl = q('.rp-mph');
-  let crossFrame = null;
+  // Estimated shot speed and its confidence: not displayed (not consistent enough), kept as data on the replay's element.
   // Loaded here, not at the top: the deployed site has src/ one level up from game/, the repo two (Node tests import this file).
-  import('../src/shotSpeed.js').then(async ({ estimateShot, lineCrossing, shotReadout, SHOT_MPH_MILESTONE, EDGE_FIRST_SEASON }) => {
-    const estimate = estimateShot(raw, opts.head?.shotType), goal = opts.head?.goalKey;
-    crossFrame = lineCrossing(raw);
-    const shots = Math.round(estimate?.mph ?? 0) > SHOT_MPH_MILESTONE ? await loadHardestShots(opts.scorerId, goal, EDGE_FIRST_SEASON) : [];
-    const out = shotReadout(estimate, shots, goal);
-    if (estimate) mphEl.dataset.confidence = estimate.confidence; // not displayed; for checking
-    if (out) mphEl.innerHTML = out.measured ? `<b>Shot ${out.mph} mph</b><i>measured by NHL EDGE</i>` : `<b>Shot \u2248 ${out.mph} mph</b><i>approximate, from ~10 frames a second</i>`;
+  import('../src/shotSpeed.js').then(({ estimateShot }) => {
+    const shot = estimateShot(raw, opts.head?.shotType);
+    if (shot) Object.assign(host.dataset, { shotMph: shot.mph.toFixed(1), shotConfidence: shot.confidence });
+    else { delete host.dataset.shotMph; delete host.dataset.shotConfidence; }
   }).catch(() => {});
   const goalFrame = goalFrameOf(raw) ?? Math.max(0, raw.length - 1 - FPS * 4); // the puck crossing the goal line (if the tracking lost the puck, about where goals sit in the sprite)
   const dropFrame = clockHead?.drop ? dropFrameOf(raw, clockHead.drop, goalFrame, clockHead.drop.remain - clockHead.remain) : null;
@@ -466,7 +448,6 @@ export function mountReplay(host, data, opts) {
       if (clockEl.textContent !== t) clockEl.textContent = t;
       clockEl.classList.toggle('done', pos >= goalFrame);
     }
-    mphEl.classList.toggle('on', crossFrame != null && pos >= crossFrame); // appears once the puck is in
     scrub.value = pos;
   }
   function loop(now) {
