@@ -234,7 +234,7 @@ function goalsSectionHtml(model) {
   const goals = goalPlayerSel ? [] : filteredGoals(model);
   const goalsShown = goals.slice(0, GOALS_SHOWN);
   return `
-    <div class="sec-h"><h2>Goals from last night <small>&middot; ${model.goals.length} goals, ${model.games.length} games</small></h2>${model.goals.length ? '<button type="button" id="playAll" class="playall">&#9654; Play all</button>' : ''}</div>
+    <div class="sec-h"><h2>Goals from last night <small><span class="ln-dot">&middot; </span>${model.goals.length} goals, ${model.games.length} games</small></h2>${model.goals.length ? '<button type="button" id="playAll" class="playall">&#9654; Play all</button>' : ''}</div>
     ${goalFilterBarHtml(model)}
     ${goalPlayerSel ? playerResultHtml(model, goalPlayerSel) : ''}
     <div id="goalsList">${goalPlayerSel ? '' : (goalsShown.length ? renderGoalRows(goalsShown) : '<p class="ln-empty">No goals match these filters.</p>')}</div>
@@ -387,6 +387,11 @@ function renderPlaylist(list, at) {
     return header + `<button type="button" class="lb-item${i === at ? ' on' : ''}" data-i="${i}"><span class="lb-who">${el.dataset.who ?? esc(el.dataset.videoTitle ?? '')}</span><span class="lb-ctx">${el.dataset.ctx ?? ''}</span></button>`;
   }).join('');
   lightboxList.querySelectorAll('.lb-item').forEach((btn) => btn.addEventListener('click', () => openAt(list, Number(btn.dataset.i))));
+  // Keep the playing goal in view inside the list (scrollIntoView would move the page too).
+  requestAnimationFrame(() => {
+    const on = lightboxList.querySelector('.lb-item.on');
+    if (on) lightboxList.scrollTop += on.getBoundingClientRect().top - lightboxList.getBoundingClientRect().top - (lightboxList.clientHeight - on.offsetHeight) / 2;
+  });
 }
 
 function clearLightbox() { replayGen++; stopReplay?.(); stopReplay = null; lightboxFrame.innerHTML = ''; }
