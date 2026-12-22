@@ -275,7 +275,17 @@ export function mountReplay(host, data, opts) {
   const labels = opts.names ?? []; // [[playerId, label]] scorer first, then assists (first assist = primary)
   const scorer = keyOfPlayer(players, opts.scorerId);
   const roster = new Map((opts.roster ?? []).map((r) => [Number(r[0]), r]));
-  const colorOf = (team) => opts.colors?.[team] ?? '#555';
+  // The rink and the panels are light, with white numbers on the dots and white header text: a pale team color
+  // (Utah white, light blue) is darkened until white reads on it.
+  const darkenForWhite = (c) => {
+    const m = /^#([0-9a-f]{6})$/i.exec(String(c ?? ''));
+    if (!m) return c ?? '#555';
+    let v = [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16));
+    const lum = (a) => a.map((x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }).reduce((t, x, i) => t + x * [0.2126, 0.7152, 0.0722][i], 0);
+    for (let i = 0; i < 40 && 1.05 / (lum(v) + 0.05) < 3.5; i++) v = v.map((x) => x * 0.93);
+    return `#${v.map((x) => Math.round(x).toString(16).padStart(2, '0')).join('')}`;
+  };
+  const colorOf = (team) => darkenForWhite(opts.colors?.[team] ?? '#555');
   // On-ice lists: both teams as they stood when the goal went in, the team on the left of the rink at the left.
   const assistKeys = labels.slice(1).map((l) => keyOfPlayer(players, l[0]));
   const role = new Map([[scorer, 'G'], ...assistKeys.map((k, i) => [k, 'A' + (i + 1)])]);
@@ -404,7 +414,7 @@ export function mountReplay(host, data, opts) {
       const X = px(p.x), Y = py(p.y);
       ctx.globalAlpha = p.a;
       if (key === scorer) { ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(X, Y, 25, 0, 7); ctx.stroke(); }
-      ctx.fillStyle = opts.colors?.[info[0]] ?? '#555'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
+      ctx.fillStyle = colorOf(info[0]); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(X, Y, 20, 0, 7); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#fff'; ctx.font = 'bold 20px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(String(info[1] ?? ''), X, Y + 1);
