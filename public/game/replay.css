@@ -69,3 +69,8 @@
 .lb-ov-off { min-width: 4ch; color: #ffd23f; font-weight: 700; }
 .lb-ov-bar kbd { font: 700 11px ui-monospace, Menlo, monospace; background: #0f1419; color: #ffd23f; border-radius: 4px; padding: 1px 5px; margin-left: 4px; }
 @media (max-width: 700px) { .lb-ov-bar kbd { display: none; } } /* phones have no keyboard */
+
+/* Corners: the bottom ones leave room for the player's own control bar */
+.lb-ov[data-corner="2"] { left: auto; right: 8px; }
+.lb-ov[data-corner="3"] { top: auto; bottom: 52px; }
+.lb-ov[data-corner="4"] { top: auto; left: auto; bottom: 52px; right: 8px; }
