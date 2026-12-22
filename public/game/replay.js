@@ -336,11 +336,12 @@ export function mountReplay(host, data, opts) {
   const mphEl = q('.rp-mph');
   let crossFrame = null;
   // Loaded here, not at the top: the deployed site has src/ one level up from game/, the repo two (Node tests import this file).
-  import('../src/shotSpeed.js').then(async ({ estimateShotMph, lineCrossing, shotReadout, SHOT_MPH_MILESTONE, EDGE_FIRST_SEASON }) => {
-    const estimate = estimateShotMph(raw), goal = opts.head?.goalKey;
+  import('../src/shotSpeed.js').then(async ({ estimateShot, lineCrossing, shotReadout, SHOT_MPH_MILESTONE, EDGE_FIRST_SEASON }) => {
+    const estimate = estimateShot(raw, opts.head?.shotType), goal = opts.head?.goalKey;
     crossFrame = lineCrossing(raw);
-    const shots = Math.round(estimate ?? 0) > SHOT_MPH_MILESTONE ? await loadHardestShots(opts.scorerId, goal, EDGE_FIRST_SEASON) : [];
+    const shots = Math.round(estimate?.mph ?? 0) > SHOT_MPH_MILESTONE ? await loadHardestShots(opts.scorerId, goal, EDGE_FIRST_SEASON) : [];
     const out = shotReadout(estimate, shots, goal);
+    if (estimate) mphEl.dataset.confidence = estimate.confidence; // not displayed; for checking
     if (out) mphEl.innerHTML = out.measured ? `<b>Shot ${out.mph} mph</b><i>measured by NHL EDGE</i>` : `<b>Shot \u2248 ${out.mph} mph</b><i>approximate, from ~10 frames a second</i>`;
   }).catch(() => {});
   const goalFrame = goalFrameOf(raw) ?? Math.max(0, raw.length - 1 - FPS * 4); // the puck crossing the goal line (if the tracking lost the puck, about where goals sit in the sprite)

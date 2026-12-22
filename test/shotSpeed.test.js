@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { estimateShotMph, lineCrossing, slimHardestShots, measuredMph, shotReadout } from '../src/shotSpeed.js';
+import { estimateShot, lineCrossing, slimHardestShots, measuredMph, shotReadout } from '../src/shotSpeed.js';
 import { periodLabel } from '../src/normalize.js';
 
 // A puck moving along the middle of the ice toward the right-hand goal line (x 2268), given each frame's move in mph.
@@ -15,20 +15,20 @@ const puck = (mphs, lastX = 2270) => {
 test('the fastest move into the net is the shot speed', () => {
   const frames = puck([5, 5, 30, 84, 82, 70]);
   assert.equal(lineCrossing(frames), 6);
-  assert.ok(Math.abs(estimateShotMph(frames) - 84) < 0.01);
+  assert.ok(Math.abs(estimateShot(frames).mph - 84) < 0.01);
 });
 
 test('a hard pass before a soft finish is left out', () => {
   const frames = puck([78, 55, 10, 8, 9, 7, 2, 23]);
-  assert.ok(Math.abs(estimateShotMph(frames) - 23) < 0.01);
+  assert.ok(Math.abs(estimateShot(frames).mph - 23) < 0.01);
 });
 
 test('a puck that slows in front of the line keeps the shot that got it there', () => {
-  assert.ok(Math.abs(estimateShotMph(puck([10, 79, 84, 36, 18, 13, 5, 5, 5, 5, 5])) - 84) < 0.01);
+  assert.ok(Math.abs(estimateShot(puck([10, 79, 84, 36, 18, 13, 5, 5, 5, 5, 5])).mph - 84) < 0.01);
 });
 
 test('no goal-line crossing, no estimate', () => {
-  assert.equal(estimateShotMph(puck([80, 80], 2000)), null);
+  assert.equal(estimateShot(puck([80, 80], 2000)), null);
 });
 
 test('EDGE measured speed is matched by game, period and time', () => {
@@ -41,10 +41,20 @@ test('very hard shots wait for EDGE unless the shooter has hit 100 before', () =
   const goal = { game: '2025021080', period: '1', time: '4:39' };
   const earlier = [{ game: 2024020001, period: '2', time: '1:00', mph: 101.3 }];
   const own = [{ game: 2025021080, period: '1', time: '4:39', mph: 106.4 }];
-  assert.deepEqual(shotReadout(99.6, [], goal), { mph: 100, measured: false });
-  assert.equal(shotReadout(102, [], goal), null);
-  assert.deepEqual(shotReadout(102, earlier, goal), { mph: 102, measured: false });
-  assert.equal(shotReadout(107, earlier, goal), null);
-  assert.deepEqual(shotReadout(107, own, goal), { mph: 106, measured: true });
-  assert.equal(shotReadout(60, [], goal), null);
+  const e = (mph, confidence = 100) => ({ mph, confidence });
+  assert.deepEqual(shotReadout(e(99.6), [], goal), { mph: 100, measured: false });
+  assert.equal(shotReadout(e(90, 55), [], goal), null);
+  assert.equal(shotReadout(e(102), [], goal), null);
+  assert.deepEqual(shotReadout(e(102), earlier, goal), { mph: 102, measured: false });
+  assert.equal(shotReadout(e(102, 40), earlier, goal), null);
+  assert.equal(shotReadout(e(107), earlier, goal), null);
+  assert.deepEqual(shotReadout(e(107, 0), own, goal), { mph: 106, measured: true });
+  assert.equal(shotReadout(e(60), [], goal), null);
+});
+
+test('confidence drops for a tip and for a lone fast frame', () => {
+  const clean = puck([5, 5, 30, 84, 82, 80]);
+  assert.equal(estimateShot(clean).confidence, 100);
+  assert.equal(estimateShot(clean, 'tip-in').confidence, 55);
+  assert.equal(estimateShot(puck([5, 5, 5, 90, 20, 20])).confidence, 50);
 });
