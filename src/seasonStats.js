@@ -15,7 +15,7 @@
 //
 // `g` keeps one short row per game (see GAME_FIELDS) so the momentum stats page can test the model
 // against results: who won, team momentum with and without goals, team shot attempts.
-import { computeMomentum, plateArea } from './momentum.js';
+import { computeMomentum, plateArea, elapsedOf } from './momentum.js';
 import { penaltyKind, goaliePenaltyScore } from './penalties.js';
 import { shotXg, finishingPct } from './xg.js';
 import { goalieShots } from './goalieXg.js';
@@ -50,7 +50,7 @@ import { tierOf } from './impact.js';
 //  re-read from the box scores every run, and scripts/update-data.js re-rates old box scores with refreshBlocks.)
 // 18: goalie penalties cost the goalie's rating (pc on goalie lines: src/penalties.js goaliePenaltyScore, in goals saved
 //     above expected), in the game rating (refreshGoalies) and the season points (goalieSeasonPoints).
-export const SEASON_VERSION = 19;
+export const SEASON_VERSION = 20;
 
 /**
  * Goalie season rating: 7.3 + 2.0 x goals saved above expected per rated game. A goalie's single games swing far more
@@ -82,8 +82,30 @@ const ATTEMPTS = new Set(['goal', 'shot-on-goal', 'missed-shot', 'blocked-shot']
  * goalie (axg, hxg) and goals scored on a goalie (agg, hgg). addGame fills the last four from the player
  * lines, so rows saved before they existed simply leave them out.
  */
-export const GAME_FIELDS = ['n', 'away', 'home', 'ag', 'hg', 'am', 'hm', 'an', 'hn', 'as', 'hs', 'end', 'ags', 'hgs', 'axg', 'hxg', 'agg', 'hgg', 'asog', 'hsog', 'appo', 'apg', 'hppo', 'hpg'];
+export const GAME_FIELDS = ['n', 'away', 'home', 'ag', 'hg', 'am', 'hm', 'an', 'hn', 'as', 'hs', 'end', 'ags', 'hgs', 'axg', 'hxg', 'agg', 'hgg', 'asog', 'hsog', 'appo', 'apg', 'hppo', 'hpg', 'appt', 'hppt'];
 const FIN_AT = GAME_FIELDS.indexOf('axg');
+/**
+ * Seconds each side spent on a real power play: even-strength-minus-one or more skaters (3 or 4 for the short side,
+ * same test as the power-play goal count), both goalies in. Offsetting penalties leave the sides level so they add
+ * nothing, and time with a goalie pulled is not power play. Shootouts and the gaps between periods are left out.
+ */
+export function ppSeconds(plays, awayId) {
+  const out = { away: 0, home: 0 };
+  let prev = null;
+  for (const p of plays ?? []) {
+    if (p.periodDescriptor?.periodType === 'SO') break;
+    const code = String(p.situationCode ?? '');
+    if (code.length !== 4) continue;
+    const t = elapsedOf(p);
+    if (prev && prev.per === p.periodDescriptor?.number && prev.side) out[prev.side] += Math.max(0, t - prev.t);
+    const [ag, a, h, hg] = code.split('').map(Number);
+    const side = ag && hg && a !== h ? (a > h ? 'away' : 'home') : null;
+    const short = side === 'away' ? h : a;
+    prev = { per: p.periodDescriptor?.number, t, side: side && short >= 3 && short <= 4 ? side : null };
+  }
+  return out;
+}
+
 export const gameObj = (row) => Object.fromEntries(GAME_FIELDS.map((k, i) => [k, row[i]]));
 
 const teamSat = (lines, team) => lines.reduce((n, l) => n + (l.team === team && l.pos !== 'G' ? l.sat ?? 0 : 0), 0);
@@ -306,7 +328,8 @@ export function fromPbp(pbp) {
   // Finishing fields (axg..hsog) come from the lines, then the power-play chances and goals (v9).
   const row = withFinishing(game, lines);
   while (row.length < GAME_FIELDS.indexOf('appo')) row.push(null);
-  row.push(pp.away.ppo, pp.away.ppg, pp.home.ppo, pp.home.ppg);
+  const ppt = ppSeconds(pbp.plays, pbp.awayTeam?.id);
+  row.push(pp.away.ppo, pp.away.ppg, pp.home.ppo, pp.home.ppg, ppt.away, ppt.home);
   return { lines, game: row };
 }
 
