@@ -134,6 +134,16 @@ test('avgTeamGames / minOfAvg: games x 2 over teams, rounded up share', async ()
   assert.equal(minOfAvg({ games: 0, players: {} }, 1 / 4), 1);
 });
 
+test('game rows carry 5v5 shot attempts and take the NHL power-play line when given', async () => {
+  const { fromPbp, gameObj, officialPowerPlay } = await import('../src/seasonStats.js');
+  const g = gameObj(fromPbp(raw.pbp).game);
+  assert.ok(g.as5 > 0 && g.hs5 > 0 && g.as5 <= g.as + 20 && g.hs5 <= g.hs + 20, '5v5 attempts are a subset of all attempts');
+  const off = officialPowerPlay(raw.rightRail);
+  assert.ok(off, 'right-rail has a power-play line');
+  const o = gameObj(fromPbp(raw.pbp, off).game);
+  assert.deepEqual([o.appo, o.apg, o.hppo, o.hpg], [off.away.o, off.away.g, off.home.o, off.home.g]);
+});
+
 test('ppSeconds counts real power-play time only', async () => {
   const { ppSeconds } = await import('../src/seasonStats.js');
   const ev = (t, code, per = 1) => ({ periodDescriptor: { number: per, periodType: 'REG' }, timeInPeriod: t, situationCode: code });

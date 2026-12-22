@@ -116,7 +116,7 @@ function scorecardTiles(t) {
   const netR = { r: 1 + ALL.filter((x) => (x.metrics.disc.drawn - x.metrics.disc.taken) > net + 1e-9).length };
   return `<div class="t-tiles">
     ${tile('Momentum share', pct(M.share.v), M.share, `NHL AVG 50.0% · goals left out`, { tip: 'Share of the momentum both teams built, goals left out (MOM%).' })}
-    ${tile('Shot attempts', pct(M.sat.v), M.sat, 'SAT% · NHL AVG 50.0%')}
+    ${tile('Shot attempts 5v5', pct(M.sat.v), M.sat, `SAT% 5v5 (as on NHL.com) · NHL AVG 50.0%`)}
     ${tile('Goals for / game', f1(M.gf.v, 2), M.gf, `NHL AVG ${f1(lgAvg((x) => x.metrics.gf.v), 2)}`)}
     ${tile('Goals against / game', f1(M.ga.v, 2), M.ga, `NHL AVG ${f1(lgAvg((x) => x.metrics.ga.v), 2)}`)}
     ${tile('Finishing', sgn(M.fin.v, 2), M.fin.r, `goals/game vs avg shooters · S% ${pct(M.fin.sh)}`)}
