@@ -330,7 +330,7 @@ export function initVideo(root) {
     const d = viz.dataset, gen = ++ovGen;
     loadReplay(d.replayId).then((data) => {
       if (gen !== ovGen || !lb.open) return;
-      stopOverlay = mountVideoOverlay(lb, frame, data, { ice: d.replayIce || null, scorerId: d.replayScorer, colors: { [d.replayAway]: d.replayAwayColor, [d.replayHome]: d.replayHomeColor }, names: d.replayNames ? JSON.parse(d.replayNames) : null });
+      stopOverlay = mountVideoOverlay(lb, frame, data, { clipKey: d.replayId, ice: d.replayIce || null, scorerId: d.replayScorer, colors: { [d.replayAway]: d.replayAwayColor, [d.replayHome]: d.replayHomeColor }, names: d.replayNames ? JSON.parse(d.replayNames) : null });
     }).catch(() => {});
   }
   document.querySelector('#lightbox-close').addEventListener('click', () => lb.close());
