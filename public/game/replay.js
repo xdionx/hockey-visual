@@ -469,9 +469,10 @@ export function mountVideoOverlay(lb, frame, data, opts) {
   const box = document.createElement('div'); box.className = 'lb-ov rp-ov'; frame.appendChild(box);
   const ctl = mountReplay(box, data, { ...opts, head: null });
   const bar = document.createElement('div'); bar.className = 'lb-ov-bar';
-  bar.innerHTML = '<span>Sprite</span><button type="button" data-n="-5" title="Hotkey: -">&minus;0.5s</button><button type="button" data-n="5" title="Hotkey: +">+0.5s</button><output class="lb-ov-off"></output><button type="button" data-a="play" title="Hotkey: ]">Pause</button><button type="button" data-a="video" title="Hotkey: [. Then Space pauses the video.">Video</button><button type="button" data-a="restart" title="Hotkey: R">Restart both</button><button type="button" data-a="show">Hide</button>';
+  const k = (key) => `<kbd>${key}</kbd>`;
+  bar.innerHTML = `<span>Sprite</span><button type="button" data-n="-5">&minus;0.5s ${k('-')}</button><button type="button" data-n="5">+0.5s ${k('+')}</button><output class="lb-ov-off"></output><button type="button" data-a="play"><span class="t">Pause</span> ${k(']')}</button><button type="button" data-a="video" title="Moves the keyboard to the video, then Space pauses it">Video ${k('[')}</button><button type="button" data-a="restart">Restart both ${k('R')}</button><button type="button" data-a="show">Hide</button>`;
   lb.appendChild(bar); lb.classList.add('has-ovbar'); // the dialog is sized to leave room for the bar, so it is always in view
-  const playBtn = bar.querySelector('[data-a=play]'), offOut = bar.querySelector('.lb-ov-off');
+  const playLabel = bar.querySelector('[data-a=play] .t'), offOut = bar.querySelector('.lb-ov-off');
   // The nudges add up to an offset (in frames) that is kept: it is where the sprite starts after every restart of this clip.
   // Saved per clip (by its replay id), since each clip starts at a different point in the play.
   const KEY = 'hv-ov-offsets';
@@ -481,13 +482,13 @@ export function mountVideoOverlay(lb, frame, data, opts) {
   const begin = () => { // a negative offset holds the sprite at the start for that long
     clearTimeout(timer);
     ctl.seek(Math.max(0, offset));
-    if (offset >= 0) { ctl.setPlaying(true); playBtn.textContent = 'Pause'; }
-    else { ctl.setPlaying(false); timer = setTimeout(() => { ctl.setPlaying(true); playBtn.textContent = 'Pause'; }, -offset / FPS * 1000); }
+    if (offset >= 0) { ctl.setPlaying(true); playLabel.textContent = 'Pause'; }
+    else { ctl.setPlaying(false); timer = setTimeout(() => { ctl.setPlaying(true); playLabel.textContent = 'Pause'; }, -offset / FPS * 1000); }
   };
   showOffset();
   const act = {
     nudge: (n) => { offset += n; localStorage.setItem(KEY, JSON.stringify({ ...saved(), [opts.clipKey]: offset })); showOffset(); ctl.seek(ctl.position() + n); },
-    play: () => { ctl.setPlaying(!ctl.isPlaying()); playBtn.textContent = ctl.isPlaying() ? 'Pause' : 'Play'; },
+    play: () => { ctl.setPlaying(!ctl.isPlaying()); playLabel.textContent = ctl.isPlaying() ? 'Pause' : 'Play'; },
     show: () => { box.hidden = !box.hidden; showBtn.textContent = box.hidden ? 'Show' : 'Hide'; },
     restart: () => { // reloading the player restarts the clip; the sprite goes back to its start with it
       const f = frame.querySelector('iframe'); if (f) f.src = f.src;

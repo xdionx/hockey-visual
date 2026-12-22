@@ -67,3 +67,5 @@
 .lightbox.has-ovbar { width: min(calc(100vw - 32px), calc((100vh - 120px) * 16 / 9)); }
 @supports (height: 1dvh) { .lightbox.has-ovbar { width: min(calc(100vw - 32px), calc((100dvh - 120px) * 16 / 9)); } }
 .lb-ov-off { min-width: 4ch; color: #ffd23f; font-weight: 700; }
+.lb-ov-bar kbd { font: 700 11px ui-monospace, Menlo, monospace; background: #0f1419; color: #ffd23f; border-radius: 4px; padding: 1px 5px; margin-left: 4px; }
+@media (max-width: 700px) { .lb-ov-bar kbd { display: none; } } /* phones have no keyboard */
