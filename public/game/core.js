@@ -251,9 +251,9 @@ export function elapsed(period, time) {
 // Videos play in a lightbox using NHL's public Brightcove embed player (same as the scores page).
 const BRIGHTCOVE_PLAYER = 'https://players.brightcove.net/6415718365001/EXtG1xJ7H_default/index.html';
 
-export function videoButton(id, title, text, cls = 'vid', href = '', label = '', ovReplay = '') {
+export function videoButton(id, title, text, cls = 'vid', href = '', label = '', ov = '') {
   if (!id) return '';
-  return `<a class="${cls}" href="${esc(href || `https://www.nhl.com/video/${id}`)}" data-video-id="${esc(id)}" data-video-title="${esc(title)}"${label ? ` data-video-label="${esc(label)}"` : ''}${ovReplay ? ` data-ov-replay="${esc(ovReplay)}"` : ''} title="${esc(title)}" aria-label="${esc(title)}">${text}</a>`;
+  return `<a class="${cls}" href="${esc(href || `https://www.nhl.com/video/${id}`)}" data-video-id="${esc(id)}" data-video-title="${esc(title)}"${label ? ` data-video-label="${esc(label)}"` : ''}${ov ? (typeof ov === 'string' ? ` data-ov-replay="${esc(ov)}"` : ` data-ov-game="${esc(ov.game)}" data-goal-time="${esc(ov.time)}" data-goal-period="${esc(ov.period)}"`) : ''} title="${esc(title)}" aria-label="${esc(title)}">${text}</a>`;
 }
 
 /**
@@ -328,9 +328,9 @@ export function initVideo(root) {
     if (link.dataset.embedUrl) return;
     const viz = link.parentElement?.querySelector('[data-replay-id]'); // a goal card's replay button sits next to its video button
     const replayId = link.dataset.ovReplay || viz?.dataset.replayId;
-    if (!replayId) return;
+    if (!replayId && !link.dataset.ovGame) return;
     const gen = ++ovGen;
-    addGoalOverlay(lb, frame, { dataset: { ...link.dataset, ovReplay: replayId } }, () => gen === ovGen).then((stop) => {
+    addGoalOverlay(lb, frame, { dataset: { ...link.dataset, ...(replayId ? { ovReplay: replayId } : {}) } }, () => gen === ovGen).then((stop) => {
       if (!stop) return;
       if (gen !== ovGen || !lb.open) stop(); else stopOverlay = stop;
     });
