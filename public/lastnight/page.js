@@ -279,7 +279,7 @@ function openVideoLink(link) {
   if (link.dataset.videoLabel) { ttl.innerHTML = link.dataset.videoLabel; ttl.classList.add('gl-title'); } else ttl.textContent = link.dataset.videoTitle;
   $('#lightbox-nhl').href = link.getAttribute('href') || `https://www.nhl.com/video/${link.dataset.videoId}`;
   showLightboxSteps();
-  if (link.dataset.ovReplay) { // the goal's tracking sprite over the video
+  if (link.dataset.ovReplay || link.dataset.ovGame) { // the goal's tracking sprite over the video
     const gen = ++replayGen;
     addGoalOverlay(lightbox, lightboxFrame, link, () => gen === replayGen).then((stop) => { if (stop) { if (gen !== replayGen || !lightbox.open) stop(); else stopReplay = stop; } });
   }
