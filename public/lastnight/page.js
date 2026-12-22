@@ -148,9 +148,9 @@ function goalRow(g) {
 function gameHeaderHtml(game) {
   if (!game) return '';
   return `<div class="goal-game-h">
-    <span class="ggh-side ggh-away">${logo(game.away, 'ggh-logo')}${esc(game.away.abbrev)}</span>
+    <span class="ggh-side ggh-away">${logo(game.away, 'ggh-logo', true)}${esc(game.away.abbrev)}</span>
     <span class="ggh-at" aria-hidden="true">@</span>
-    <span class="ggh-side ggh-home">${esc(game.home.abbrev)}${logo(game.home, 'ggh-logo')}</span>
+    <span class="ggh-side ggh-home">${esc(game.home.abbrev)}${logo(game.home, 'ggh-logo', true)}</span>
   </div>`;
 }
 
