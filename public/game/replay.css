@@ -64,3 +64,6 @@
 .gl-logo { width: 26px; height: 26px; object-fit: contain; flex: none; }
 .gl-t2 { font-size: 13px; font-weight: 400; color: #cbd5e1; }
 .gl-t2 b { font-weight: 800; color: #fff; }
+.lightbox.has-ovbar { width: min(calc(100vw - 32px), calc((100vh - 120px) * 16 / 9)); }
+@supports (height: 1dvh) { .lightbox.has-ovbar { width: min(calc(100vw - 32px), calc((100dvh - 120px) * 16 / 9)); } }
+.lb-ov-off { min-width: 4ch; color: #ffd23f; font-weight: 700; }
