@@ -10,9 +10,9 @@ export const PART_COLORS = { scoring: '#6366f1', momentum: '#22c55e', shooting: 
 function header(game, c) {
   const ls = game.linescore;
   return `<section class="s-head">
-    <div class="s-t" style="--team:${c.away}">${logo(game.away, 's-logo')}<div><b>${teamLink(game.away.abbrev, esc(game.away.commonName))}</b><span>${teamLink(game.away.abbrev, esc(game.away.abbrev))}</span></div><em>${ls.totals.away}</em></div>
+    <div class="s-t" style="--team:${c.away}">${logo(game.away, 's-logo', true)}<div><b>${teamLink(game.away.abbrev, esc(game.away.commonName))}</b><span>${teamLink(game.away.abbrev, esc(game.away.abbrev))}</span></div><em>${ls.totals.away}</em></div>
     <div class="s-mid"><span class="s-st ${game.status.state}">${statusHtml(game)}</span><span>${esc(prettyDate(game.gameDate))}</span></div>
-    <div class="s-t r" style="--team:${c.home}"><em>${ls.totals.home}</em><div><b>${teamLink(game.home.abbrev, esc(game.home.commonName))}</b><span>${teamLink(game.home.abbrev, esc(game.home.abbrev))}</span></div>${logo(game.home, 's-logo')}</div>
+    <div class="s-t r" style="--team:${c.home}"><em>${ls.totals.home}</em><div><b>${teamLink(game.home.abbrev, esc(game.home.commonName))}</b><span>${teamLink(game.home.abbrev, esc(game.home.abbrev))}</span></div>${logo(game.home, 's-logo', true)}</div>
   </section>`;
 }
 

@@ -33,8 +33,8 @@ import { dImpact, addDefenseRatings } from '../src/dImpact.js';
 import { writeRookies } from './rookies-data.js';
 import { writePlayersIndex } from './players-index.js';
 import { writeMilestones } from './milestones-data.js';
-import { emptyRecent, addRecent, recentFile, emptySeason, addGame, fromPbp, linesFromDetail, seasonOf, seasonFile, SEASON_VERSION } from '../src/seasonStats.js';
-import { getPlayByPlay } from '../src/nhlApi.js';
+import { emptyRecent, addRecent, recentFile, emptySeason, addGame, fromPbp, officialPowerPlay, linesFromDetail, seasonOf, seasonFile, SEASON_VERSION } from '../src/seasonStats.js';
+import { getPlayByPlay, getRightRail } from '../src/nhlApi.js';
 import { parsePartner, mergeOdds } from '../src/odds.js';
 import { predictGame } from '../src/predict.js';
 import { getStandings, getClubSchedule } from '../src/nhlApi.js';
@@ -71,9 +71,10 @@ async function writeIfChanged(path, data) {
 }
 
 /** Saves one finished game's player lines (SAT, momentum) for the season totals. */
-async function writeLines(gameId, pbp) {
+async function writeLines(gameId, pbp, rightRail = undefined) {
   await mkdir(join(outDir, 'lines'), { recursive: true });
-  const { lines, game } = fromPbp(pbp);
+  const official = officialPowerPlay(rightRail === undefined ? await getRightRail(gameId).catch(() => null) : rightRail);
+  const { lines, game } = fromPbp(pbp, official);
   const out = { v: SEASON_VERSION, gameId, lines, game };
   await writeIfChanged(join(outDir, 'lines', `${gameId}.json`), out);
   return out;
@@ -122,7 +123,7 @@ for (let date = from; date <= today; date = shift(date, 1)) {
       if (noShifts && !detail.hasShifts) detail.shiftsTried = 1; // still none: don't retry every run
       boxFetched++;
       if (raw.pbp) await writeIfChanged(satFile, satSummary(raw.pbp));
-      if (raw.pbp && detail.status.state === 'final' && !detail.status.settling && (detail.gameType === 2 || detail.gameType === 3)) await writeLines(game.id, raw.pbp);
+      if (raw.pbp && detail.status.state === 'final' && !detail.status.settling && (detail.gameType === 2 || detail.gameType === 3)) await writeLines(game.id, raw.pbp, raw.rightRail);
       if (await writeIfChanged(file, detail)) changed++;
     } catch (err) {
       boxFailed++;

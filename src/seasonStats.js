@@ -15,7 +15,7 @@
 //
 // `g` keeps one short row per game (see GAME_FIELDS) so the momentum stats page can test the model
 // against results: who won, team momentum with and without goals, team shot attempts.
-import { computeMomentum, plateArea } from './momentum.js';
+import { computeMomentum, plateArea, elapsedOf } from './momentum.js';
 import { penaltyKind, goaliePenaltyScore } from './penalties.js';
 import { shotXg, finishingPct } from './xg.js';
 import { goalieShots } from './goalieXg.js';
@@ -37,6 +37,9 @@ import { tierOf } from './impact.js';
 // 9: deficiencies v2: skater penalties taken / drawn (pen, pd, pim), giveaways and takeaways (gv, tk), faceoffs (fw, fl);
 //    goalie shots and goals inside / outside the home plate (psa, pga, osa, oga) and perimeter goals (sf); game rows get
 //    power-play chances and goals for each side (appo, apg, hppo, hpg).
+// 21: game rows get 5v5 shot attempts (as5, hs5: even strength, both goalies in net, regulation and OT, no shootout) because
+//    the NHL's SAT% is 5v5, and power-play chances/goals come from the NHL's own per-game power-play line (right-rail
+//    teamGameStats) when the build script passes it to fromPbp, so PP% / PK% match NHL.com exactly.
 // 19: power play / penalty kill fix: offsetting penalties at the same stoppage no longer each count as a chance (only
 //    the side with the extra penalty gives one up), and a goal with the trailing side at full strength (its own goalie
 //    pulled for an extra attacker, not actually shorthanded) no longer counts as a power-play goal.
@@ -50,7 +53,7 @@ import { tierOf } from './impact.js';
 //  re-read from the box scores every run, and scripts/update-data.js re-rates old box scores with refreshBlocks.)
 // 18: goalie penalties cost the goalie's rating (pc on goalie lines: src/penalties.js goaliePenaltyScore, in goals saved
 //     above expected), in the game rating (refreshGoalies) and the season points (goalieSeasonPoints).
-export const SEASON_VERSION = 19;
+export const SEASON_VERSION = 21;
 
 /**
  * Goalie season rating: 7.3 + 2.0 x goals saved above expected per rated game. A goalie's single games swing far more
@@ -82,8 +85,30 @@ const ATTEMPTS = new Set(['goal', 'shot-on-goal', 'missed-shot', 'blocked-shot']
  * goalie (axg, hxg) and goals scored on a goalie (agg, hgg). addGame fills the last four from the player
  * lines, so rows saved before they existed simply leave them out.
  */
-export const GAME_FIELDS = ['n', 'away', 'home', 'ag', 'hg', 'am', 'hm', 'an', 'hn', 'as', 'hs', 'end', 'ags', 'hgs', 'axg', 'hxg', 'agg', 'hgg', 'asog', 'hsog', 'appo', 'apg', 'hppo', 'hpg'];
+export const GAME_FIELDS = ['n', 'away', 'home', 'ag', 'hg', 'am', 'hm', 'an', 'hn', 'as', 'hs', 'end', 'ags', 'hgs', 'axg', 'hxg', 'agg', 'hgg', 'asog', 'hsog', 'appo', 'apg', 'hppo', 'hpg', 'appt', 'hppt', 'as5', 'hs5'];
 const FIN_AT = GAME_FIELDS.indexOf('axg');
+/**
+ * Seconds each side spent on a real power play: even-strength-minus-one or more skaters (3 or 4 for the short side,
+ * same test as the power-play goal count), both goalies in. Offsetting penalties leave the sides level so they add
+ * nothing, and time with a goalie pulled is not power play. Shootouts and the gaps between periods are left out.
+ */
+export function ppSeconds(plays, awayId) {
+  const out = { away: 0, home: 0 };
+  let prev = null;
+  for (const p of plays ?? []) {
+    if (p.periodDescriptor?.periodType === 'SO') break;
+    const code = String(p.situationCode ?? '');
+    if (code.length !== 4) continue;
+    const t = elapsedOf(p);
+    if (prev && prev.per === p.periodDescriptor?.number && prev.side) out[prev.side] += Math.max(0, t - prev.t);
+    const [ag, a, h, hg] = code.split('').map(Number);
+    const side = ag && hg && a !== h ? (a > h ? 'away' : 'home') : null;
+    const short = side === 'away' ? h : a;
+    prev = { per: p.periodDescriptor?.number, t, side: side && short >= 3 && short <= 4 ? side : null };
+  }
+  return out;
+}
+
 export const gameObj = (row) => Object.fromEntries(GAME_FIELDS.map((k, i) => [k, row[i]]));
 
 const teamSat = (lines, team) => lines.reduce((n, l) => n + (l.team === team && l.pos !== 'G' ? l.sat ?? 0 : 0), 0);
@@ -171,7 +196,7 @@ export function linesFromPbp(pbp) {
 }
 
 /** Player lines and the game row from one raw play-by-play (momentum computed once). */
-export function fromPbp(pbp) {
+export function fromPbp(pbp, official = null) {
   if (!pbp?.plays?.length) return { lines: [], game: null };
   const awayId = pbp.awayTeam?.id;
   const abbrev = { [pbp.awayTeam?.id]: pbp.awayTeam?.abbrev, [pbp.homeTeam?.id]: pbp.homeTeam?.abbrev };
@@ -306,8 +331,26 @@ export function fromPbp(pbp) {
   // Finishing fields (axg..hsog) come from the lines, then the power-play chances and goals (v9).
   const row = withFinishing(game, lines);
   while (row.length < GAME_FIELDS.indexOf('appo')) row.push(null);
-  row.push(pp.away.ppo, pp.away.ppg, pp.home.ppo, pp.home.ppg);
+  // The NHL's own per-game power-play tally (official scorer's call on offsetting and overlapping penalties) wins over our derived one.
+  const ap = official?.away ?? { o: pp.away.ppo, g: pp.away.ppg }, hp = official?.home ?? { o: pp.home.ppo, g: pp.home.ppg };
+  const ppt = ppSeconds(pbp.plays, pbp.awayTeam?.id);
+  row.push(ap.o, ap.g, hp.o, hp.g, ppt.away, ppt.home);
+  // 5v5 shot attempts (the NHL's SAT% basis): situationCode 1551 = both goalies in, five skaters a side.
+  let as5 = 0, hs5 = 0;
+  for (const e of pbp.plays) {
+    if (!ATTEMPTS.has(e.typeDescKey) || e.periodDescriptor?.periodType === 'SO' || String(e.situationCode) !== '1551') continue;
+    if (e.details?.eventOwnerTeamId === pbp.awayTeam?.id) as5++; else if (e.details?.eventOwnerTeamId === pbp.homeTeam?.id) hs5++;
+  }
+  row.push(as5, hs5);
   return { lines, game: row };
+}
+
+/** The NHL's own power-play line per side from a right-rail response: { away: { g, o }, home: { g, o } } (goals, chances), or null. */
+export function officialPowerPlay(rightRail) {
+  const t = rightRail?.teamGameStats?.find((x) => x.category === 'powerPlay');
+  const one = (v) => { const m = /^(\d+)\/(\d+)$/.exec(String(v ?? '')); return m ? { g: +m[1], o: +m[2] } : null; };
+  const away = one(t?.awayValue), home = one(t?.homeValue);
+  return away && home ? { away, home } : null;
 }
 
 export function emptySeason(season, gameType = 2) {

@@ -1,6 +1,6 @@
 // Shared helpers for the box score designs.
 import { rinkSurface, HOME_PLATE } from './rink.js';
-import { mountReplay, loadReplay, replayTitleHtml, shareReplay } from './replay.js';
+import { mountReplay, addGoalOverlay, loadReplay, replayTitleHtml, shareReplay } from './replay.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -251,9 +251,9 @@ export function elapsed(period, time) {
 // Videos play in a lightbox using NHL's public Brightcove embed player (same as the scores page).
 const BRIGHTCOVE_PLAYER = 'https://players.brightcove.net/6415718365001/EXtG1xJ7H_default/index.html';
 
-export function videoButton(id, title, text, cls = 'vid', href = '') {
+export function videoButton(id, title, text, cls = 'vid', href = '', label = '', ov = '') {
   if (!id) return '';
-  return `<a class="${cls}" href="${esc(href || `https://www.nhl.com/video/${id}`)}" data-video-id="${esc(id)}" data-video-title="${esc(title)}" title="${esc(title)}" aria-label="${esc(title)}">${text}</a>`;
+  return `<a class="${cls}" href="${esc(href || `https://www.nhl.com/video/${id}`)}" data-video-id="${esc(id)}" data-video-title="${esc(title)}"${label ? ` data-video-label="${esc(label)}"` : ''}${ov ? (typeof ov === 'string' ? ` data-ov-replay="${esc(ov)}"` : ` data-ov-game="${esc(ov.game)}" data-goal-time="${esc(ov.time)}" data-goal-period="${esc(ov.period)}"`) : ''} title="${esc(title)}" aria-label="${esc(title)}">${text}</a>`;
 }
 
 /**
@@ -271,7 +271,7 @@ export function visualizerButton(url, title, text, cls = 'viz', replay = null) {
 }
 
 export function initVideo(root) {
-  let replayGen = 0, stopReplay = null;
+  let replayGen = 0, stopReplay = null, ovGen = 0, stopOverlay = null;
   const lb = document.querySelector('#lightbox');
   const frame = document.querySelector('#lightbox-frame');
   root.addEventListener('click', (e) => {
@@ -292,7 +292,7 @@ export function initVideo(root) {
     frame.classList.remove('embed'); frame.classList.add('replay');
     frame.innerHTML = '<p class="rp-msg">Loading replay…</p>';
     const head = d.replayHead ? JSON.parse(d.replayHead) : null, ttl = document.querySelector('#lightbox-title');
-    if (head) { ttl.innerHTML = replayTitleHtml(head); ttl.classList.add('rp-title'); } else { ttl.textContent = d.replayTitle ?? 'Goal replay'; ttl.classList.remove('rp-title'); }
+    if (head) { ttl.innerHTML = replayTitleHtml(head); ttl.classList.add('rp-title'); ttl.classList.remove('gl-title'); } else { ttl.textContent = d.replayTitle ?? 'Goal replay'; ttl.classList.remove('rp-title', 'gl-title'); }
     document.querySelector('#lightbox-nhl').href = d.replayFallback || 'https://www.nhl.com';
     let share = lb.querySelector('.lb-share');
     if (!share) { share = document.createElement('button'); share.type = 'button'; share.className = 'lb-share'; share.textContent = 'Share'; lb.querySelector('.lb-head').insertBefore(share, document.querySelector('#lightbox-nhl')); }
@@ -308,19 +308,36 @@ export function initVideo(root) {
     });
   }
   function openLightbox(link) {
-    frame.classList.remove('replay'); document.querySelector('#lightbox-title').classList.remove('rp-title');
+    frame.classList.remove('replay'); document.querySelector('#lightbox-title').classList.remove('rp-title', 'gl-title');
     const sh = lb.querySelector('.lb-share'); if (sh) sh.hidden = true;
     const embed = link.dataset.embedUrl;
     const src = embed || `${BRIGHTCOVE_PLAYER}?videoId=${encodeURIComponent(link.dataset.videoId)}&autoplay=true`;
     frame.innerHTML = `<iframe src="${esc(src)}" title="${esc(link.dataset.videoTitle)}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
     frame.classList.toggle('embed', !!embed);
-    document.querySelector('#lightbox-title').textContent = link.dataset.videoTitle;
+    mountSpriteOverlay(link);
+    const ttl = document.querySelector('#lightbox-title');
+    if (link.dataset.videoLabel) { ttl.innerHTML = link.dataset.videoLabel; ttl.classList.add('gl-title'); } else { ttl.textContent = link.dataset.videoTitle; ttl.classList.remove('gl-title'); }
     document.querySelector('#lightbox-nhl').href = embed || link.getAttribute('href') || `https://www.nhl.com/video/${link.dataset.videoId}`;
     lb.showModal();
   }
+  // The goal's tracking sprite, small in the video's top-left corner (clear of the score bug). NHL's embedded player can't be read or
+  // controlled from here, so the sprite starts when the player loads and the nudge buttons line the two up by eye.
+  function clearOverlay() { stopOverlay?.(); stopOverlay = null; ovGen++; }
+  function mountSpriteOverlay(link) {
+    clearOverlay();
+    if (link.dataset.embedUrl) return;
+    const viz = link.parentElement?.querySelector('[data-replay-id]'); // a goal card's replay button sits next to its video button
+    const replayId = link.dataset.ovReplay || viz?.dataset.replayId;
+    if (!replayId && !link.dataset.ovGame) return;
+    const gen = ++ovGen;
+    addGoalOverlay(lb, frame, { dataset: { ...link.dataset, ...(replayId ? { ovReplay: replayId } : {}) } }, () => gen === ovGen).then((stop) => {
+      if (!stop) return;
+      if (gen !== ovGen || !lb.open) stop(); else stopOverlay = stop;
+    });
+  }
   document.querySelector('#lightbox-close').addEventListener('click', () => lb.close());
   lb.addEventListener('click', (e) => e.target === lb && lb.close());
-  lb.addEventListener('close', () => { replayGen++; stopReplay?.(); stopReplay = null; frame.classList.remove('replay'); frame.innerHTML = ''; });
+  lb.addEventListener('close', () => { clearOverlay(); replayGen++; stopReplay?.(); stopReplay = null; frame.classList.remove('replay'); frame.innerHTML = ''; });
 }
 
 /** Rink outline as SVG markup in rink feet: x -100..100, y -42.5..42.5. Use viewBox "-100 -42.5 200 85". */

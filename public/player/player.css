@@ -429,6 +429,15 @@ body.pc-page { --page: #0a0e17; --ink: #e8edf5; --mute: #8b95a7; --line: #1f2937
 .gl-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: 10px; }
 .gl-foot .pq-note { margin: 0; }
 
+.gl-goal-btn { background: none; border: 0; padding: 1px 6px; border-radius: 3px; background: #1e293b; color: var(--text); font: 700 14px inherit; cursor: pointer; }
+.gl-goal-btn:hover { background: #2a3850; }
+.gl-goal-row td { text-align: left; white-space: normal; background: #0f1623; }
+.gl-goal { padding: 6px 0; border-bottom: 1px solid #1f2937; }
+.gl-goal:last-child { border-bottom: none; }
+.gl-goal-ctx { font: 700 14px "Barlow Condensed", sans-serif; letter-spacing: .02em; text-transform: uppercase; }
+.gl-scored { color: #4ade80; }
+.gl-goal-ast { color: var(--mute); font-size: 12.5px; }
+
 /* Aligned tiles: every tile in a grid row shares value / label / chip rows, so chips and numbers line up across the row */
 @supports (grid-template-rows: subgrid) {
   .pc-grid:not(.di-grid) > .pq-t { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 1px; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; text-align: center; }

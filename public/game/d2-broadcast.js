@@ -2,7 +2,7 @@
 // Inspired by TSN and NHL broadcast score bugs: team-color panels, condensed type, big numbers.
 import { teamLink, esc, logo, teamColors, statusText, statusHtml, prettyDate, skaters, goaliesOf, pct, signed, videoButton, visualizerButton, elapsed, headshot, strengthBadge, decisionLabel, onColor } from './core.js';
 import { iceKey } from './rink.js';
-import { replayHead } from './replay.js';
+import { replayHead, goalLabelHtml } from './replay.js';
 
 /** Shots on goal and shot attempts for one team, for next to the score. */
 export function shotLine(game, side) {
@@ -85,7 +85,7 @@ export function goalCard(game, c, g) {
         </div>
         <div class="b-gc-score">${g.score.away}<i>-</i>${g.score.home}</div>
         <div class="b-gc-acts">${visualizerButton(g.visualizer, `${g.team} · ${g.scorer.name} · Goal visualizer`, '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="12" r="2" fill="currentColor"/><path d="M11 12h6" stroke="currentColor" stroke-width="2" stroke-dasharray="2 2"/></svg>', 'b-viz', g.replay ? { id: g.replay, scorer: g.scorer.id, title: `${g.team} · ${g.scorer.name} · Goal replay`, head: JSON.stringify(replayHead(game, g)), fallback: g.visualizer ?? '', ice: iceKey(game) ?? '', away: game.away.abbrev, home: game.home.abbrev, 'away-color': c.away, 'home-color': c.home, names: JSON.stringify([[g.scorer.id, g.scorer.name], ...g.assists.map((a) => [a.id, `${a.name} (A)`])]), roster: JSON.stringify([...skaters(game, 'away'), ...skaters(game, 'home'), ...goaliesOf(game, 'away'), ...goaliesOf(game, 'home')].map((p) => [p.id, p.name, p.position, p.headshot ?? null])) } : null)}
-        ${videoButton(g.highlightId, `${g.team} · ${g.scorer.name}`, '<span>&#9654;</span>', 'b-play', g.highlight)}</div>
+        ${videoButton(g.highlightId, `${g.team} · ${g.scorer.name}`, '<span>&#9654;</span>', 'b-play', g.highlight, goalLabelHtml(game, g), g.replay ?? '')}</div>
       </article>`;
 }
 

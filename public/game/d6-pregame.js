@@ -91,7 +91,7 @@ function tapeRows(game, pg, src = 'm') {
   return [
     ['Play driving', [
       ['Momentum share', 'share of the push, goals left out', ...m('momShare'), (v) => pct(v, 1)],
-      ['Shot attempt share', 'attempts for out of all attempts', ...m('satShare'), (v) => pct(v, 1)],
+      ['Shot attempt share', 'attempts for out of all attempts, all situations (NHL.com SAT% is 5v5 only, so it differs)', ...m('satShare'), (v) => pct(v, 1)],
       ['Shot attempts a game', '', ...m('satPg'), (v) => v.toFixed(1)],
       ['Attempts allowed a game', 'fewer is better', ...m('satAgPg'), (v) => v.toFixed(1), true],
     ]],

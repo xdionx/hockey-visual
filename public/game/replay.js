@@ -2,6 +2,7 @@
 // Data comes from the Worker (/replay/<gameId>/<eventId>.json, see slimTracking in worker/index.js). If it can't load,
 // the lightbox says so and offers NHL.com's own visualizer instead.
 import { LIVE_API } from '../config.js';
+import { getData } from '../data.js';
 
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -275,7 +276,17 @@ export function mountReplay(host, data, opts) {
   const labels = opts.names ?? []; // [[playerId, label]] scorer first, then assists (first assist = primary)
   const scorer = keyOfPlayer(players, opts.scorerId);
   const roster = new Map((opts.roster ?? []).map((r) => [Number(r[0]), r]));
-  const colorOf = (team) => opts.colors?.[team] ?? '#555';
+  // The rink and the panels are light, with white numbers on the dots and white header text: a pale team color
+  // (Utah white, light blue) is darkened until white reads on it.
+  const darkenForWhite = (c) => {
+    const m = /^#([0-9a-f]{6})$/i.exec(String(c ?? ''));
+    if (!m) return c ?? '#555';
+    let v = [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16));
+    const lum = (a) => a.map((x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }).reduce((t, x, i) => t + x * [0.2126, 0.7152, 0.0722][i], 0);
+    for (let i = 0; i < 40 && 1.05 / (lum(v) + 0.05) < 3.5; i++) v = v.map((x) => x * 0.93);
+    return `#${v.map((x) => Math.round(x).toString(16).padStart(2, '0')).join('')}`;
+  };
+  const colorOf = (team) => darkenForWhite(opts.colors?.[team] ?? '#555');
   // On-ice lists: both teams as they stood when the goal went in, the team on the left of the rink at the left.
   const assistKeys = labels.slice(1).map((l) => keyOfPlayer(players, l[0]));
   const role = new Map([[scorer, 'G'], ...assistKeys.map((k, i) => [k, 'A' + (i + 1)])]);
@@ -404,7 +415,7 @@ export function mountReplay(host, data, opts) {
       const X = px(p.x), Y = py(p.y);
       ctx.globalAlpha = p.a;
       if (key === scorer) { ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(X, Y, 25, 0, 7); ctx.stroke(); }
-      ctx.fillStyle = opts.colors?.[info[0]] ?? '#555'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
+      ctx.fillStyle = colorOf(info[0]); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(X, Y, 20, 0, 7); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#fff'; ctx.font = 'bold 20px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(String(info[1] ?? ''), X, Y + 1);
@@ -450,5 +461,114 @@ export function mountReplay(host, data, opts) {
     prev = performance.now();
   });
   raf = requestAnimationFrame((t) => { prev = t; loop(t); });
-  return () => { dead = true; cancelAnimationFrame(raf); };
+  const stop = () => { dead = true; cancelAnimationFrame(raf); };
+  // Handle for the video overlay (see initVideo): drive the sprite from outside, in frames.
+  const setPlaying = (on) => { playing = on; play.innerHTML = on ? '&#10074;&#10074;' : '&#9654;'; play.setAttribute('aria-label', on ? 'Pause' : 'Play'); prev = performance.now(); };
+  return Object.assign(stop, {
+    seek: (f) => { pos = Math.max(0, Math.min(frames.length - 1, f)); prev = performance.now(); },
+    setPlaying, isPlaying: () => playing, position: () => pos, goalFrame,
+  });
+}
+
+/**
+ * The goal's sprite small in the top-left corner of a video lightbox (clear of the score bug), with a bar under the video.
+ * NHL's embedded player can't be read or controlled from here, so the sprite starts when the player loads and the nudge buttons line the two up by eye.
+ * `lb` is the <dialog>, `frame` the element holding the iframe. Returns a function that removes the overlay.
+ */
+export function mountVideoOverlay(lb, frame, data, opts) {
+  frame.classList.add('has-ov');
+  const box = document.createElement('div'); box.className = 'lb-ov rp-ov'; frame.appendChild(box);
+  const ctl = mountReplay(box, data, { ...opts, head: null });
+  const bar = document.createElement('div'); bar.className = 'lb-ov-bar';
+  const k = (key) => `<kbd>${key}</kbd>`;
+  bar.innerHTML = `<span>Sprite</span><button type="button" data-n="-5">&minus;0.5s ${k('-')}</button><button type="button" data-n="5">+0.5s ${k('+')}</button><output class="lb-ov-off"></output><button type="button" data-a="play"><span class="t">Pause</span> ${k(']')}</button><button type="button" data-a="restart">Restart both ${k('R')}</button><button type="button" data-a="corner" title="Move the sprite: 1 upper left, 2 upper right, 3 lower left, 4 lower right, backtick cycles">Corner ${k('1-4 \u0060')}</button><button type="button" data-a="show">Hide</button>`;
+  lb.appendChild(bar); lb.classList.add('has-ovbar'); // the dialog is sized to leave room for the bar, so it is always in view
+  const playLabel = bar.querySelector('[data-a=play] .t'), offOut = bar.querySelector('.lb-ov-off');
+  // The nudges add up to an offset (in frames) that is kept: it is where the sprite starts after every restart of this clip.
+  // Saved per clip (by its replay id), since each clip starts at a different point in the play.
+  const KEY = 'hv-ov-offsets';
+  const saved = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } };
+  let offset = Number(saved()[opts.clipKey]) || 0, timer = 0;
+  const showOffset = () => { offOut.textContent = offset ? `${offset > 0 ? '+' : '\u2212'}${(Math.abs(offset) / FPS).toFixed(1)}s` : ''; };
+  const begin = () => { // a negative offset holds the sprite at the start for that long
+    clearTimeout(timer);
+    ctl.seek(Math.max(0, offset));
+    if (offset >= 0) { ctl.setPlaying(true); playLabel.textContent = 'Pause'; }
+    else { ctl.setPlaying(false); timer = setTimeout(() => { ctl.setPlaying(true); playLabel.textContent = 'Pause'; }, -offset / FPS * 1000); }
+  };
+  showOffset();
+  // Which corner the sprite sits in (1 upper left, 2 upper right, 3 lower left, 4 lower right); kept for next time.
+  const CORNER = 'hv-ov-corner';
+  const setCorner = (n) => { box.dataset.corner = n; localStorage.setItem(CORNER, String(n)); };
+  setCorner(Number(localStorage.getItem(CORNER)) >= 1 && Number(localStorage.getItem(CORNER)) <= 4 ? Number(localStorage.getItem(CORNER)) : 1);
+  const act = {
+    corner: () => setCorner(Number(box.dataset.corner) % 4 + 1),
+    nudge: (n) => { offset += n; localStorage.setItem(KEY, JSON.stringify({ ...saved(), [opts.clipKey]: offset })); showOffset(); ctl.seek(ctl.position() + n); },
+    play: () => { ctl.setPlaying(!ctl.isPlaying()); playLabel.textContent = ctl.isPlaying() ? 'Pause' : 'Play'; },
+    show: () => { box.hidden = !box.hidden; showBtn.textContent = box.hidden ? 'Show' : 'Hide'; },
+    restart: () => { // reloading the player restarts the clip; the sprite goes back to its start with it
+      const f = frame.querySelector('iframe'); if (f) f.src = f.src;
+      clearTimeout(timer); ctl.seek(0); ctl.setPlaying(false);
+      f?.addEventListener('load', begin, { once: true });
+    },
+  };
+  const showBtn = bar.querySelector('[data-a=show]');
+  bar.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.n) act.nudge(Number(b.dataset.n)); else act[b.dataset.a]?.();
+  });
+  // Hotkeys work while the page has focus; once you click inside the video, its player has the keyboard until you click back outside it.
+  const keys = { '+': () => act.nudge(5), '=': () => act.nudge(5), '-': () => act.nudge(-5), r: act.restart, ']': act.play, 1: () => setCorner(1), 2: () => setCorner(2), 3: () => setCorner(3), 4: () => setCorner(4), '`': act.corner };
+  const onKey = (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input, select, textarea')) return;
+    const fn = keys[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+    if (fn) { e.preventDefault(); fn(); }
+  };
+  document.addEventListener('keydown', onKey);
+  frame.querySelector('iframe')?.addEventListener('load', begin, { once: true });
+  ctl.seek(0);
+  return () => { document.removeEventListener('keydown', onKey); clearTimeout(timer); ctl(); bar.remove(); lb.classList.remove('has-ovbar'); box.remove(); frame.classList.remove('has-ov'); };
+}
+
+/**
+ * The video lightbox's title for one goal, as HTML (g is an entry of game.scoring): the scoring team's logo, the scorer and team in bold caps,
+ * then the score with the scoring team bold, the period and time, and the assists.
+ */
+export function goalLabelHtml(game, g) {
+  const side = game.away.abbrev === g.team ? 'away' : 'home', score = g.score ?? {};
+  const withTotal = (name, n) => (n != null ? `${name} (${n})` : name);
+  const sc = (s) => `${s === side ? '<b>' : ''}${esc(game[s].abbrev)} ${esc(score[s])}${s === side ? '</b>' : ''}`;
+  const per = g.period === 'SO' ? 'SO' : g.period === 'OT' ? 'OT' : /^\d+$/.test(String(g.period)) ? `P${g.period}` : esc(g.period ?? '');
+  const darkSrc = game[side].darkLogo ?? game[side].logo?.replace('_light.', '_dark.'); // the lightbox title is on black
+  const logo = darkSrc ? `<img class="gl-logo" src="${esc(darkSrc)}" alt="" onerror="this.remove()">` : '';
+  const ast = g.assists?.length ? g.assists.map((a) => esc(withTotal(a.name, a.assistsToDate))).join(', ') : 'Unassisted';
+  return `<span class="gl-t1">${logo}<b>${esc(withTotal(g.scorer.name, g.scorer.goalsToDate))} \u2014 ${esc(g.team)}</b></span><span class="gl-t2">${sc('away')} \u2013 ${sc('home')} \u00b7 ${per}${g.period === 'SO' ? '' : `, ${esc(g.time)}`} \u00b7 ${ast}</span>`;
+}
+
+/**
+ * The sprite overlay for a video link that carries data-ov-replay="<gameId>/<eventId>" (and, as a fallback to find the goal, data-goal-time/team/period).
+ * Loads the game and the tracking, then calls mountVideoOverlay. Resolves to its remove function, or null when the overlay isn't available (the video plays as before).
+ * `isCurrent()` says whether this video is still the one showing, so a slow load doesn't draw over the next goal.
+ */
+export async function addGoalOverlay(lb, frame, link, isCurrent) {
+  const d = link.dataset, gameId = d.ovGame || d.ovReplay?.split('/')[0];
+  if (!gameId) return null;
+  try {
+    const game = await getData(`games/${gameId}.json`);
+    if (!isCurrent() || !lb.open) return null;
+    const goals = game?.scoring ?? [];
+    const clock = (t) => String(t ?? '').replace(/^0/, '');
+    const g = (d.ovReplay && goals.find((x) => x.replay === d.ovReplay)) || goals.find((x) => clock(x.time) === clock(d.goalTime) && String(x.period) === String(d.goalPeriod) && (!d.goalTeam || x.team === d.goalTeam));
+    if (!g) return null;
+    if (!d.videoLabel) { // a clip button that came without a label (player cards): the title is built from the game itself
+      const ttl = lb.querySelector('#lightbox-title');
+      if (ttl) { ttl.innerHTML = goalLabelHtml(game, g); ttl.classList.add('gl-title'); }
+    }
+    const replayId = d.ovReplay || g.replay;
+    if (!replayId) return null;
+    const data = await loadReplay(replayId);
+    if (!isCurrent() || !lb.open) return null;
+    const c = (await import('./core.js')).teamColors(game, { dark: true }), { iceKey } = await import('./rink.js');
+    return mountVideoOverlay(lb, frame, data, { clipKey: replayId, ice: iceKey(game), scorerId: g.scorer.id, colors: { [game.away.abbrev]: c.away, [game.home.abbrev]: c.home }, names: [[g.scorer.id, g.scorer.name], ...g.assists.map((a) => [a.id, `${a.name} (A)`])] });
+  } catch { return null; }
 }

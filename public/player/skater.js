@@ -184,7 +184,7 @@ function stripSection(card) {
 }
 
 // ── clips ──
-const clipRow = (c) => `<li><span class="sk-clip-d">${day(c.date)}</span> ${c.home ? 'vs' : '@'} ${esc(c.opp)} <span class="sk-tag">${c.kind}</span> <span class="sk-clip-t">${esc(c.period)} ${esc(c.time)}${c.tags?.length ? ` · ${esc(c.tags.join(' '))}` : ''}${c.kind === 'G' ? '' : ` · goal by ${esc(c.scorer)}`}</span> ${c.id ? videoButton(c.id, `${c.kind === 'G' ? 'Goal' : 'Assist'}: ${c.scorer}, ${day(c.date)} ${c.home ? 'vs' : '@'} ${c.opp}`, '▶ Watch') : c.href ? `<a class="sk-watch" href="${esc(c.href)}" target="_blank" rel="noopener">▶ Watch</a>` : ''}</li>`;
+const clipRow = (c) => `<li><span class="sk-clip-d">${day(c.date)}</span> ${c.home ? 'vs' : '@'} ${esc(c.opp)} <span class="sk-tag">${c.kind}</span> <span class="sk-clip-t">${esc(c.period)} ${esc(c.time)}${c.tags?.length ? ` · ${esc(c.tags.join(' '))}` : ''}${c.kind === 'G' ? '' : ` · goal by ${esc(c.scorer)}`}</span> ${c.id ? videoButton(c.id, `${c.kind === 'G' ? 'Goal' : 'Assist'}: ${c.scorer}, ${day(c.date)} ${c.home ? 'vs' : '@'} ${c.opp}`, '▶ Watch', 'vid', '', '', { game: c.gid, time: c.time, period: c.period }) : c.href ? `<a class="sk-watch" href="${esc(c.href)}" target="_blank" rel="noopener">▶ Watch</a>` : ''}</li>`;
 export function clipsHtml(clips, tab, all, seasonLabel, seasons = [], season = '') {
   if (!clips) return `${seasonSelect(seasons, season)}${wait()}`;
   const list = clips.filter((c) => (tab === 'all' ? true : tab === 'g' ? c.kind === 'G' : c.kind !== 'G')).slice().reverse();
@@ -210,7 +210,7 @@ export async function loadSeasonClips(p, season, gameType = 2) {
       for (const s of game.scoring ?? []) {
         const goal = s.scorer?.id === p.id;
         if (!goal && !(s.assists ?? []).some((x) => x.id === p.id)) continue;
-        out.push({ ...g, n: g.id, date: game.gameDate ?? g.date, kind: goal ? 'G' : (s.assists[0].id === p.id ? 'A1' : 'A2'), period: s.period, time: s.time, tags: s.tags, scorer: s.scorer?.fullName, id: s.highlightId, href: s.highlight });
+        out.push({ ...g, gid: g.id, n: g.id, date: game.gameDate ?? g.date, kind: goal ? 'G' : (s.assists[0].id === p.id ? 'A1' : 'A2'), period: s.period, time: s.time, tags: s.tags, scorer: s.scorer?.fullName, id: s.highlightId, href: s.highlight });
       }
     }
   };
@@ -245,7 +245,7 @@ export async function loadClips(p, games) {
   for (const g of games) {
     const { log, ...row } = g;
     for (const sh of log?.shots ?? []) shots.push({ gid: g.id, x: sh.x, y: sh.y, kind: sh.kind, type: sh.type, plate: sh.plate, opp: g.opp, home: g.home, date: g.date, period: sh.period, time: sh.time });
-    for (const c of log?.clips ?? []) out.push({ ...row, kind: c.kind, period: c.period, time: c.time, tags: c.tags, scorer: c.scorer, id: c.hid, href: c.href });
+    for (const c of log?.clips ?? []) out.push({ ...row, gid: g.id, kind: c.kind, period: c.period, time: c.time, tags: c.tags, scorer: c.scorer, id: c.hid, href: c.href });
   }
   out.shots = shots;
   return out.sort((a, b) => (a.date ?? '').localeCompare(b.date ?? '') || a.n - b.n || a.time.localeCompare(b.time));

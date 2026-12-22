@@ -3,10 +3,10 @@
 // game ids, then data/games/<id>.json for each (same files the box score page uses) and builds
 // the page from src/lastNight.js.
 import { getData, getStatic, later, cancelLater } from '../data.js';
-import { teamLink, teamColors, logo, headshot, esc, prettyDate, ratingColor, allSkaters, allGoalies, videoButton, visualizerButton, decisionLabel } from '../game/core.js';
-import { playerRow, ratingBadge } from '../game/d5-scorecards.js';
+import { teamLink, teamColors, logo, headshot, esc, prettyDate, ratingColor, allSkaters, allGoalies, byRating, videoButton, visualizerButton, decisionLabel } from '../game/core.js';
+import { playerRow, ratingBadge, skaterCard, goalieCard, shareBtn } from '../game/d5-scorecards.js';
 import { iceKey } from '../game/rink.js';
-import { loadReplay, mountReplay, replayHead } from '../game/replay.js';
+import { loadReplay, mountReplay, replayHead, addGoalOverlay, goalLabelHtml } from '../game/replay.js';
 import { buildLastNight } from '../src/lastNight.js';
 
 const $ = (s) => document.querySelector(s);
@@ -36,16 +36,32 @@ function setTitle(iso) {
 
 const POS_LABEL = { F: 'Forwards', D: 'Defense', G: 'Goalies' };
 
+/** Scale for the breakdown bar, shared by every skater card built on this page. */
+function skaterScale(game) {
+  return Math.max(1.5, ...allSkaters(game).map((x) => Object.values(x.gameScoreParts).reduce((a, v) => a + Math.max(0, v), 0)), ...allSkaters(game).map((x) => -Object.values(x.gameScoreParts).reduce((a, v) => a + Math.min(0, v), 0))) * 1.05;
+}
+
+/** Top 3 of the night: a bigger version of the box score's own player row, expandable into the same full
+ * scorecard (skaterCard/goalieCard), with our own box score link next to Share. */
 function heroCard(p, i) {
-  const line = p.pos === 'G'
+  const game = gameOf(p);
+  const c = teamColors(game);
+  const g = p.pos === 'G';
+  const line = g
     ? `${esc(p.gameLabel)} · ${p.goalsAgainst} GA, ${p.savePct != null ? (p.savePct * 100).toFixed(1) : '—'} SV%`
-    : `${esc(p.gameLabel)} · ${p.goals}G ${p.assists}A`;
-  return `<div class="ln-hero-card${i === 0 ? ' top1' : ''}" style="--team:${teamColors(gameOf(p))[p.side]}">
-    ${i === 0 ? '<span class="ln-star">&#9733;</span>' : ''}
-    ${headshot(p, 'ln-head')}
-    <div class="ln-info"><div class="ln-name">${esc(p.fullName)}</div><div class="ln-line">${line}</div></div>
-    ${ratingBadge(p.rating, true)}
-  </div>`;
+    : `${esc(p.gameLabel)} · ${p.goals}G ${p.assists}A - ${p.points}P`;
+  const detail = g ? goalieCard(p, c, game) : skaterCard(game, p, c, skaterScale(game));
+  const boxLink = `<a class="ln-box-link" href="game.html?id=${p.gameId}">Box score &rarr;</a>`;
+  return `<details class="ln-hero-card${i === 0 ? ' top1' : ''}" style="--team:${c[p.side]}">
+    <summary>
+      ${i === 0 ? '<span class="ln-star">&#9733;</span>' : ''}
+      ${headshot(p, 'ln-head')}
+      <div class="ln-info"><div class="ln-name">${esc(p.fullName)}</div><div class="ln-line">${line}</div></div>
+      ${ratingBadge(p.rating, true)}
+      <span class="pr-chev" aria-hidden="true"></span>
+    </summary>
+    <div class="pr-detail"><div class="pr-share">${boxLink}${shareBtn(p)}</div>${detail}</div>
+  </details>`;
 }
 
 // Keep a lookup from player row back to its full game object (needed for team colors and the expand card).
@@ -65,8 +81,10 @@ function statLine(p) {
 function posRow(p, rank) {
   const game = gameOf(p);
   const c = teamColors(game);
-  const scale = Math.max(1.5, ...allSkaters(game).map((x) => Object.values(x.gameScoreParts).reduce((a, v) => a + Math.max(0, v), 0)), ...allSkaters(game).map((x) => -Object.values(x.gameScoreParts).reduce((a, v) => a + Math.min(0, v), 0))) * 1.05;
-  return playerRow(game, p, c, scale, rank);
+  // playerRow is shared with the box score page itself, so add our own link to it there rather than
+  // changing the shared component (which would be self-referential on that page).
+  const boxLink = `<a class="ln-box-link" href="game.html?id=${p.gameId}">Box score &rarr;</a>`;
+  return playerRow(game, p, c, skaterScale(game), rank).replace('<div class="pr-share">', `<div class="pr-share">${boxLink}`);
 }
 
 function positionColumn(pos, group) {
@@ -83,7 +101,9 @@ function positionColumn(pos, group) {
 function iceRow(p) {
   const mm = String(Math.floor((p.toiSeconds ?? 0) / 60)).padStart(2, '0');
   const ss = String((p.toiSeconds ?? 0) % 60).padStart(2, '0');
-  return `<div class="ln-ice-row">${headshot(p, 'ln-ice-head')}<div class="ln-info"><div class="ln-name">${esc(p.fullName)}</div><div class="ln-line">${esc(p.gameLabel)}</div></div><span class="ln-toi">${mm}:${ss}</span></div>`;
+  const game = gameOf(p);
+  const team = game ? (p.side === 'away' ? game.away : game.home) : { abbrev: p.team };
+  return `<a class="ln-ice-row" href="game.html?id=${p.gameId}">${headshot(p, 'ln-ice-head')}<div class="ln-info"><div class="ln-name">${logo(team, 'ln-ice-logo', true)}${esc(p.fullName)}</div><div class="ln-line">${esc(p.gameLabel)}</div></div><span class="ln-toi">${mm}:${ss}</span></a>`;
 }
 
 function goalActs(game, g) {
@@ -96,19 +116,203 @@ function goalActs(game, g) {
     names: JSON.stringify([[g.scorer.id, g.scorer.name], ...g.assists.map((a) => [a.id, `${a.name} (A)`])]),
     roster: JSON.stringify([...allSkaters(game), ...allGoalies(game)].map((p) => [p.id, p.name ?? p.fullName, p.position, p.headshot ?? null])),
   } : null;
-  return `<div class="goal-acts">${visualizerButton(g.visualizer, `${title} · Goal visualizer`, '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="12" r="2" fill="currentColor"/><path d="M11 12h6" stroke="currentColor" stroke-width="2" stroke-dasharray="2 2"/></svg>', 'goal-viz', replayPayload)}${videoButton(g.highlightId, title, '&#9654;', 'goal-play', g.highlight)}</div>`;
+  return `<div class="goal-acts">${visualizerButton(g.visualizer, `${title} · Goal visualizer`, '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="12" r="2" fill="currentColor"/><path d="M11 12h6" stroke="currentColor" stroke-width="2" stroke-dasharray="2 2"/></svg>', 'goal-viz', replayPayload)}${videoButton(g.highlightId, title, '&#9654;', 'goal-play', g.highlight, goalLabelHtml(game, g), g.replay ?? '')}</div>`;
+}
+
+/** The scorer line (team logo, "Name (N)" [tag]) and context line (score, period/time, assists) shared by the
+ * goal row and, in short form, the lightbox's goal playlist. */
+function goalWhoHtml(g, tags) {
+  const game = gameById.get(g.gameId);
+  const team = game ? (g.side === 'away' ? game.away : game.home) : { abbrev: g.team };
+  return `${logo(team, 'goal-team-logo', true)}${esc(g.scorer.fullName)}${g.scorer.goalsToDate != null ? ` (${g.scorer.goalsToDate})` : ''}${tags?.length ? ` <span class="goal-tag">${tags.join(' ')}</span>` : ''}`;
+}
+function goalCtxHtml(g) {
+  const away = `${esc(g.scoreAfter.away.abbrev)} ${g.scoreAfter.away.score}`;
+  const home = `${g.scoreAfter.home.score} ${esc(g.scoreAfter.home.abbrev)}`;
+  const score = g.side === 'away' ? `<b class="goal-scored">${away}</b>–${home}` : `${away}–<b class="goal-scored">${home}</b>`;
+  return `${score} · ${g.period === 'SO' ? 'Shootout' : `${g.period === 'OT' ? 'OT' : `P${g.period}`}, ${esc(g.time)}`} · ${g.assists.length ? esc(g.assists.map((a) => `${a.name}${a.assistsToDate != null ? ` (${a.assistsToDate})` : ''}`).join(', ')) : 'unassisted'}`;
 }
 
 function goalRow(g) {
   const game = gameById.get(g.gameId);
   const tags = [...(g.gwg ? ['GWG'] : []), ...(g.period === 'SO' ? ['SO'] : g.period === 'OT' ? ['OT'] : [])];
   return `<div class="goal-row" data-team="${esc(g.team)}" data-gwg="${g.gwg ? '1' : ''}" data-ot="${g.period === 'SO' || g.period === 'OT' ? '1' : ''}">
-    <div class="goal-thumb"></div>
-    <div class="goal-info"><div class="who">${esc(g.scorer.fullName)}${g.scorer.goalsToDate != null ? ` (${g.scorer.goalsToDate})` : ''} — ${esc(g.team)}${tags.length ? ` <span class="goal-tag">${tags.join(' ')}</span>` : ''}</div>
-    <div class="ctx">${esc(g.gameLabel)} · ${g.period === 'SO' ? 'Shootout' : `${g.period === 'OT' ? 'OT' : `P${g.period}`}, ${esc(g.time)}`} · ${g.assists.length ? esc(g.assists.map((a) => a.name).join(', ')) : 'unassisted'}</div></div>
+    <div class="goal-info"><div class="who">${goalWhoHtml(g, tags)}</div>
+    <div class="ctx">${goalCtxHtml(g)}</div></div>
     ${goalActs(game, g)}
   </div>`;
 }
+
+/** Game-group header ("PHI @ BOS"), shared by the goal list and the lightbox playlist: both teams' logos,
+ * each side shaded in that team's own color, with the @ matching the home team. */
+function gameHeaderHtml(game) {
+  if (!game) return '';
+  return `<div class="goal-game-h">
+    <span class="ggh-side ggh-away">${logo(game.away, 'ggh-logo', true)}${esc(game.away.abbrev)}</span>
+    <span class="ggh-at" aria-hidden="true">@</span>
+    <span class="ggh-side ggh-home">${esc(game.home.abbrev)}${logo(game.home, 'ggh-logo', true)}</span>
+  </div>`;
+}
+
+// ---- "Goals from last night" filters: by team, by favorite teams (shared with the Scores page's own
+// favorites, read-only here), or a player type-ahead that swaps the list for just that player's night. ----
+const FAV_KEY = 'favTeams';
+const getFavTeams = () => { try { return new Set(JSON.parse(localStorage.getItem(FAV_KEY) || '[]')); } catch { return new Set(); } };
+let goalFilter = { team: '', favOnly: false };
+let goalPlayerSel = null;
+
+function teamsInGoals(model) {
+  const byAbbrev = new Map();
+  for (const game of model.games) { byAbbrev.set(game.away.abbrev, game.away); byAbbrev.set(game.home.abbrev, game.home); }
+  return [...byAbbrev.values()].sort((a, b) => a.abbrev.localeCompare(b.abbrev));
+}
+
+function filteredGoals(model) {
+  if (!goalFilter.team && !goalFilter.favOnly) return model.goals;
+  const fav = goalFilter.favOnly ? getFavTeams() : null;
+  return model.goals.filter((g) => {
+    const game = gameById.get(g.gameId);
+    if (!game) return false;
+    if (goalFilter.team) return game.away.abbrev === goalFilter.team || game.home.abbrev === goalFilter.team;
+    return fav.has(game.away.abbrev) || fav.has(game.home.abbrev);
+  });
+}
+
+/** Every scorer/assister of the night, tallied, for the player type-ahead. */
+function playerIndex(model) {
+  const map = new Map();
+  for (const g of model.goals) {
+    if (!map.has(g.scorer.id)) map.set(g.scorer.id, { id: g.scorer.id, name: g.scorer.fullName, goals: 0, assists: 0 });
+    map.get(g.scorer.id).goals++;
+    for (const a of g.assists) {
+      if (!map.has(a.id)) map.set(a.id, { id: a.id, name: a.name, goals: 0, assists: 0 });
+      map.get(a.id).assists++;
+    }
+  }
+  return map;
+}
+
+function playerGoalEvents(model, player) {
+  const events = [];
+  for (const g of model.goals) {
+    if (g.scorer.id === player.id) events.push({ type: 'goal', g });
+    const a = g.assists.find((x) => x.id === player.id);
+    if (a) events.push({ type: 'assist', g });
+  }
+  return events;
+}
+
+function playerResultHtml(model, player) {
+  const events = playerGoalEvents(model, player);
+  const last = events[events.length - 1]?.g;
+  const game = last ? gameById.get(last.gameId) : null;
+  const team = game ? (last.side === 'away' ? game.away : game.home) : { abbrev: '' };
+  const lines = events.map((e) => `<div class="gf-line">${e.type === 'goal' ? 'Goal' : `Assist on ${esc(e.g.scorer.fullName)}`}: ${goalCtxHtml(e.g)}</div>`).join('');
+  return `<div class="gf-player-result">
+    <h3>${logo(team, 'ggh-logo', true)} ${esc(player.name)} &mdash; last night <button type="button" id="gfClearPlayer" class="gf-clear">&times; clear</button></h3>
+    ${lines || '<p class="ln-empty">No goals or assists last night.</p>'}
+  </div>`;
+}
+
+function goalFilterBarHtml(model) {
+  const teams = teamsInGoals(model);
+  const favSet = getFavTeams();
+  return `<div class="goal-filters">
+    <select id="gfTeam" class="gf-select">
+      <option value="">All teams</option>
+      ${teams.map((t) => `<option value="${esc(t.abbrev)}"${goalFilter.team === t.abbrev ? ' selected' : ''}>${esc(t.abbrev)}</option>`).join('')}
+    </select>
+    <button type="button" id="gfFav" class="gf-fav${goalFilter.favOnly ? ' on' : ''}"${favSet.size ? '' : ' disabled title="Star a team on the Scores page to use this"'}><span class="star">${goalFilter.favOnly ? '&#9733;' : '&#9734;'}</span> Favorites</button>
+    <div class="gf-search-wrap">
+      <input type="text" id="gfSearch" class="gf-search" placeholder="Find a player&hellip;" autocomplete="off" value="${goalPlayerSel ? esc(goalPlayerSel.name) : ''}">
+      <div id="gfDropdown" class="gf-dropdown" hidden></div>
+    </div>
+  </div>`;
+}
+
+function goalsSectionHtml(model) {
+  const goals = goalPlayerSel ? [] : filteredGoals(model);
+  const goalsShown = goals.slice(0, GOALS_SHOWN);
+  return `
+    <div class="sec-h"><h2>Goals from last night <small>&middot; ${model.goals.length} goals, ${model.games.length} games</small></h2>${model.goals.length ? '<button type="button" id="playAll" class="playall">&#9654; Play all</button>' : ''}</div>
+    ${goalFilterBarHtml(model)}
+    ${goalPlayerSel ? playerResultHtml(model, goalPlayerSel) : ''}
+    <div id="goalsList">${goalPlayerSel ? '' : (goalsShown.length ? renderGoalRows(goalsShown) : '<p class="ln-empty">No goals match these filters.</p>')}</div>
+    ${!goalPlayerSel && goals.length > GOALS_SHOWN ? `<button type="button" id="showAllGoals" class="ln-showall">Show all ${goals.length} goals &rarr;</button>` : ''}
+  `;
+}
+
+function refreshGoalsSection(model) {
+  $('#goalsSec').innerHTML = goalsSectionHtml(model);
+  wireGoalsSection(model);
+}
+
+function wireGoalsSection(model) {
+  const sec = $('#goalsSec');
+  sec.querySelector('#gfTeam')?.addEventListener('change', (e) => {
+    goalFilter = { team: e.target.value, favOnly: false };
+    goalPlayerSel = null;
+    refreshGoalsSection(model);
+  });
+  sec.querySelector('#gfFav')?.addEventListener('click', (e) => {
+    if (e.currentTarget.disabled) return;
+    goalFilter = { team: '', favOnly: !goalFilter.favOnly };
+    goalPlayerSel = null;
+    refreshGoalsSection(model);
+  });
+  const search = sec.querySelector('#gfSearch');
+  const dd = sec.querySelector('#gfDropdown');
+  search?.addEventListener('input', () => {
+    const q = search.value.trim().toLowerCase();
+    if (!q) { dd.hidden = true; dd.innerHTML = ''; if (goalPlayerSel) { goalPlayerSel = null; refreshGoalsSection(model); } return; }
+    const matches = [...playerIndex(model).values()].filter((p) => p.name.toLowerCase().includes(q)).slice(0, 6);
+    dd.hidden = !matches.length;
+    dd.innerHTML = matches.map((p) => `<div class="gf-opt" data-id="${p.id}">${esc(p.name)}<small>${p.goals}G ${p.assists}A</small></div>`).join('');
+    dd.querySelectorAll('.gf-opt').forEach((opt) => opt.addEventListener('click', () => {
+      goalPlayerSel = matches.find((p) => p.id === Number(opt.dataset.id));
+      goalFilter = { team: '', favOnly: false };
+      refreshGoalsSection(model);
+    }));
+  });
+  sec.querySelector('#gfClearPlayer')?.addEventListener('click', () => { goalPlayerSel = null; refreshGoalsSection(model); });
+  wireGoalPlaylist(sec);
+  sec.querySelector('#showAllGoals')?.addEventListener('click', (e) => {
+    $('#goalsList').innerHTML = renderGoalRows(filteredGoals(model));
+    wireGoalPlaylist(sec);
+    e.target.remove();
+  });
+}
+
+/** Goal rows with a small heading dividing each game's goals, since allGoals() already groups them by game. */
+function renderGoalRows(goals) {
+  let lastGameId = null;
+  return goals.map((g) => {
+    const header = g.gameId !== lastGameId ? gameHeaderHtml(gameById.get(g.gameId)) : '';
+    lastGameId = g.gameId;
+    return header + goalRow(g);
+  }).join('');
+}
+
+// Player cards reuse the box score's playerRow/skaterCard/goalieCard (Share button included), but that
+// component's own click wiring (mountShare, in d5-scorecards.js) assumes one game for the whole page;
+// here every row can be from a different game, so resolve each click to its own player's own game.
+// Bound once (main itself persists across renders, unlike the elements inside it).
+main.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-share]');
+  if (!b) return;
+  e.preventDefault();
+  b.disabled = true;
+  try {
+    const id = Number(b.dataset.share);
+    const game = [...gameById.values()].find((g) => [...allSkaters(g), ...allGoalies(g)].some((x) => x.id === id));
+    if (!game) return;
+    const ranked = [...allSkaters(game), ...allGoalies(game)].sort(byRating);
+    const p = ranked.find((x) => x.id === id);
+    if (!p) return;
+    const [{ shareCard }, cards] = await Promise.all([import('../share.js'), import('../src/shareCards.js')]);
+    await shareCard(p.position === 'G' ? cards.goalieGameCard(game, p, { ranked }) : cards.skaterGameCard(game, p, { ranked }));
+  } finally { b.disabled = false; }
+});
 
 function statsStrip(stats) {
   const chips = [
@@ -122,12 +326,34 @@ function statsStrip(stats) {
 
 const GOALS_SHOWN = 8;
 
+// Every goal of the night with a video highlight, as detached links (not in the DOM): the one list
+// "Play all" and every goal's own play button step through, whether or not that goal is on screen.
+let nightVideoLinks = [];
+function buildNightVideoLinks(goals) {
+  return goals.filter((g) => g.highlightId).map((g) => {
+    const a = document.createElement('a');
+    a.dataset.videoId = g.highlightId;
+    a.dataset.videoTitle = `${g.team} · ${g.scorer.fullName}`;
+    // So the video lightbox can title the goal and lay the tracking sprite over it (see addGoalOverlay).
+    Object.assign(a.dataset, { ovGame: g.gameId, goalTime: g.time, goalPeriod: g.period, goalTeam: g.team });
+    if (g.replay) a.dataset.ovReplay = g.replay;
+    a.dataset.gameLabel = g.gameLabel;
+    a.dataset.gameId = g.gameId;
+    a.dataset.who = goalWhoHtml(g);
+    a.dataset.ctx = goalCtxHtml(g);
+    a.href = g.highlight || `https://www.nhl.com/video/${g.highlightId}`;
+    return a;
+  });
+}
+
 function render(model) {
   if (!model.games.length) { main.innerHTML = '<p class="msg">No final games on this date yet.</p>'; return; }
+  nightVideoLinks = buildNightVideoLinks(model.goals);
+  goalFilter = { team: '', favOnly: false };
+  goalPlayerSel = null;
   const hero = model.top3.map(heroCard).join('');
   const cols = ['F', 'D', 'G'].map((pos) => positionColumn(pos, model.positions[pos])).join('');
   const ice = model.iceTime;
-  const goalsShown = model.goals.slice(0, GOALS_SHOWN);
   main.innerHTML = `
     <section class="ln-hero"><h2>Top 3 of the night</h2><div class="ln-hero-grid">${hero}</div></section>
     <section class="ln-poscols">${cols}</section>
@@ -135,27 +361,36 @@ function render(model) {
       <div class="sec"><div class="sec-h"><h2>Ice time leaders &middot; Forwards</h2></div>${ice.F.map(iceRow).join('') || '<p class="ln-empty">No data.</p>'}</div>
       <div class="sec"><div class="sec-h"><h2>Ice time leaders &middot; Defense</h2></div>${ice.D.map(iceRow).join('') || '<p class="ln-empty">No data.</p>'}</div>
     </section>
-    <section class="sec">
-      <div class="sec-h"><h2>Goals from last night <small>&middot; ${model.goals.length} goals, ${model.games.length} games</small></h2>${model.goals.length ? '<button type="button" id="playAll" class="playall">&#9654; Play all</button>' : ''}</div>
-      <div id="goalsList">${goalsShown.map(goalRow).join('') || '<p class="ln-empty">No goals.</p>'}</div>
-      ${model.goals.length > GOALS_SHOWN ? `<button type="button" id="showAllGoals" class="ln-showall">Show all ${model.goals.length} goals &rarr;</button>` : ''}
-    </section>
+    <section class="sec" id="goalsSec">${goalsSectionHtml(model)}</section>
     ${statsStrip(model.stats)}
   `;
-  wireGoalPlaylist();
+  wireGoalsSection(model);
   wireViewAll(model);
-  wireShowAllGoals(model.goals);
 }
 
 // ---- Goal video/replay lightbox, with Play all + step through every goal of the night ----
 
 const lightbox = $('#lightbox');
 const lightboxFrame = $('#lightbox-frame');
+const lightboxList = $('#lightbox-list');
 let replayGen = 0, stopReplay = null;
 let lbGoals = [], lbAt = -1;
 
+/** Every goal in the current list, down the right side of the lightbox, to jump straight to — grouped by game, same as the goal list on the page. */
+function renderPlaylist(list, at) {
+  if (!list.length) { lightboxList.hidden = true; lightboxList.innerHTML = ''; return; }
+  lightboxList.hidden = false;
+  let lastGameLabel = null;
+  lightboxList.innerHTML = list.map((el, i) => {
+    const header = el.dataset.gameLabel && el.dataset.gameLabel !== lastGameLabel ? gameHeaderHtml(gameById.get(Number(el.dataset.gameId))) : '';
+    lastGameLabel = el.dataset.gameLabel;
+    return header + `<button type="button" class="lb-item${i === at ? ' on' : ''}" data-i="${i}"><span class="lb-who">${el.dataset.who ?? esc(el.dataset.videoTitle ?? '')}</span><span class="lb-ctx">${el.dataset.ctx ?? ''}</span></button>`;
+  }).join('');
+  lightboxList.querySelectorAll('.lb-item').forEach((btn) => btn.addEventListener('click', () => openAt(list, Number(btn.dataset.i))));
+}
+
 function clearLightbox() { replayGen++; stopReplay?.(); stopReplay = null; lightboxFrame.innerHTML = ''; }
-function resetLightbox() { lightboxFrame.classList.remove('replay'); $('#lightbox-title').classList.remove('rp-title'); }
+function resetLightbox() { lightboxFrame.classList.remove('replay'); $('#lightbox-title').classList.remove('rp-title', 'gl-title'); }
 
 function showLightboxSteps() {
   const steps = $('#lightbox-steps');
@@ -170,10 +405,21 @@ function showLightboxSteps() {
 
 function openVideoLink(link) {
   clearLightbox(); resetLightbox();
-  lightboxFrame.innerHTML = `<iframe src="https://players.brightcove.net/6415718365001/EXtG1xJ7H_default/index.html?videoId=${encodeURIComponent(link.dataset.videoId)}&autoplay=true" title="${esc(link.dataset.videoTitle)}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
-  $('#lightbox-title').textContent = link.dataset.videoTitle;
+  const frame = document.createElement('iframe');
+  frame.src = `https://players.brightcove.net/6415718365001/EXtG1xJ7H_default/index.html?videoId=${encodeURIComponent(link.dataset.videoId)}&autoplay=true`;
+  frame.title = link.dataset.videoTitle;
+  frame.allow = 'autoplay; fullscreen; encrypted-media; picture-in-picture';
+  frame.allowFullscreen = true;
+  lightboxFrame.innerHTML = '';
+  lightboxFrame.appendChild(frame);
+  const ttl = $('#lightbox-title');
+  if (link.dataset.videoLabel) { ttl.innerHTML = link.dataset.videoLabel; ttl.classList.add('gl-title'); } else ttl.textContent = link.dataset.videoTitle;
   $('#lightbox-nhl').href = link.getAttribute('href') || `https://www.nhl.com/video/${link.dataset.videoId}`;
   showLightboxSteps();
+  if (link.dataset.ovReplay || link.dataset.ovGame) { // the goal's tracking sprite over the video
+    const gen = ++replayGen;
+    addGoalOverlay(lightbox, lightboxFrame, link, () => gen === replayGen).then((stop) => { if (stop) { if (gen !== replayGen || !lightbox.open) stop(); else stopReplay = stop; } });
+  }
 }
 
 function openReplayLink(link) {
@@ -198,16 +444,27 @@ function openReplayLink(link) {
 function openAt(list, i) {
   lbGoals = list;
   lbAt = i;
-  const link = list[i];
-  if (link.dataset.replayId) openReplayLink(link); else openVideoLink(link);
+  openVideoLink(list[i]);
+  renderPlaylist(list, i);
 }
 
 function wireGoalPlaylist(container = document) {
-  // One link per goal row, in the order shown on the page: the replay (sprite) link when there is
-  // one, else the plain video link. "Play all" and the lightbox's ‹ › step through this list.
-  const list = [...container.querySelectorAll('.goal-row')].map((row) => row.querySelector('.goal-viz[data-replay-id]') ?? row.querySelector('.goal-play[data-video-id]')).filter(Boolean);
-  container.querySelector('#playAll')?.addEventListener('click', () => { if (list.length) openAt(list, 0); });
-  list.forEach((el, i) => el.addEventListener('click', (e) => { e.preventDefault(); openAt(list, i); }));
+  // The video button always opens here, in the lightbox, playing the video highlight — never a
+  // plain NHL.com redirect. "Play all" and every goal's own play button share one playlist covering
+  // the whole night, in page order, shown down the right side of the lightbox — whether or not the
+  // clicked goal happens to be one of the ones currently on screen.
+  const rows = [...container.querySelectorAll('.goal-row')];
+  rows.forEach((row) => {
+    const play = row.querySelector('.goal-play[data-video-id]');
+    if (play) {
+      const i = nightVideoLinks.findIndex((a) => a.dataset.videoId === play.dataset.videoId);
+      play.addEventListener('click', (e) => { e.preventDefault(); if (i >= 0) openAt(nightVideoLinks, i); });
+    }
+    // The visualizer/replay icon is separate: a single clip, not part of the playlist.
+    const viz = row.querySelector('.goal-viz[data-replay-id]');
+    viz?.addEventListener('click', (e) => { e.preventDefault(); lbGoals = []; lbAt = -1; openReplayLink(viz); renderPlaylist([], -1); });
+  });
+  container.querySelector('#playAll')?.addEventListener('click', () => { if (nightVideoLinks.length) openAt(nightVideoLinks, 0); });
 }
 
 function stepGoal(d) {
@@ -225,16 +482,7 @@ $('#lightbox-close').addEventListener('click', () => lightbox.close());
 lightbox.addEventListener('click', (e) => e.target === lightbox && lightbox.close());
 lightbox.addEventListener('close', clearLightbox);
 
-// ---- "Show all" on the goals list: same rows, no cap, inside the view-all lightbox ----
-function wireShowAllGoals(goals) {
-  $('#showAllGoals')?.addEventListener('click', () => {
-    $('#viewall-title').textContent = `All ${goals.length} goals`;
-    $('#viewall-body').innerHTML = goals.map(goalRow).join('');
-    wireGoalPlaylist($('#viewall-body')); // rebind so clips inside the dialog also play
-    $('#viewall').showModal();
-  });
-}
-
+// ---- "Show all" on the goals list: expands the same list in place on the page, no cap ----
 // ---- "See all" on a position column: full ranked list for that position, sortable, in the view-all lightbox ----
 function wireViewAll(model) {
   document.querySelectorAll('.ln-viewall-btn').forEach((btn) => {
