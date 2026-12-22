@@ -271,11 +271,12 @@ export function deficiencies(total, { last = null, recent = null, defFiles = nul
   const winGames = (ab) => { const mine = list.filter((g) => g.away === ab || g.home === ab).sort((a, b) => a.n - b.n); return last ? mine.slice(-last) : mine; };
   const spRaw = new Map();
   for (const t of base) {
-    const r = { n: 0, ppo: 0, ppg: 0, pko: 0, pkga: 0 };
+    const r = { n: 0, ppo: 0, ppg: 0, pko: 0, pkga: 0, ppt: 0, ppgT: 0, pkt: 0, pkgaT: 0 };
     for (const g of winGames(t.abbrev)) {
       if (g.appo == null || g.hppo == null) continue;
       const away = g.away === t.abbrev;
       r.ppo += away ? g.appo : g.hppo; r.ppg += away ? g.apg : g.hpg; r.pko += away ? g.hppo : g.appo; r.pkga += away ? g.hpg : g.apg; r.n++;
+      if (g.appt != null && g.hppt != null) { r.ppt += away ? g.appt : g.hppt; r.ppgT += away ? g.apg : g.hpg; r.pkt += away ? g.hppt : g.appt; r.pkgaT += away ? g.hpg : g.apg; }
     }
     spRaw.set(t.abbrev, r);
   }
@@ -292,7 +293,7 @@ export function deficiencies(total, { last = null, recent = null, defFiles = nul
   const spRows = lgPp == null ? [] : base.map((t) => {
     const r = spRaw.get(t.abbrev);
     const fo = foBy[t.abbrev];
-    return { abbrev: t.abbrev, n: r.n, ppo: r.ppo, ppg: r.ppg, pko: r.pko, pkga: r.pkga,
+    return { abbrev: t.abbrev, n: r.n, ppo: r.ppo, ppg: r.ppg, pko: r.pko, pkga: r.pkga, ppt: r.ppt, ppgT: r.ppgT, pkt: r.pkt, pkgaT: r.pkgaT,
       pp: r.n ? (r.ppg - lgPp * r.ppo) / r.n : null, pk: r.n ? (lgPp * r.pko - r.pkga) / r.n : null,
       net: r.n ? (r.pko - r.ppo) / r.n : null, taken: r.n ? r.pko / r.n : null, drawn: r.n ? r.ppo / r.n : null,
       fo: fo && fo.w + fo.l ? fo.w / (fo.w + fo.l) : null, foN: fo ? fo.w + fo.l : 0 };
@@ -304,8 +305,8 @@ export function deficiencies(total, { last = null, recent = null, defFiles = nul
     if (!r || !r.n) return null;
     const rank = { pp: rkSp.pp(r.pp), pk: rkSp.pk(r.pk), net: rkNet(-r.net), fo: rkSp.fo(r.fo) };
     return {
-      pp: { key: 'pp', label: 'Power play', value: r.pp, rank: rank.pp, trouble: r.pp <= -0.1 && rank.pp > (2 * n) / 3, opp: r.ppo, goals: r.ppg, rate: r.ppo ? r.ppg / r.ppo : null, league: lgPp },
-      pk: { key: 'pk', label: 'Penalty kill', value: r.pk, rank: rank.pk, trouble: r.pk <= -0.1 && rank.pk > (2 * n) / 3, opp: r.pko, against: r.pkga, rate: r.pko ? 1 - r.pkga / r.pko : null, league: 1 - lgPp },
+      pp: { key: 'pp', label: 'Power play', value: r.pp, rank: rank.pp, trouble: r.pp <= -0.1 && rank.pp > (2 * n) / 3, opp: r.ppo, goals: r.ppg, rate: r.ppo ? r.ppg / r.ppo : null, league: lgPp, secPerGoal: r.ppgT ? r.ppt / r.ppgT : null, secs: r.ppt },
+      pk: { key: 'pk', label: 'Penalty kill', value: r.pk, rank: rank.pk, trouble: r.pk <= -0.1 && rank.pk > (2 * n) / 3, opp: r.pko, against: r.pkga, rate: r.pko ? 1 - r.pkga / r.pko : null, league: 1 - lgPp, secPerGoal: r.pkgaT ? r.pkt / r.pkgaT : null, secs: r.pkt },
       disc: { key: 'disc', label: 'Discipline', value: r.net, rank: rank.net, trouble: r.net >= 0.4 && rank.net > (2 * n) / 3, taken: r.taken, drawn: r.drawn },
       fo: r.fo == null || r.foN < 200 * (last ? 0.2 : 1) ? null : { key: 'fo', label: 'Faceoffs', value: r.fo, rank: rank.fo, trouble: lgFo != null && r.fo <= lgFo - 0.03 && rank.fo > (2 * n) / 3, league: lgFo },
     };
