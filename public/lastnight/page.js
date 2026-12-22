@@ -147,11 +147,10 @@ function goalRow(g) {
  * each side shaded in that team's own color, with the @ matching the home team. */
 function gameHeaderHtml(game) {
   if (!game) return '';
-  const c = teamColors(game, { dark: true });
-  return `<div class="goal-game-h" style="--a:${c.away};--h:${c.home}">
-    <span class="ggh-side ggh-away" style="--c:${c.away}">${logo(game.away, 'ggh-logo')}${esc(game.away.abbrev)}</span>
+  return `<div class="goal-game-h">
+    <span class="ggh-side ggh-away">${logo(game.away, 'ggh-logo')}${esc(game.away.abbrev)}</span>
     <span class="ggh-at" aria-hidden="true">@</span>
-    <span class="ggh-side ggh-home" style="--c:${c.home}">${esc(game.home.abbrev)}${logo(game.home, 'ggh-logo')}</span>
+    <span class="ggh-side ggh-home">${esc(game.home.abbrev)}${logo(game.home, 'ggh-logo')}</span>
   </div>`;
 }
 
