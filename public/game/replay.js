@@ -469,7 +469,7 @@ export function mountVideoOverlay(lb, frame, data, opts) {
   const box = document.createElement('div'); box.className = 'lb-ov rp-ov'; frame.appendChild(box);
   const ctl = mountReplay(box, data, { ...opts, head: null });
   const bar = document.createElement('div'); bar.className = 'lb-ov-bar';
-  bar.innerHTML = '<span>Sprite</span><button type="button" data-n="-5">&minus;0.5s</button><button type="button" data-n="5">+0.5s</button><output class="lb-ov-off"></output><button type="button" data-a="play">Pause</button><button type="button" data-a="restart">Restart both</button><button type="button" data-a="show">Hide</button>';
+  bar.innerHTML = '<span>Sprite</span><button type="button" data-n="-5" title="Hotkey: -">&minus;0.5s</button><button type="button" data-n="5" title="Hotkey: +">+0.5s</button><output class="lb-ov-off"></output><button type="button" data-a="play" title="Hotkey: ]">Pause</button><button type="button" data-a="video" title="Hotkey: [. Then Space pauses the video.">Video</button><button type="button" data-a="restart" title="Hotkey: R">Restart both</button><button type="button" data-a="show">Hide</button>';
   lb.appendChild(bar); lb.classList.add('has-ovbar'); // the dialog is sized to leave room for the bar, so it is always in view
   const playBtn = bar.querySelector('[data-a=play]'), offOut = bar.querySelector('.lb-ov-off');
   // The nudges add up to an offset (in frames) that is kept: it is where the sprite starts after every restart of this clip.
@@ -485,20 +485,34 @@ export function mountVideoOverlay(lb, frame, data, opts) {
     else { ctl.setPlaying(false); timer = setTimeout(() => { ctl.setPlaying(true); playBtn.textContent = 'Pause'; }, -offset / FPS * 1000); }
   };
   showOffset();
-  bar.addEventListener('click', (e) => {
-    const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.n) { offset += Number(b.dataset.n); localStorage.setItem(KEY, JSON.stringify({ ...saved(), [opts.clipKey]: offset })); showOffset(); ctl.seek(ctl.position() + Number(b.dataset.n)); }
-    else if (b.dataset.a === 'play') { ctl.setPlaying(!ctl.isPlaying()); b.textContent = ctl.isPlaying() ? 'Pause' : 'Play'; }
-    else if (b.dataset.a === 'show') { box.hidden = !box.hidden; b.textContent = box.hidden ? 'Show' : 'Hide'; }
-    else { // reloading the player restarts the clip; the sprite goes back to its start with it
+  const act = {
+    nudge: (n) => { offset += n; localStorage.setItem(KEY, JSON.stringify({ ...saved(), [opts.clipKey]: offset })); showOffset(); ctl.seek(ctl.position() + n); },
+    play: () => { ctl.setPlaying(!ctl.isPlaying()); playBtn.textContent = ctl.isPlaying() ? 'Pause' : 'Play'; },
+    show: () => { box.hidden = !box.hidden; showBtn.textContent = box.hidden ? 'Show' : 'Hide'; },
+    restart: () => { // reloading the player restarts the clip; the sprite goes back to its start with it
       const f = frame.querySelector('iframe'); if (f) f.src = f.src;
       clearTimeout(timer); ctl.seek(0); ctl.setPlaying(false);
       f?.addEventListener('load', begin, { once: true });
-    }
+    },
+    // The embedded player can't be paused from here. Focusing it lets Space (or K) pause it, as if it had been clicked.
+    video: () => frame.querySelector('iframe')?.focus(),
+  };
+  const showBtn = bar.querySelector('[data-a=show]');
+  bar.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.n) act.nudge(Number(b.dataset.n)); else act[b.dataset.a]?.();
   });
+  // Hotkeys work while the page has focus; once you click inside the video, its player has the keyboard until you click back outside it.
+  const keys = { '+': () => act.nudge(5), '=': () => act.nudge(5), '-': () => act.nudge(-5), r: act.restart, ']': act.play, '[': act.video };
+  const onKey = (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input, select, textarea')) return;
+    const fn = keys[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+    if (fn) { e.preventDefault(); fn(); }
+  };
+  document.addEventListener('keydown', onKey);
   frame.querySelector('iframe')?.addEventListener('load', begin, { once: true });
   ctl.seek(0);
-  return () => { clearTimeout(timer); ctl(); bar.remove(); lb.classList.remove('has-ovbar'); box.remove(); frame.classList.remove('has-ov'); };
+  return () => { document.removeEventListener('keydown', onKey); clearTimeout(timer); ctl(); bar.remove(); lb.classList.remove('has-ovbar'); box.remove(); frame.classList.remove('has-ov'); };
 }
 
 /**
