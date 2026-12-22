@@ -1,5 +1,6 @@
 // Design 4 "Analytics": shot map, shot-attempt flow and heat-mapped player stats.
 // Inspired by HockeyStats and NHL EDGE style analytics pages.
+import { goalLabelHtml } from './replay.js';
 import { iceKey, ICE_CREDIT } from './rink.js';
 import { spreadMarks } from './markSpread.js';
 import { hero, statBars, stars } from './d2-broadcast.js';
@@ -308,7 +309,7 @@ function goalMark(game, s, color, r, at = null) {
   const scorer = playerIndex(game).get(s.shooterId);
   const g = scoringFor(game, s);
   const title = `${game[s.team].abbrev} · ${scorer?.name ?? 'Goal'} · ${s.period === 'OT' ? 'OT' : `P${s.period}`} ${s.time}`;
-  const open = g?.highlightId ? `data-video-id="${esc(g.highlightId)}" data-video-title="${esc(title)}"` : '';
+  const open = g?.highlightId ? `data-video-id="${esc(g.highlightId)}" data-video-title="${esc(title)}" data-video-label="${esc(goalLabelHtml(game, g))}"${g.replay ? ` data-ov-replay="${esc(g.replay)}"` : ''}` : '';
   const x = at ? at[0] : s.x;
   const y = at ? at[1] : -s.y;
   const num = scorer?.number ?? '';

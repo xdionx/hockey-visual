@@ -1,59 +1,95 @@
 /* Last Night page: hero top 3, three position columns, ice time leaders, goal playlist, stats strip.
    Reuses the site's dark theme vars (styles.css) and the box score's player-row/goal-card look (game.css). */
 
-/* game.css's own body rule defaults to its light theme unless body[data-design] is set (game.js
-   sets that on the box score page); since this page never sets it, reassert the dark theme here. */
-body { background: var(--bg); color: var(--text); }
+/* game.css's own :root defaults --line (and the rest of its theme) to light values unless
+   body[data-design] is set (game.js sets that on the box score page) or the OS prefers dark; since
+   this page never sets the attribute and can't rely on OS prefs, reassert the dark theme here. */
+body { background: var(--bg); color: var(--text); --line: #1f2937; }
 
 #ln-main { max-width: 1200px; margin: 0 auto; padding: 8px 16px 40px; display: grid; grid-template-columns: 1fr; gap: 20px; }
 .ln-sub { width: 100%; margin: 2px 0 0; color: var(--muted); font-size: 14px; }
 
 .ln-hero { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
-.ln-hero h2 { margin: 0 0 12px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
-.ln-hero-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px,1fr)); gap: 12px; }
-.ln-hero-card { background: var(--chip); border-radius: 12px; padding: 12px; display: flex; gap: 10px; align-items: center; position: relative; }
-.ln-hero-card.top1 { outline: 2px solid #2563eb; }
+.ln-hero h2 { margin: 0 0 12px; font: 700 13px "Barlow Condensed", sans-serif; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.ln-hero-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px,1fr)); gap: 12px; }
+.ln-hero-card { background: var(--chip); border-radius: 12px; position: relative; }
+.ln-hero-card[open] { border: 1px solid var(--team, var(--line)); }
+.ln-hero-card summary { list-style: none; cursor: pointer; display: flex; gap: 10px; align-items: center; padding: 12px; }
+.ln-hero-card summary::-webkit-details-marker { display: none; }
+.ln-hero-card summary:hover { background: #222c40; border-radius: 12px; }
+.ln-hero-card .pr-chev { flex-shrink: 0; }
+.ln-hero-card[open] .pr-chev { transform: rotate(-135deg); }
+.ln-hero-card .pr-detail { padding: 0 12px 12px; }
+.ln-hero-card .ln-line { white-space: normal; overflow: visible; text-overflow: clip; }
 .ln-head { width: 48px; height: 48px; border-radius: 50%; background: #0004; object-fit: cover; }
 .ln-info { flex: 1; min-width: 0; }
-.ln-name { font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ln-name { font: 700 17px "Barlow Condensed", sans-serif; letter-spacing: .02em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 6px; }
+.ln-ice-logo { width: 18px; height: 18px; object-fit: contain; flex-shrink: 0; }
+.ln-ice-logo.logo-fallback { display: flex; align-items: center; justify-content: center; font: 700 8px "Barlow Condensed", sans-serif; background: var(--chip); border-radius: 4px; }
 .ln-line { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ln-star { position: absolute; top: -6px; right: -6px; font-size: 16px; }
+.ln-star { position: absolute; top: -9px; left: -9px; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; font-size: 13px; color: #111; background: #f5b324; border-radius: 50%; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
 
 .ln-poscols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
 @media (max-width: 900px) { .ln-poscols { grid-template-columns: 1fr; } }
+
+/* Three narrow columns don't have room for the player row's full stat line (it's built for the box
+   score's two wide side-by-side columns) — the name column was losing the fight and collapsing to
+   zero width. Reuse the row's own narrow-screen fallback (game.css) unconditionally in here instead. */
+.ln-poscol .pr summary { grid-template-columns: 20px 34px minmax(0, 1fr) 46px 12px; }
+.ln-poscol .pr-stats { display: none; }
+.ln-poscol .pr-bar { grid-column: 3 / 5; }
+
+/* The goalie shot map (rink + save-% table side by side) is built for the box score's wide column,
+   and only stacks under its own narrow-viewport media query — which this page's narrower column
+   never triggers on desktop. Force the same stacked layout here regardless of viewport width. */
+.ln-poscol .gm { grid-template-columns: 1fr; }
 .ln-poscol { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
 .ln-poscol-h { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
-.ln-poscol-h h2 { margin: 0; font-size: 15px; }
+.ln-poscol-h h2 { margin: 0; font: 800 20px "Barlow Condensed", sans-serif; text-transform: uppercase; letter-spacing: .03em; }
 .ln-poscol-h button.ln-viewall-btn { background: none; border: none; color: var(--link); font-size: 13px; cursor: pointer; padding: 0; }
-.ln-poscol .grp-label { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 10px 0 2px; }
+.ln-poscol .grp-label { font: 700 11px "Barlow Condensed", sans-serif; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 10px 0 2px; }
 .ln-empty { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
 
 .sec { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
 .sec-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 10px; }
-.sec-h h2 { margin: 0; font-size: 16px; }
-.sec-h h2 small { color: var(--muted); font-weight: 400; font-size: 13px; }
+.sec-h h2 { margin: 0; font: 800 22px "Barlow Condensed", sans-serif; text-transform: uppercase; letter-spacing: .03em; }
+.sec-h h2 small { color: var(--muted); font: 400 13px Inter, sans-serif; text-transform: none; letter-spacing: normal; }
 
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 @media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } }
 
-.ln-ice-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.ln-ice-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); text-decoration: none; color: inherit; }
 .ln-ice-row:last-child { border-bottom: none; }
-.ln-ice-head { width: 34px; height: 34px; border-radius: 50%; }
-.ln-toi { font-variant-numeric: tabular-nums; color: var(--text); font-weight: 600; min-width: 52px; text-align: right; }
+.ln-ice-row:hover .ln-name { text-decoration: underline; }
 
+.ln-box-link { font: 700 12px "Barlow Condensed", sans-serif; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); text-decoration: none; margin-right: 14px; align-self: center; }
+.ln-box-link:hover { color: var(--text); text-decoration: underline; }
+.ln-ice-head { width: 34px; height: 34px; border-radius: 50%; }
+.ln-toi { font: 700 16px "Barlow Condensed", sans-serif; font-variant-numeric: tabular-nums; color: var(--text); min-width: 52px; text-align: right; }
+
+/* Game-group header ("PHI @ BOS"): each side shaded in that team's own color, @ matching the home team. */
+.goal-game-h { position: relative; display: flex; align-items: center; background: #141a24; margin: 14px 0 8px; border-radius: 8px; overflow: hidden; font: 700 22px "Barlow Condensed", sans-serif; letter-spacing: .04em; text-transform: uppercase; color: #e6edf6; }
+.goal-game-h:first-child { margin-top: 0; }
+.ggh-side { flex: 1; display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
+.ggh-away { justify-content: flex-end; padding-right: 26px; }
+.ggh-home { padding-left: 26px; }
+.ggh-at { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: #7d8aa0; font-weight: 600; font-size: 16px; line-height: 1; } /* centered between the teams, no box of its own */
+.ggh-logo { width: 36px; height: 36px; object-fit: contain; flex-shrink: 0; }
+.ggh-logo.logo-fallback { display: flex; align-items: center; justify-content: center; font: 700 12px "Barlow Condensed", sans-serif; background: #0004; border-radius: 6px; }
 .goal-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .goal-row:last-child { border-bottom: none; }
-.goal-thumb { position: relative; width: 60px; height: 40px; border-radius: 8px; background: linear-gradient(135deg,#1e293b,#0f1420); flex-shrink: 0; }
-.goal-thumb::after { content: "\25B6"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; color: #fff; }
 .goal-info { flex: 1; min-width: 0; }
-.goal-info .who { font-weight: 600; font-size: 14.5px; }
+.goal-info .who { font: 700 16px "Barlow Condensed", sans-serif; letter-spacing: .02em; text-transform: uppercase; display: flex; align-items: center; gap: 6px; }
+.goal-team-logo { width: 20px; height: 20px; object-fit: contain; flex-shrink: 0; }
+.goal-team-logo.logo-fallback { display: flex; align-items: center; justify-content: center; font: 700 9px "Barlow Condensed", sans-serif; background: var(--chip); border-radius: 4px; }
 .goal-info .ctx { color: var(--muted); font-size: 12.5px; }
-.goal-tag { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 1px 5px; border-radius: 4px; background: var(--chip); margin-left: 4px; }
+.goal-scored { color: #4ade80; font-weight: 700; }
+.goal-tag { display: inline-block; font: 700 10.5px "Barlow Condensed", sans-serif; letter-spacing: .04em; padding: 1px 5px; border-radius: 4px; background: var(--chip); margin-left: 4px; }
 .goal-acts { display: flex; gap: 6px; flex-shrink: 0; }
 .goal-acts a { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 8px; background: var(--chip); color: var(--text); text-decoration: none; }
 .goal-acts a svg { width: 16px; height: 16px; }
-.playall { display: inline-flex; align-items: center; gap: 6px; background: var(--accent); color: #fff; border: none; border-radius: 999px; padding: 7px 14px; font-size: 13px; font-weight: 700; cursor: pointer; flex-shrink: 0; }
-.ln-showall { display: block; margin: 12px auto 0; background: var(--chip); color: var(--link); border: none; border-radius: 999px; padding: 8px 16px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.playall { display: inline-flex; align-items: center; gap: 6px; background: var(--accent); color: #fff; border: none; border-radius: 999px; padding: 7px 14px; font: 800 14px "Barlow Condensed", sans-serif; text-transform: uppercase; letter-spacing: .05em; cursor: pointer; flex-shrink: 0; }
+.ln-showall { display: block; margin: 12px auto 0; background: var(--chip); color: var(--link); border: none; border-radius: 999px; padding: 8px 16px; font: 700 13px "Barlow Condensed", sans-serif; text-transform: uppercase; letter-spacing: .05em; cursor: pointer; }
 
 .chip-row { display: flex; gap: 6px; flex-wrap: wrap; }
 .chip { background: var(--chip); border-radius: 999px; padding: 3px 10px; font-size: 12px; color: var(--muted); }
@@ -62,5 +98,45 @@ body { background: var(--bg); color: var(--text); }
 .ln-viewall { width: min(760px, 94vw); }
 .ln-viewall #viewall-body { max-height: 70vh; overflow-y: auto; padding: 4px 2px; }
 .ln-tabs { display: flex; gap: 6px; padding: 0 0 10px; }
-.ln-tab { background: var(--chip); border: none; color: var(--muted); font-size: 13px; font-weight: 600; padding: 6px 14px; border-radius: 999px; cursor: pointer; }
+.ln-tab { background: var(--chip); border: none; color: var(--muted); font: 700 14px "Barlow Condensed", sans-serif; text-transform: uppercase; letter-spacing: .05em; padding: 6px 14px; border-radius: 999px; cursor: pointer; }
 .ln-tab.on { color: var(--text); outline: 1px solid var(--link); }
+
+/* Goal lightbox playlist: every goal in the current list, down the right side, to click straight to. */
+/* A flex column with a capped height (from the shared .lightbox rule), so the body below the header
+   is bounded and its own overflow can be split per side: the video stays put, the goal list scrolls. */
+#lightbox.lb-with-list { display: flex; flex-direction: column; width: min(calc(100vw - 32px), calc((100vh - 80px) * 16 / 9 + 260px)); }
+@supports (height: 1dvh) { #lightbox.lb-with-list { width: min(calc(100vw - 32px), calc((100dvh - 80px) * 16 / 9 + 260px)); } }
+#lightbox .lb-body { display: flex; flex: 1; min-height: 0; overflow: hidden; }
+#lightbox .lb-frame { flex: 1; min-width: 0; }
+#lightbox .lb-frame iframe { width: 100%; height: 100%; }
+#lightbox-list { width: 260px; flex-shrink: 0; overflow-y: auto; background: #0b0e14; border-left: 1px solid var(--line); }
+#lightbox-list[hidden] { display: none; }
+#lightbox-list .goal-game-h { margin: 0; border-radius: 0; font-size: 16px; }
+#lightbox-list .ggh-side { padding: 9px 10px; gap: 8px; }
+#lightbox-list .ggh-logo { width: 24px; height: 24px; }
+.lb-item { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 10px 12px; cursor: pointer; }
+.lb-item:hover { background: #141b2b; }
+.lb-item.on { background: #16233a; }
+.lb-who { display: block; font: 700 13.5px "Barlow Condensed", sans-serif; letter-spacing: .02em; text-transform: uppercase; color: var(--text); }
+.lb-item.on .lb-who { color: #fff; }
+.lb-ctx { display: block; font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+@media (max-width: 760px) { #lightbox.lb-with-list { width: calc(100vw - 32px); } #lightbox .lb-body { flex-direction: column; overflow-y: auto; } #lightbox-list { width: auto; max-height: 160px; border-left: none; border-top: 1px solid var(--line); } }
+
+/* Goals from last night: team/favorites/player filters */
+.goal-filters { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 10px 0 4px; }
+.gf-select { background: var(--chip); border: 1px solid var(--line); color: var(--text); font: 600 13px "Inter", sans-serif; padding: 6px 10px; border-radius: 8px; }
+.gf-fav { display: inline-flex; align-items: center; gap: 6px; background: var(--chip); border: 1px solid var(--line); color: var(--text); font: 600 13px "Inter", sans-serif; padding: 6px 12px; border-radius: 8px; cursor: pointer; }
+.gf-fav.on { background: #3b2a0c; border-color: #f5b324; color: #f5b324; }
+.gf-fav:disabled { opacity: .5; cursor: not-allowed; }
+.gf-search-wrap { position: relative; flex: 1; min-width: 180px; max-width: 260px; }
+.gf-search { width: 100%; box-sizing: border-box; background: var(--chip); border: 1px solid var(--line); color: var(--text); font: 500 13px "Inter", sans-serif; padding: 6px 10px; border-radius: 8px; }
+.gf-search::placeholder { color: var(--muted); }
+.gf-dropdown { position: absolute; top: calc(100% + 4px); left: 0; right: 0; background: #0f1420; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; box-shadow: 0 8px 24px rgba(0,0,0,.4); z-index: 5; }
+.gf-dropdown[hidden] { display: none; }
+.gf-opt { display: flex; align-items: center; gap: 8px; padding: 8px 10px; font: 600 13px "Inter", sans-serif; cursor: pointer; }
+.gf-opt:hover { background: #16233a; }
+.gf-opt small { color: var(--muted); font-weight: 500; margin-left: auto; }
+.gf-clear { font: 600 12px "Inter", sans-serif; color: var(--muted); background: none; border: 0; cursor: pointer; text-decoration: underline; margin-left: 8px; }
+.gf-player-result { background: var(--chip); border-radius: 10px; padding: 12px; margin: 10px 0; }
+.gf-player-result h3 { margin: 0 0 8px; font: 700 15px "Barlow Condensed", sans-serif; text-transform: uppercase; display: flex; align-items: center; gap: 6px; }
+.gf-line { font-size: 12.5px; color: var(--muted); padding: 4px 0; }

@@ -97,6 +97,21 @@ test('allGoals: flags the goal-winning goal as the one that put the lead out of 
   assert.deepEqual(goals.map((g) => g.gwg), [false, false, true, false]);
 });
 
+test('allGoals: carries the running score after each goal, for each game in order', () => {
+  const g1 = game(1, {
+    linescore: { totals: { away: 2, home: 1 } },
+    scoring: [
+      { team: 'EDM', period: '1', time: '5:00' },
+      { team: 'CGY', period: '1', time: '10:00' },
+      { team: 'EDM', period: '2', time: '2:00' },
+    ],
+  });
+  const goals = allGoals([g1]);
+  assert.deepEqual(goals.map((g) => [g.scoreAfter.away.score, g.scoreAfter.home.score]), [[1, 0], [1, 1], [2, 1]]);
+  assert.equal(goals[0].scoreAfter.away.abbrev, 'EDM');
+  assert.equal(goals[0].scoreAfter.home.abbrev, 'CGY');
+});
+
 test('nightStats: counts 9+ ratings and whether our top pick is the game\'s own first star', () => {
   const g1 = game(1, {
     threeStars: [{ star: 1, id: 1 }, { star: 2, id: 9 }],

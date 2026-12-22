@@ -102,6 +102,13 @@ function tile(k, v, r, avg, opts = {}) {
   return `<div class="t-tile ${hue && rr && rr <= 8 ? 't-top' : hue && rr && rr >= 25 ? 't-low' : ''}${opts.flat ? ' t-flat' : ''}" title="${opts.tip || ''}"><div class="t-k">${k}${opts.ctx ? '<em>CONTEXT</em>' : ''}</div><div class="t-v">${v}</div><div class="t-r ${hue ? rcls(rr) : ''}">${r ? rkTxt(r) : ''}</div><div class="t-avg">${avg}</div>${x != null ? `<div class="t-rk"><i style="left:calc(${x}% - 2px)"></i></div>` : ''}</div>`;
 }
 
+/** " · 1 goal per 4:22 on the PP" from seconds per goal (actual PP time, offsetting penalties excluded). */
+function perGoal(sec, what) {
+  if (!sec) return '';
+  const s = Math.round(sec);
+  return ` · 1 goal per ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} ${what}`;
+}
+
 function scorecardTiles(t) {
   const M = t.metrics;
   const ppAvg = M.pp.lg, pkAvg = M.pk.lg;
@@ -114,8 +121,8 @@ function scorecardTiles(t) {
     ${tile('Goals against / game', f1(M.ga.v, 2), M.ga, `NHL AVG ${f1(lgAvg((x) => x.metrics.ga.v), 2)}`)}
     ${tile('Finishing', sgn(M.fin.v, 2), M.fin.r, `goals/game vs avg shooters · S% ${pct(M.fin.sh)}`)}
     ${tile('Goaltending', sgn(M.goal.v, 2), M.goal.r, 'goals/game vs an average goalie')}
-    ${tile('Power play', pct(M.pp.v), M.pp.r, `NHL AVG ${pct(ppAvg)} · ${M.pp.n} chances`)}
-    ${tile('Penalty kill', pct(M.pk.v), M.pk.r, `NHL AVG ${pct(pkAvg)} · ${M.pk.n} times short`)}
+    ${tile('Power play', pct(M.pp.v), M.pp.r, `NHL AVG ${pct(ppAvg)} · ${M.pp.n} chances${perGoal(M.pp.spg, 'on the PP')}`)}
+    ${tile('Penalty kill', pct(M.pk.v), M.pk.r, `NHL AVG ${pct(pkAvg)} · ${M.pk.n} times short${perGoal(M.pk.spg, 'shorthanded')}`)}
     ${tile('Penalties', sgn(net, 2), netR, `drawn minus taken / game · ${f1(M.disc.taken)} taken`)}
     ${M.oz ? tile('O-zone time', pct(M.oz.v), M.oz.r, `5v5 · NHL EDGE · NHL AVG 41%`, { ctx: true, tip: 'NHL EDGE puck tracking, season total. Shown for comparison, not part of momentum or the pick.' }) : ''}
   </div>`;
