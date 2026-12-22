@@ -40,12 +40,12 @@ function heroCard(p, i) {
   const line = p.pos === 'G'
     ? `${esc(p.gameLabel)} · ${p.goalsAgainst} GA, ${p.savePct != null ? (p.savePct * 100).toFixed(1) : '—'} SV%`
     : `${esc(p.gameLabel)} · ${p.goals}G ${p.assists}A - ${p.points}P`;
-  return `<div class="ln-hero-card${i === 0 ? ' top1' : ''}" style="--team:${teamColors(gameOf(p))[p.side]}">
+  return `<a class="ln-hero-card${i === 0 ? ' top1' : ''}" href="game.html?id=${p.gameId}" style="--team:${teamColors(gameOf(p))[p.side]}">
     ${i === 0 ? '<span class="ln-star">&#9733;</span>' : ''}
     ${headshot(p, 'ln-head')}
     <div class="ln-info"><div class="ln-name">${esc(p.fullName)}</div><div class="ln-line">${line}</div></div>
     ${ratingBadge(p.rating, true)}
-  </div>`;
+  </a>`;
 }
 
 // Keep a lookup from player row back to its full game object (needed for team colors and the expand card).
@@ -66,7 +66,10 @@ function posRow(p, rank) {
   const game = gameOf(p);
   const c = teamColors(game);
   const scale = Math.max(1.5, ...allSkaters(game).map((x) => Object.values(x.gameScoreParts).reduce((a, v) => a + Math.max(0, v), 0)), ...allSkaters(game).map((x) => -Object.values(x.gameScoreParts).reduce((a, v) => a + Math.min(0, v), 0))) * 1.05;
-  return playerRow(game, p, c, scale, rank);
+  // playerRow is shared with the box score page itself, so add our own link to it there rather than
+  // changing the shared component (which would be self-referential on that page).
+  const boxLink = `<a class="ln-box-link" href="game.html?id=${p.gameId}">Box score &rarr;</a>`;
+  return playerRow(game, p, c, scale, rank).replace('<div class="pr-share">', `<div class="pr-share">${boxLink}`);
 }
 
 function positionColumn(pos, group) {
@@ -83,7 +86,7 @@ function positionColumn(pos, group) {
 function iceRow(p) {
   const mm = String(Math.floor((p.toiSeconds ?? 0) / 60)).padStart(2, '0');
   const ss = String((p.toiSeconds ?? 0) % 60).padStart(2, '0');
-  return `<div class="ln-ice-row">${headshot(p, 'ln-ice-head')}<div class="ln-info"><div class="ln-name">${esc(p.fullName)}</div><div class="ln-line">${esc(p.gameLabel)}</div></div><span class="ln-toi">${mm}:${ss}</span></div>`;
+  return `<a class="ln-ice-row" href="game.html?id=${p.gameId}">${headshot(p, 'ln-ice-head')}<div class="ln-info"><div class="ln-name">${esc(p.fullName)}</div><div class="ln-line">${esc(p.gameLabel)}</div></div><span class="ln-toi">${mm}:${ss}</span></a>`;
 }
 
 function goalActs(game, g) {
