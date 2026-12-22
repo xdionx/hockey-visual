@@ -26,6 +26,10 @@
 .hv-nav .sheet a[aria-current] { color: #7cb3ff; }
 .hv-nav .sheet .sub a { display: block; font: 600 15px Inter, system-ui, sans-serif; color: #8b95a7; padding: 9px 4px 9px 18px; }
 .hv-nav .sheet .sub a[aria-current] { color: #7cb3ff; }
+/* Beta / Exit Beta: the hop between production and the test site, set apart in amber. */
+.hv-nav .links > a.beta, .hv-nav .links > a.beta:hover, .hv-nav .sheet > a.beta { color: #fbbf24; }
+/* Narrow desktop and tablets: tighten so every item stays on one line. */
+@media (min-width: 761px) and (max-width: 940px) { .hv-nav .brand, .hv-nav .links > a, .hv-nav .dd > button { white-space: nowrap; } .hv-nav .brand { margin-right: 4px; font-size: 18px; } .hv-nav .links { gap: 0; } .hv-nav .links > a, .hv-nav .dd > button { font-size: 13px; letter-spacing: .02em; padding: 8px 5px; } }
 /* Pages with their own sticky header sit under the menu. */
 .hv-has-nav header.bar, .hv-has-nav header.sd-bar { top: 54px; }
 @media (max-width: 760px) { .hv-nav .links { display: none; } .hv-nav .burger { display: block; } }

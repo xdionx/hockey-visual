@@ -26,7 +26,7 @@ Browser code imports `../src/...` directly, so keep `src/` modules browser-safe 
 | Goal replay, simulator | `public/replay.html` + `replay/page.js`, `public/game/replay.js`, `public/sim.html` + `sim/picker.js`, `public/game/sim.js` | `replay.js`, `replayShare.js` |
 | Horns, radio, data delay | `public/horn.js`, `goalSeen.js`, `delay.js`, `audio/horns/` | `delayBuffer.js` |
 | Video lightbox | `game/videoPlayer.js` (Brightcove in-page player, iframe fallback), sprite overlay `mountVideoOverlay` in `game/replay.js` | |
-| Shared UI | `nav.js`/`nav.css` (menu), `modal.js` (all lightboxes), `teamPicker.js`, `hovertip.js` (hover cards, replaces every plain title tooltip; loaded by nav.js), `player/link.js` | |
+| Shared UI | `nav.js`/`nav.css` (menu; its Beta / Exit Beta link to and from `/test/` is `src/betaLink.js`), `modal.js` (all lightboxes), `teamPicker.js`, `hovertip.js` (hover cards, replaces every plain title tooltip; loaded by nav.js), `player/link.js` | |
 | Data access | `public/data.js`, `config.js`, `player/store.js` | `nhlApi.js`, `pbpSlim.js` |
 
 ## Data and hosting
