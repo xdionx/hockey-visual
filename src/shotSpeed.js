@@ -7,7 +7,9 @@ const UNITS_PER_FOOT = 12;
 const MPH = (unitsPerFrame) => (unitsPerFrame * FPS / UNITS_PER_FOOT) * (3600 / 5280);
 
 export const SHOT_MPH_MIN = 65;  // below this the fastest move is too often an earlier pass, so nothing is shown
-export const SHOT_MPH_MAX = 105; // above this the number waits for NHL EDGE's measurement
+export const SHOT_MPH_MILESTONE = 100; // above this the estimate waits for NHL EDGE, unless EDGE already has a shot this hard from the shooter
+export const SHOT_MPH_MAX = 105;       // above this it always waits for NHL EDGE's measurement of the goal
+export const EDGE_FIRST_SEASON = 2021; // EDGE shot speeds start in 2021-22
 
 const LOOK_BACK = 25;                          // frames before the puck crosses the line
 const FAST = 40, SLOW = 20, LULL = 4;          // mph, mph, frames: a fast puck that then slows this long was an earlier play
@@ -62,4 +64,17 @@ export function slimHardestShots(raw, periodLabel) {
 /** EDGE's measured speed for the goal at { game, period, time } in a slimHardestShots list, or null. */
 export function measuredMph(shots, goal) {
   return (shots ?? []).find((s) => s.game === Number(goal.game) && s.period === goal.period && s.time === goal.time)?.mph ?? null;
+}
+
+/**
+ * What a replay shows for the goal, given the sprite's estimate and the shooter's EDGE hardest shots (only needed over
+ * SHOT_MPH_MILESTONE): { mph, measured } or null. EDGE's own measurement of the goal wins over the estimate.
+ */
+export function shotReadout(estimate, shots = [], goal = null) {
+  const mph = Math.round(estimate ?? 0);
+  if (mph < SHOT_MPH_MIN) return null;
+  if (mph <= SHOT_MPH_MILESTONE) return { mph, measured: false };
+  const measured = goal ? measuredMph(shots, goal) : null;
+  if (measured != null) return { mph: Math.round(measured), measured: true };
+  return mph <= SHOT_MPH_MAX && shots.some((s) => s.mph >= SHOT_MPH_MILESTONE) ? { mph, measured: false } : null;
 }

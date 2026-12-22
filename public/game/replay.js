@@ -266,12 +266,15 @@ export function loadReplay(id) {
 }
 
 const shotCache = new Map();
-/** NHL EDGE's measured speed for one goal (goalKey from replayHead), or null when EDGE doesn't list it (yet). */
-function loadMeasuredMph(playerId, goal, measuredMph) {
-  if (!LIVE_API || !playerId || !goal) return Promise.resolve(null);
-  const year = Number(goal.game.slice(0, 4)), path = `shots/${playerId}/${year}${year + 1}/${Number(goal.game.slice(4, 6))}.json`;
-  if (!shotCache.has(path)) shotCache.set(path, fetch(apiUrl(path)).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((j) => { if (!j) shotCache.delete(path); return j; }));
-  return shotCache.get(path).then((j) => measuredMph(j?.shots, goal));
+/** The player's NHL EDGE hardest shots, regular season and playoffs, from season `from` through the goal's (empty when it can't load). */
+function loadHardestShots(playerId, goal, from) {
+  if (!LIVE_API || !playerId || !goal) return Promise.resolve([]);
+  const paths = [];
+  for (let y = from; y <= Number(goal.game.slice(0, 4)); y++) for (const type of [2, 3]) paths.push(`shots/${playerId}/${y}${y + 1}/${type}.json`);
+  return Promise.all(paths.map((path) => {
+    if (!shotCache.has(path)) shotCache.set(path, fetch(apiUrl(path)).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((j) => { if (!j) shotCache.delete(path); return j?.shots ?? []; }));
+    return shotCache.get(path);
+  })).then((lists) => lists.flat());
 }
 
 /** Draws the replay into `host` and returns a stop() function. opts: { ice, scorerId, colors: {ABBREV: color}, names: [[playerId, label]], roster: [[playerId, name, position]], head: replayHead() } */
@@ -329,15 +332,16 @@ export function mountReplay(host, data, opts) {
     <label><input type="checkbox" class="rp-trail" checked> Trail</label><label><input type="checkbox" class="rp-smooth" checked> Smooth</label>${assistKeys.some(Boolean) ? '<label><input type="checkbox" class="rp-pass" checked> Passes</label>' : ''}</div>`;
   const q = (s) => host.querySelector(s);
   const clockEl = q('.rp-clock');
-  // Shot speed, estimated from the puck's frames; over SHOT_MPH_MAX it is only shown once NHL EDGE has measured it.
+  // Shot speed, estimated from the puck's frames; very hard shots wait for NHL EDGE (see shotReadout).
   const mphEl = q('.rp-mph');
   let crossFrame = null;
   // Loaded here, not at the top: the deployed site has src/ one level up from game/, the repo two (Node tests import this file).
-  import('../src/shotSpeed.js').then(({ estimateShotMph, lineCrossing, measuredMph, SHOT_MPH_MIN, SHOT_MPH_MAX }) => {
-    const estimate = Math.round(estimateShotMph(raw) ?? 0);
+  import('../src/shotSpeed.js').then(async ({ estimateShotMph, lineCrossing, shotReadout, SHOT_MPH_MILESTONE, EDGE_FIRST_SEASON }) => {
+    const estimate = estimateShotMph(raw), goal = opts.head?.goalKey;
     crossFrame = lineCrossing(raw);
-    if (estimate >= SHOT_MPH_MIN && estimate <= SHOT_MPH_MAX) mphEl.innerHTML = `<b>Shot \u2248 ${estimate} mph</b><i>approximate, from ~10 frames a second</i>`;
-    else if (estimate > SHOT_MPH_MAX) loadMeasuredMph(opts.scorerId, opts.head?.goalKey, measuredMph).then((mph) => { if (mph != null) mphEl.innerHTML = `<b>Shot ${Math.round(mph)} mph</b><i>measured by NHL EDGE</i>`; });
+    const shots = Math.round(estimate ?? 0) > SHOT_MPH_MILESTONE ? await loadHardestShots(opts.scorerId, goal, EDGE_FIRST_SEASON) : [];
+    const out = shotReadout(estimate, shots, goal);
+    if (out) mphEl.innerHTML = out.measured ? `<b>Shot ${out.mph} mph</b><i>measured by NHL EDGE</i>` : `<b>Shot \u2248 ${out.mph} mph</b><i>approximate, from ~10 frames a second</i>`;
   }).catch(() => {});
   const goalFrame = goalFrameOf(raw) ?? Math.max(0, raw.length - 1 - FPS * 4); // the puck crossing the goal line (if the tracking lost the puck, about where goals sit in the sprite)
   const dropFrame = clockHead?.drop ? dropFrameOf(raw, clockHead.drop, goalFrame, clockHead.drop.remain - clockHead.remain) : null;
