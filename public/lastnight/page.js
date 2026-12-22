@@ -143,11 +143,152 @@ function goalRow(g) {
   </div>`;
 }
 
+/** Game-group header ("PHI @ BOS"), shared by the goal list and the lightbox playlist: both teams' logos,
+ * each side shaded in that team's own color, with the @ matching the home team. */
+function gameHeaderHtml(game) {
+  if (!game) return '';
+  const c = teamColors(game, { dark: true });
+  return `<div class="goal-game-h">
+    <span class="ggh-side ggh-away" style="--c:${c.away}">${logo(game.away, 'ggh-logo')}${esc(game.away.abbrev)}</span>
+    <span class="ggh-at" style="--c:${c.home}">@</span>
+    <span class="ggh-side ggh-home" style="--c:${c.home}">${esc(game.home.abbrev)}${logo(game.home, 'ggh-logo')}</span>
+  </div>`;
+}
+
+// ---- "Goals from last night" filters: by team, by favorite teams (shared with the Scores page's own
+// favorites, read-only here), or a player type-ahead that swaps the list for just that player's night. ----
+const FAV_KEY = 'favTeams';
+const getFavTeams = () => { try { return new Set(JSON.parse(localStorage.getItem(FAV_KEY) || '[]')); } catch { return new Set(); } };
+let goalFilter = { team: '', favOnly: false };
+let goalPlayerSel = null;
+
+function teamsInGoals(model) {
+  const byAbbrev = new Map();
+  for (const game of model.games) { byAbbrev.set(game.away.abbrev, game.away); byAbbrev.set(game.home.abbrev, game.home); }
+  return [...byAbbrev.values()].sort((a, b) => a.abbrev.localeCompare(b.abbrev));
+}
+
+function filteredGoals(model) {
+  if (!goalFilter.team && !goalFilter.favOnly) return model.goals;
+  const fav = goalFilter.favOnly ? getFavTeams() : null;
+  return model.goals.filter((g) => {
+    const game = gameById.get(g.gameId);
+    if (!game) return false;
+    if (goalFilter.team) return game.away.abbrev === goalFilter.team || game.home.abbrev === goalFilter.team;
+    return fav.has(game.away.abbrev) || fav.has(game.home.abbrev);
+  });
+}
+
+/** Every scorer/assister of the night, tallied, for the player type-ahead. */
+function playerIndex(model) {
+  const map = new Map();
+  for (const g of model.goals) {
+    if (!map.has(g.scorer.id)) map.set(g.scorer.id, { id: g.scorer.id, name: g.scorer.fullName, goals: 0, assists: 0 });
+    map.get(g.scorer.id).goals++;
+    for (const a of g.assists) {
+      if (!map.has(a.id)) map.set(a.id, { id: a.id, name: a.name, goals: 0, assists: 0 });
+      map.get(a.id).assists++;
+    }
+  }
+  return map;
+}
+
+function playerGoalEvents(model, player) {
+  const events = [];
+  for (const g of model.goals) {
+    if (g.scorer.id === player.id) events.push({ type: 'goal', g });
+    const a = g.assists.find((x) => x.id === player.id);
+    if (a) events.push({ type: 'assist', g });
+  }
+  return events;
+}
+
+function playerResultHtml(model, player) {
+  const events = playerGoalEvents(model, player);
+  const last = events[events.length - 1]?.g;
+  const game = last ? gameById.get(last.gameId) : null;
+  const team = game ? (last.side === 'away' ? game.away : game.home) : { abbrev: '' };
+  const lines = events.map((e) => `<div class="gf-line">${e.type === 'goal' ? 'Goal' : `Assist on ${esc(e.g.scorer.fullName)}`}: ${goalCtxHtml(e.g)}</div>`).join('');
+  return `<div class="gf-player-result">
+    <h3>${logo(team, 'ggh-logo')} ${esc(player.name)} &mdash; last night <button type="button" id="gfClearPlayer" class="gf-clear">&times; clear</button></h3>
+    ${lines || '<p class="ln-empty">No goals or assists last night.</p>'}
+  </div>`;
+}
+
+function goalFilterBarHtml(model) {
+  const teams = teamsInGoals(model);
+  const favSet = getFavTeams();
+  return `<div class="goal-filters">
+    <select id="gfTeam" class="gf-select">
+      <option value="">All teams</option>
+      ${teams.map((t) => `<option value="${esc(t.abbrev)}"${goalFilter.team === t.abbrev ? ' selected' : ''}>${esc(t.abbrev)}</option>`).join('')}
+    </select>
+    <button type="button" id="gfFav" class="gf-fav${goalFilter.favOnly ? ' on' : ''}"${favSet.size ? '' : ' disabled title="Star a team on the Scores page to use this"'}><span class="star">${goalFilter.favOnly ? '&#9733;' : '&#9734;'}</span> Favorites</button>
+    <div class="gf-search-wrap">
+      <input type="text" id="gfSearch" class="gf-search" placeholder="Find a player&hellip;" autocomplete="off" value="${goalPlayerSel ? esc(goalPlayerSel.name) : ''}">
+      <div id="gfDropdown" class="gf-dropdown" hidden></div>
+    </div>
+  </div>`;
+}
+
+function goalsSectionHtml(model) {
+  const goals = goalPlayerSel ? [] : filteredGoals(model);
+  const goalsShown = goals.slice(0, GOALS_SHOWN);
+  return `
+    <div class="sec-h"><h2>Goals from last night <small>&middot; ${model.goals.length} goals, ${model.games.length} games</small></h2>${model.goals.length ? '<button type="button" id="playAll" class="playall">&#9654; Play all</button>' : ''}</div>
+    ${goalFilterBarHtml(model)}
+    ${goalPlayerSel ? playerResultHtml(model, goalPlayerSel) : ''}
+    <div id="goalsList">${goalPlayerSel ? '' : (goalsShown.length ? renderGoalRows(goalsShown) : '<p class="ln-empty">No goals match these filters.</p>')}</div>
+    ${!goalPlayerSel && goals.length > GOALS_SHOWN ? `<button type="button" id="showAllGoals" class="ln-showall">Show all ${goals.length} goals &rarr;</button>` : ''}
+  `;
+}
+
+function refreshGoalsSection(model) {
+  $('#goalsSec').innerHTML = goalsSectionHtml(model);
+  wireGoalsSection(model);
+}
+
+function wireGoalsSection(model) {
+  const sec = $('#goalsSec');
+  sec.querySelector('#gfTeam')?.addEventListener('change', (e) => {
+    goalFilter = { team: e.target.value, favOnly: false };
+    goalPlayerSel = null;
+    refreshGoalsSection(model);
+  });
+  sec.querySelector('#gfFav')?.addEventListener('click', (e) => {
+    if (e.currentTarget.disabled) return;
+    goalFilter = { team: '', favOnly: !goalFilter.favOnly };
+    goalPlayerSel = null;
+    refreshGoalsSection(model);
+  });
+  const search = sec.querySelector('#gfSearch');
+  const dd = sec.querySelector('#gfDropdown');
+  search?.addEventListener('input', () => {
+    const q = search.value.trim().toLowerCase();
+    if (!q) { dd.hidden = true; dd.innerHTML = ''; if (goalPlayerSel) { goalPlayerSel = null; refreshGoalsSection(model); } return; }
+    const matches = [...playerIndex(model).values()].filter((p) => p.name.toLowerCase().includes(q)).slice(0, 6);
+    dd.hidden = !matches.length;
+    dd.innerHTML = matches.map((p) => `<div class="gf-opt" data-id="${p.id}">${esc(p.name)}<small>${p.goals}G ${p.assists}A</small></div>`).join('');
+    dd.querySelectorAll('.gf-opt').forEach((opt) => opt.addEventListener('click', () => {
+      goalPlayerSel = matches.find((p) => p.id === Number(opt.dataset.id));
+      goalFilter = { team: '', favOnly: false };
+      refreshGoalsSection(model);
+    }));
+  });
+  sec.querySelector('#gfClearPlayer')?.addEventListener('click', () => { goalPlayerSel = null; refreshGoalsSection(model); });
+  wireGoalPlaylist(sec);
+  sec.querySelector('#showAllGoals')?.addEventListener('click', (e) => {
+    $('#goalsList').innerHTML = renderGoalRows(filteredGoals(model));
+    wireGoalPlaylist(sec);
+    e.target.remove();
+  });
+}
+
 /** Goal rows with a small heading dividing each game's goals, since allGoals() already groups them by game. */
 function renderGoalRows(goals) {
   let lastGameId = null;
   return goals.map((g) => {
-    const header = g.gameId !== lastGameId ? `<div class="goal-game-h">${esc(g.gameLabel)}</div>` : '';
+    const header = g.gameId !== lastGameId ? gameHeaderHtml(gameById.get(g.gameId)) : '';
     lastGameId = g.gameId;
     return header + goalRow(g);
   }).join('');
@@ -198,6 +339,7 @@ function buildNightVideoLinks(goals) {
     Object.assign(a.dataset, { ovGame: g.gameId, goalTime: g.time, goalPeriod: g.period, goalTeam: g.team });
     if (g.replay) a.dataset.ovReplay = g.replay;
     a.dataset.gameLabel = g.gameLabel;
+    a.dataset.gameId = g.gameId;
     a.dataset.who = goalWhoHtml(g);
     a.dataset.ctx = goalCtxHtml(g);
     a.href = g.highlight || `https://www.nhl.com/video/${g.highlightId}`;
@@ -208,10 +350,11 @@ function buildNightVideoLinks(goals) {
 function render(model) {
   if (!model.games.length) { main.innerHTML = '<p class="msg">No final games on this date yet.</p>'; return; }
   nightVideoLinks = buildNightVideoLinks(model.goals);
+  goalFilter = { team: '', favOnly: false };
+  goalPlayerSel = null;
   const hero = model.top3.map(heroCard).join('');
   const cols = ['F', 'D', 'G'].map((pos) => positionColumn(pos, model.positions[pos])).join('');
   const ice = model.iceTime;
-  const goalsShown = model.goals.slice(0, GOALS_SHOWN);
   main.innerHTML = `
     <section class="ln-hero"><h2>Top 3 of the night</h2><div class="ln-hero-grid">${hero}</div></section>
     <section class="ln-poscols">${cols}</section>
@@ -219,16 +362,11 @@ function render(model) {
       <div class="sec"><div class="sec-h"><h2>Ice time leaders &middot; Forwards</h2></div>${ice.F.map(iceRow).join('') || '<p class="ln-empty">No data.</p>'}</div>
       <div class="sec"><div class="sec-h"><h2>Ice time leaders &middot; Defense</h2></div>${ice.D.map(iceRow).join('') || '<p class="ln-empty">No data.</p>'}</div>
     </section>
-    <section class="sec">
-      <div class="sec-h"><h2>Goals from last night <small>&middot; ${model.goals.length} goals, ${model.games.length} games</small></h2>${model.goals.length ? '<button type="button" id="playAll" class="playall">&#9654; Play all</button>' : ''}</div>
-      <div id="goalsList">${goalsShown.length ? renderGoalRows(goalsShown) : '<p class="ln-empty">No goals.</p>'}</div>
-      ${model.goals.length > GOALS_SHOWN ? `<button type="button" id="showAllGoals" class="ln-showall">Show all ${model.goals.length} goals &rarr;</button>` : ''}
-    </section>
+    <section class="sec" id="goalsSec">${goalsSectionHtml(model)}</section>
     ${statsStrip(model.stats)}
   `;
-  wireGoalPlaylist();
+  wireGoalsSection(model);
   wireViewAll(model);
-  wireShowAllGoals(model.goals);
 }
 
 // ---- Goal video/replay lightbox, with Play all + step through every goal of the night ----
@@ -245,7 +383,7 @@ function renderPlaylist(list, at) {
   lightboxList.hidden = false;
   let lastGameLabel = null;
   lightboxList.innerHTML = list.map((el, i) => {
-    const header = el.dataset.gameLabel && el.dataset.gameLabel !== lastGameLabel ? `<div class="lb-game-h">${esc(el.dataset.gameLabel)}</div>` : '';
+    const header = el.dataset.gameLabel && el.dataset.gameLabel !== lastGameLabel ? gameHeaderHtml(gameById.get(Number(el.dataset.gameId))) : '';
     lastGameLabel = el.dataset.gameLabel;
     return header + `<button type="button" class="lb-item${i === at ? ' on' : ''}" data-i="${i}"><span class="lb-who">${el.dataset.who ?? esc(el.dataset.videoTitle ?? '')}</span><span class="lb-ctx">${el.dataset.ctx ?? ''}</span></button>`;
   }).join('');
@@ -346,14 +484,6 @@ lightbox.addEventListener('click', (e) => e.target === lightbox && lightbox.clos
 lightbox.addEventListener('close', clearLightbox);
 
 // ---- "Show all" on the goals list: expands the same list in place on the page, no cap ----
-function wireShowAllGoals(goals) {
-  $('#showAllGoals')?.addEventListener('click', (e) => {
-    $('#goalsList').innerHTML = renderGoalRows(goals);
-    wireGoalPlaylist($('#goalsList')); // rebind so the now-expanded rows play too
-    e.target.remove();
-  });
-}
-
 // ---- "See all" on a position column: full ranked list for that position, sortable, in the view-all lightbox ----
 function wireViewAll(model) {
   document.querySelectorAll('.ln-viewall-btn').forEach((btn) => {
