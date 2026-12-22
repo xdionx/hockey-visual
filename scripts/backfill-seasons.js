@@ -14,7 +14,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { onIceAttempts } from '../src/momentum.js';
-import { emptySeason, addGame, fromPbp, seasonOf, seasonFile, SEASON_VERSION, FIRST_FULL_SEASON, FIRST_SHIFT_SEASON, REGULAR, PLAYOFFS } from '../src/seasonStats.js';
+import { emptySeason, addGame, fromPbp, officialPowerPlay, seasonOf, seasonFile, SEASON_VERSION, FIRST_FULL_SEASON, FIRST_SHIFT_SEASON, REGULAR, PLAYOFFS } from '../src/seasonStats.js';
 
 const args = process.argv.slice(2);
 const outDir = args.find((a) => !a.startsWith('--')) ?? 'seasons-data';
@@ -42,6 +42,7 @@ async function api(path) {
   }
 }
 const pbp = (gameId) => api(`gamecenter/${gameId}/play-by-play`);
+const rightRail = (gameId) => api(`gamecenter/${gameId}/right-rail`);
 
 /** Shift charts (stats API, a different host); null when unavailable, so a game just has no on-ice numbers. */
 async function shifts(gameId) {
@@ -120,7 +121,8 @@ async function build(season, gameType) {
       continue;
     }
     misses = 0;
-    const { lines, game } = fromPbp(data);
+    await new Promise((r) => setTimeout(r, PAUSE_MS));
+    const { lines, game } = fromPbp(data, officialPowerPlay(await rightRail(id).catch(() => null)));
     if (wantShifts) {
       await new Promise((r) => setTimeout(r, PAUSE_MS));
       const raw = await shifts(id);

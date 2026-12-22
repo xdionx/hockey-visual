@@ -79,7 +79,7 @@ export function buildTeamPages({ total, def = null, recent = null, standings, sc
     const S = dt.special ?? { pp: { rate: null, opp: 0, league: null }, pk: { rate: null, opp: 0, league: null }, disc: { taken: 0, drawn: 0 }, fo: { value: null, rank: null } }; // rows before the special-teams fields
     T.metrics = {
       share: { v: mt.ngShare, ...rk(m.teams.map((t) => t.ngShare), mt.ngShare) },
-      sat: { v: mt.satShare, ...rk(m.teams.map((t) => t.satShare), mt.satShare) },
+      sat: { v: mt.sat5Share ?? mt.satShare, ...rk(m.teams.map((t) => t.sat5Share ?? t.satShare), mt.sat5Share ?? mt.satShare), five: mt.sat5Share != null },
       gf: { v: s.gf / s.gp, ...rk(st.map((x) => x.gf / x.gp), s.gf / s.gp) },
       ga: { v: s.ga / s.gp, ...rk(st.map((x) => x.ga / x.gp), s.ga / s.gp, false) },
       play: { v: A.play.value, r: A.play.rank },
@@ -98,7 +98,7 @@ export function buildTeamPages({ total, def = null, recent = null, standings, sc
     T.log = games.filter((g) => g.away === a || g.home === a).sort((x, y) => x.n - y.n).map((g) => {
       const home = g.home === a;
       const f = home ? 'h' : 'a', o = home ? 'a' : 'h';
-      return { n: g.n, id: Number(`${String(total.season).slice(0, 4)}02${String(g.n).padStart(4, '0')}`), date: dateOf.get(g.n) ?? null, opp: home ? g.away : g.home, home, gf: g[f + 'g'], ga: g[o + 'g'], end: g.end, share: g[f + 'n'] / (g[f + 'n'] + g[o + 'n']), sat: g[f + 's'] / (g[f + 's'] + g[o + 's']) };
+      return { n: g.n, id: Number(`${String(total.season).slice(0, 4)}02${String(g.n).padStart(4, '0')}`), date: dateOf.get(g.n) ?? null, opp: home ? g.away : g.home, home, gf: g[f + 'g'], ga: g[o + 'g'], end: g.end, share: g[f + 'n'] / (g[f + 'n'] + g[o + 'n']), sat: g.as5 != null ? g[f + 's5'] / (g[f + 's5'] + g[o + 's5'] || 1) : g[f + 's'] / (g[f + 's'] + g[o + 's']) };
     });
     const played = new Set(T.log.map((l) => l.n));
     T.next = (sched?.teams?.[a] ?? []).filter((g) => !['OFF', 'FINAL', 'OVER'].includes(g.state) && !played.has(g.id % 10000)).slice(0, 5).map((g) => ({ id: g.id, date: g.date, opp: g.home === a ? g.away : g.home, home: g.home === a }));

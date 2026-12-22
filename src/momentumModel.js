@@ -63,7 +63,7 @@ export function winByShare(list) {
 }
 
 function blankTeam(abbrev) {
-  return { abbrev, gp: 0, w: 0, l: 0, otw: 0, otl: 0, gf: 0, ga: 0, momF: 0, momA: 0, ngF: 0, ngA: 0, ngGp: 0, satF: 0, satA: 0, xgF: 0, ggF: 0, xgA: 0, ggA: 0, sogF: 0, finGp: 0 };
+  return { abbrev, gp: 0, w: 0, l: 0, otw: 0, otl: 0, gf: 0, ga: 0, momF: 0, momA: 0, ngF: 0, ngA: 0, ngGp: 0, satF: 0, satA: 0, sat5F: 0, sat5A: 0, xgF: 0, ggF: 0, xgA: 0, ggA: 0, sogF: 0, finGp: 0 };
 }
 
 /**
@@ -97,6 +97,7 @@ export function teamTable(list, { playoffs = false } = {}) {
       }
       t.satF += away ? g.as : g.hs;
       t.satA += away ? g.hs : g.as;
+      if (g.as5 != null && g.hs5 != null) { t.sat5F += away ? g.as5 : g.hs5; t.sat5A += away ? g.hs5 : g.as5; } // 5v5 only (NHL.com SAT% basis)
       if (g.axg != null && g.hxg != null) {
         t.xgF += away ? g.axg : g.hxg;
         t.xgA += away ? g.hxg : g.axg;
@@ -116,6 +117,7 @@ export function teamTable(list, { playoffs = false } = {}) {
     momShare: t.momF + t.momA ? t.momF / (t.momF + t.momA) : null,
     ngShare: t.ngF + t.ngA ? t.ngF / (t.ngF + t.ngA) : null,
     satShare: t.satF + t.satA ? t.satF / (t.satF + t.satA) : null,
+    sat5Share: t.sat5F + t.sat5A ? t.sat5F / (t.sat5F + t.sat5A) : null,
     gfShare: t.gf + t.ga ? t.gf / (t.gf + t.ga) : null,
     momPerGame: t.gp ? (t.momF - t.momA) / t.gp : null,
   }));
