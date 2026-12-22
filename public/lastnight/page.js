@@ -86,7 +86,9 @@ function positionColumn(pos, group) {
 function iceRow(p) {
   const mm = String(Math.floor((p.toiSeconds ?? 0) / 60)).padStart(2, '0');
   const ss = String((p.toiSeconds ?? 0) % 60).padStart(2, '0');
-  return `<a class="ln-ice-row" href="game.html?id=${p.gameId}">${headshot(p, 'ln-ice-head')}<div class="ln-info"><div class="ln-name">${esc(p.fullName)}</div><div class="ln-line">${esc(p.gameLabel)}</div></div><span class="ln-toi">${mm}:${ss}</span></a>`;
+  const game = gameOf(p);
+  const team = game ? (p.side === 'away' ? game.away : game.home) : { abbrev: p.team };
+  return `<a class="ln-ice-row" href="game.html?id=${p.gameId}">${headshot(p, 'ln-ice-head')}<div class="ln-info"><div class="ln-name">${logo(team, 'ln-ice-logo')}${esc(p.fullName)}</div><div class="ln-line">${esc(p.gameLabel)}</div></div><span class="ln-toi">${mm}:${ss}</span></a>`;
 }
 
 function goalActs(game, g) {
@@ -102,10 +104,12 @@ function goalActs(game, g) {
   return `<div class="goal-acts">${visualizerButton(g.visualizer, `${title} · Goal visualizer`, '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="12" r="2" fill="currentColor"/><path d="M11 12h6" stroke="currentColor" stroke-width="2" stroke-dasharray="2 2"/></svg>', 'goal-viz', replayPayload)}${videoButton(g.highlightId, title, '&#9654;', 'goal-play', g.highlight)}</div>`;
 }
 
-/** The scorer line ("Name (N) — TEAM [tag]") and context line (score, period/time, assists) shared by the goal
- * row and, in short form, the lightbox's goal playlist. */
+/** The scorer line (team logo, "Name (N)" [tag]) and context line (score, period/time, assists) shared by the
+ * goal row and, in short form, the lightbox's goal playlist. */
 function goalWhoHtml(g, tags) {
-  return `${esc(g.scorer.fullName)}${g.scorer.goalsToDate != null ? ` (${g.scorer.goalsToDate})` : ''} — ${esc(g.team)}${tags?.length ? ` <span class="goal-tag">${tags.join(' ')}</span>` : ''}`;
+  const game = gameById.get(g.gameId);
+  const team = game ? (g.side === 'away' ? game.away : game.home) : { abbrev: g.team };
+  return `${logo(team, 'goal-team-logo')}${esc(g.scorer.fullName)}${g.scorer.goalsToDate != null ? ` (${g.scorer.goalsToDate})` : ''}${tags?.length ? ` <span class="goal-tag">${tags.join(' ')}</span>` : ''}`;
 }
 function goalCtxHtml(g) {
   const away = `${esc(g.scoreAfter.away.abbrev)} ${g.scoreAfter.away.score}`;

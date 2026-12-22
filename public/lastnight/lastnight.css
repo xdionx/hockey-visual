@@ -16,7 +16,9 @@ body { background: var(--bg); color: var(--text); --line: #1f2937; }
 .ln-hero-card:hover { background: #222c40; }
 .ln-head { width: 48px; height: 48px; border-radius: 50%; background: #0004; object-fit: cover; }
 .ln-info { flex: 1; min-width: 0; }
-.ln-name { font: 700 17px "Barlow Condensed", sans-serif; letter-spacing: .02em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ln-name { font: 700 17px "Barlow Condensed", sans-serif; letter-spacing: .02em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 6px; }
+.ln-ice-logo { width: 18px; height: 18px; object-fit: contain; flex-shrink: 0; }
+.ln-ice-logo.logo-fallback { display: flex; align-items: center; justify-content: center; font: 700 8px "Barlow Condensed", sans-serif; background: var(--chip); border-radius: 4px; }
 .ln-line { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ln-star { position: absolute; top: -9px; left: -9px; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; font-size: 13px; color: #111; background: #f5b324; border-radius: 50%; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
 
@@ -63,7 +65,9 @@ body { background: var(--bg); color: var(--text); --line: #1f2937; }
 .goal-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .goal-row:last-child { border-bottom: none; }
 .goal-info { flex: 1; min-width: 0; }
-.goal-info .who { font: 700 16px "Barlow Condensed", sans-serif; letter-spacing: .02em; text-transform: uppercase; }
+.goal-info .who { font: 700 16px "Barlow Condensed", sans-serif; letter-spacing: .02em; text-transform: uppercase; display: flex; align-items: center; gap: 6px; }
+.goal-team-logo { width: 20px; height: 20px; object-fit: contain; flex-shrink: 0; }
+.goal-team-logo.logo-fallback { display: flex; align-items: center; justify-content: center; font: 700 9px "Barlow Condensed", sans-serif; background: var(--chip); border-radius: 4px; }
 .goal-info .ctx { color: var(--muted); font-size: 12.5px; }
 .goal-scored { color: #4ade80; font-weight: 700; }
 .goal-tag { display: inline-block; font: 700 10.5px "Barlow Condensed", sans-serif; letter-spacing: .04em; padding: 1px 5px; border-radius: 4px; background: var(--chip); margin-left: 4px; }
