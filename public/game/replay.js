@@ -535,14 +535,23 @@ export function goalLabelHtml(game, g) {
  * `isCurrent()` says whether this video is still the one showing, so a slow load doesn't draw over the next goal.
  */
 export async function addGoalOverlay(lb, frame, link, isCurrent) {
-  const replayId = link.dataset.ovReplay;
-  if (!replayId) return null;
+  const d = link.dataset, gameId = d.ovGame || d.ovReplay?.split('/')[0];
+  if (!gameId) return null;
   try {
-    const [game, data] = await Promise.all([getData(`games/${replayId.split('/')[0]}.json`), loadReplay(replayId)]);
+    const game = await getData(`games/${gameId}.json`);
     if (!isCurrent() || !lb.open) return null;
     const goals = game?.scoring ?? [];
-    const g = goals.find((x) => x.replay === replayId) ?? goals.find((x) => x.time === link.dataset.goalTime && x.team === link.dataset.goalTeam && String(x.period) === link.dataset.goalPeriod);
+    const clock = (t) => String(t ?? '').replace(/^0/, '');
+    const g = (d.ovReplay && goals.find((x) => x.replay === d.ovReplay)) || goals.find((x) => clock(x.time) === clock(d.goalTime) && String(x.period) === String(d.goalPeriod) && (!d.goalTeam || x.team === d.goalTeam));
     if (!g) return null;
+    if (!d.videoLabel) { // a clip button that came without a label (player cards): the title is built from the game itself
+      const ttl = lb.querySelector('#lightbox-title');
+      if (ttl) { ttl.innerHTML = goalLabelHtml(game, g); ttl.classList.add('gl-title'); }
+    }
+    const replayId = d.ovReplay || g.replay;
+    if (!replayId) return null;
+    const data = await loadReplay(replayId);
+    if (!isCurrent() || !lb.open) return null;
     const c = (await import('./core.js')).teamColors(game, { dark: true }), { iceKey } = await import('./rink.js');
     return mountVideoOverlay(lb, frame, data, { clipKey: replayId, ice: iceKey(game), scorerId: g.scorer.id, colors: { [game.away.abbrev]: c.away, [game.home.abbrev]: c.home }, names: [[g.scorer.id, g.scorer.name], ...g.assists.map((a) => [a.id, `${a.name} (A)`])] });
   } catch { return null; }
