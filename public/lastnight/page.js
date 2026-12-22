@@ -103,7 +103,7 @@ function iceRow(p) {
   const ss = String((p.toiSeconds ?? 0) % 60).padStart(2, '0');
   const game = gameOf(p);
   const team = game ? (p.side === 'away' ? game.away : game.home) : { abbrev: p.team };
-  return `<a class="ln-ice-row" href="game.html?id=${p.gameId}">${headshot(p, 'ln-ice-head')}<div class="ln-info"><div class="ln-name">${logo(team, 'ln-ice-logo')}${esc(p.fullName)}</div><div class="ln-line">${esc(p.gameLabel)}</div></div><span class="ln-toi">${mm}:${ss}</span></a>`;
+  return `<a class="ln-ice-row" href="game.html?id=${p.gameId}">${headshot(p, 'ln-ice-head')}<div class="ln-info"><div class="ln-name">${logo(team, 'ln-ice-logo', true)}${esc(p.fullName)}</div><div class="ln-line">${esc(p.gameLabel)}</div></div><span class="ln-toi">${mm}:${ss}</span></a>`;
 }
 
 function goalActs(game, g) {
@@ -124,7 +124,7 @@ function goalActs(game, g) {
 function goalWhoHtml(g, tags) {
   const game = gameById.get(g.gameId);
   const team = game ? (g.side === 'away' ? game.away : game.home) : { abbrev: g.team };
-  return `${logo(team, 'goal-team-logo')}${esc(g.scorer.fullName)}${g.scorer.goalsToDate != null ? ` (${g.scorer.goalsToDate})` : ''}${tags?.length ? ` <span class="goal-tag">${tags.join(' ')}</span>` : ''}`;
+  return `${logo(team, 'goal-team-logo', true)}${esc(g.scorer.fullName)}${g.scorer.goalsToDate != null ? ` (${g.scorer.goalsToDate})` : ''}${tags?.length ? ` <span class="goal-tag">${tags.join(' ')}</span>` : ''}`;
 }
 function goalCtxHtml(g) {
   const away = `${esc(g.scoreAfter.away.abbrev)} ${g.scoreAfter.away.score}`;
@@ -209,7 +209,7 @@ function playerResultHtml(model, player) {
   const team = game ? (last.side === 'away' ? game.away : game.home) : { abbrev: '' };
   const lines = events.map((e) => `<div class="gf-line">${e.type === 'goal' ? 'Goal' : `Assist on ${esc(e.g.scorer.fullName)}`}: ${goalCtxHtml(e.g)}</div>`).join('');
   return `<div class="gf-player-result">
-    <h3>${logo(team, 'ggh-logo')} ${esc(player.name)} &mdash; last night <button type="button" id="gfClearPlayer" class="gf-clear">&times; clear</button></h3>
+    <h3>${logo(team, 'ggh-logo', true)} ${esc(player.name)} &mdash; last night <button type="button" id="gfClearPlayer" class="gf-clear">&times; clear</button></h3>
     ${lines || '<p class="ln-empty">No goals or assists last night.</p>'}
   </div>`;
 }
