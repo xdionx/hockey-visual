@@ -194,6 +194,9 @@ function buildNightVideoLinks(goals) {
     const a = document.createElement('a');
     a.dataset.videoId = g.highlightId;
     a.dataset.videoTitle = `${g.team} · ${g.scorer.fullName}`;
+    // So the video lightbox can title the goal and lay the tracking sprite over it (see addGoalOverlay).
+    Object.assign(a.dataset, { ovGame: g.gameId, goalTime: g.time, goalPeriod: g.period, goalTeam: g.team });
+    if (g.replay) a.dataset.ovReplay = g.replay;
     a.dataset.gameLabel = g.gameLabel;
     a.dataset.who = goalWhoHtml(g);
     a.dataset.ctx = goalCtxHtml(g);
