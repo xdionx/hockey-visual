@@ -45,3 +45,22 @@
 .lb-head .lb-share[hidden] { display: none; }
 .hv-toast { position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 20px); z-index: 10000; background: #111827; color: #fff; border: 1px solid #334155; border-radius: 10px; padding: 9px 16px; font-size: 14px; opacity: 0; transition: .25s; pointer-events: none; }
 .hv-toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+/* Sprite overlay on a goal video: small, top-left, where the score bug usually is not blocked. */
+.lb-frame { position: relative; }
+.lb-ov { position: absolute; top: 8px; left: 8px; width: 34%; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 10px rgba(0, 0, 0, .5); pointer-events: none; opacity: .92; }
+.lb-ov[hidden] { display: none; }
+.rp-ov .rp-panel, .rp-ov .rp-bar, .rp-ov .rp-clock-row { display: none; }
+.rp-ov .rp-stage { display: block; }
+.rp-ov .rp-canvas { width: 100%; height: auto; display: block; }
+.lb-ov-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 6px 10px; background: #111827; color: #cbd5e1; font-size: 13px; }
+.lb-ov-bar button { background: #243044; color: #fff; border: 0; border-radius: 6px; padding: 4px 10px; font: inherit; cursor: pointer; }
+.lb-ov-bar span { font-weight: 700; margin-right: 4px; }
+
+/* Goal label as the video lightbox title: team logo, scorer in bold caps, then score, period, time and assists */
+.lb-head h2.gl-title { white-space: normal; display: flex; flex-direction: column; gap: 1px; line-height: 1.25; }
+.gl-t1 { display: flex; align-items: center; gap: 8px; font-size: 17px; text-transform: uppercase; }
+.gl-t1 b { font-weight: 800; }
+.gl-logo { width: 26px; height: 26px; object-fit: contain; flex: none; }
+.gl-t2 { font-size: 13px; font-weight: 400; color: #cbd5e1; }
+.gl-t2 b { font-weight: 800; color: #fff; }

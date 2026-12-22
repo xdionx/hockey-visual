@@ -450,5 +450,55 @@ export function mountReplay(host, data, opts) {
     prev = performance.now();
   });
   raf = requestAnimationFrame((t) => { prev = t; loop(t); });
-  return () => { dead = true; cancelAnimationFrame(raf); };
+  const stop = () => { dead = true; cancelAnimationFrame(raf); };
+  // Handle for the video overlay (see initVideo): drive the sprite from outside, in frames.
+  const setPlaying = (on) => { playing = on; play.innerHTML = on ? '&#10074;&#10074;' : '&#9654;'; play.setAttribute('aria-label', on ? 'Pause' : 'Play'); prev = performance.now(); };
+  return Object.assign(stop, {
+    seek: (f) => { pos = Math.max(0, Math.min(frames.length - 1, f)); prev = performance.now(); },
+    setPlaying, isPlaying: () => playing, position: () => pos, goalFrame,
+  });
+}
+
+/**
+ * The goal's sprite small in the top-left corner of a video lightbox (clear of the score bug), with a bar under the video.
+ * NHL's embedded player can't be read or controlled from here, so the sprite starts when the player loads and the nudge buttons line the two up by eye.
+ * `lb` is the <dialog>, `frame` the element holding the iframe. Returns a function that removes the overlay.
+ */
+export function mountVideoOverlay(lb, frame, data, opts) {
+  frame.classList.add('has-ov');
+  const box = document.createElement('div'); box.className = 'lb-ov rp-ov'; frame.appendChild(box);
+  const ctl = mountReplay(box, data, { ...opts, head: null });
+  const bar = document.createElement('div'); bar.className = 'lb-ov-bar';
+  bar.innerHTML = '<span>Sprite</span><button type="button" data-n="-5">&minus;0.5s</button><button type="button" data-n="5">+0.5s</button><button type="button" data-a="play">Pause</button><button type="button" data-a="restart">Restart both</button><label><input type="checkbox" checked> Show</label>';
+  lb.appendChild(bar);
+  const playBtn = bar.querySelector('[data-a=play]');
+  const begin = () => { ctl.seek(0); ctl.setPlaying(true); playBtn.textContent = 'Pause'; };
+  bar.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.n) ctl.seek(ctl.position() + Number(b.dataset.n));
+    else if (b.dataset.a === 'play') { ctl.setPlaying(!ctl.isPlaying()); b.textContent = ctl.isPlaying() ? 'Pause' : 'Play'; }
+    else { // reloading the player restarts the clip; the sprite goes back to the start with it
+      const f = frame.querySelector('iframe'); if (f) f.src = f.src;
+      ctl.seek(0); ctl.setPlaying(false);
+      f?.addEventListener('load', begin, { once: true });
+    }
+  });
+  bar.querySelector('input').addEventListener('change', (e) => { box.hidden = !e.target.checked; });
+  frame.querySelector('iframe')?.addEventListener('load', begin, { once: true });
+  ctl.seek(0);
+  return () => { ctl(); bar.remove(); box.remove(); frame.classList.remove('has-ov'); };
+}
+
+/**
+ * The video lightbox's title for one goal, as HTML (g is an entry of game.scoring): the scoring team's logo, the scorer and team in bold caps,
+ * then the score with the scoring team bold, the period and time, and the assists.
+ */
+export function goalLabelHtml(game, g) {
+  const side = game.away.abbrev === g.team ? 'away' : 'home', score = g.score ?? {};
+  const withTotal = (name, n) => (n != null ? `${name} (${n})` : name);
+  const sc = (s) => `${s === side ? '<b>' : ''}${esc(game[s].abbrev)} ${esc(score[s])}${s === side ? '</b>' : ''}`;
+  const per = g.period === 'SO' ? 'SO' : g.period === 'OT' ? 'OT' : /^\d+$/.test(String(g.period)) ? `P${g.period}` : esc(g.period ?? '');
+  const logo = game[side].logo ? `<img class="gl-logo" src="${esc(game[side].logo)}" alt="" onerror="this.remove()">` : '';
+  const ast = g.assists?.length ? g.assists.map((a) => esc(withTotal(a.name, a.assistsToDate))).join(', ') : 'Unassisted';
+  return `<span class="gl-t1">${logo}<b>${esc(withTotal(g.scorer.name, g.scorer.goalsToDate))} \u2014 ${esc(g.team)}</b></span><span class="gl-t2">${sc('away')} \u2013 ${sc('home')} \u00b7 ${per}${g.period === 'SO' ? '' : `, ${esc(g.time)}`} \u00b7 ${ast}</span>`;
 }
