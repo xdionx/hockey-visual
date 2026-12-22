@@ -4,7 +4,7 @@
 // the page from src/lastNight.js.
 import { getData, getStatic, later, cancelLater } from '../data.js';
 import { teamLink, teamColors, logo, headshot, esc, prettyDate, ratingColor, allSkaters, allGoalies, byRating, videoButton, visualizerButton, decisionLabel } from '../game/core.js';
-import { playerRow, ratingBadge } from '../game/d5-scorecards.js';
+import { playerRow, ratingBadge, skaterCard, goalieCard, shareBtn } from '../game/d5-scorecards.js';
 import { iceKey } from '../game/rink.js';
 import { loadReplay, mountReplay, replayHead } from '../game/replay.js';
 import { buildLastNight } from '../src/lastNight.js';
@@ -36,16 +36,32 @@ function setTitle(iso) {
 
 const POS_LABEL = { F: 'Forwards', D: 'Defense', G: 'Goalies' };
 
+/** Scale for the breakdown bar, shared by every skater card built on this page. */
+function skaterScale(game) {
+  return Math.max(1.5, ...allSkaters(game).map((x) => Object.values(x.gameScoreParts).reduce((a, v) => a + Math.max(0, v), 0)), ...allSkaters(game).map((x) => -Object.values(x.gameScoreParts).reduce((a, v) => a + Math.min(0, v), 0))) * 1.05;
+}
+
+/** Top 3 of the night: a bigger version of the box score's own player row, expandable into the same full
+ * scorecard (skaterCard/goalieCard), with our own box score link next to Share. */
 function heroCard(p, i) {
-  const line = p.pos === 'G'
+  const game = gameOf(p);
+  const c = teamColors(game);
+  const g = p.pos === 'G';
+  const line = g
     ? `${esc(p.gameLabel)} · ${p.goalsAgainst} GA, ${p.savePct != null ? (p.savePct * 100).toFixed(1) : '—'} SV%`
     : `${esc(p.gameLabel)} · ${p.goals}G ${p.assists}A - ${p.points}P`;
-  return `<a class="ln-hero-card${i === 0 ? ' top1' : ''}" href="game.html?id=${p.gameId}" style="--team:${teamColors(gameOf(p))[p.side]}">
-    ${i === 0 ? '<span class="ln-star">&#9733;</span>' : ''}
-    ${headshot(p, 'ln-head')}
-    <div class="ln-info"><div class="ln-name">${esc(p.fullName)}</div><div class="ln-line">${line}</div></div>
-    ${ratingBadge(p.rating, true)}
-  </a>`;
+  const detail = g ? goalieCard(p, c, game) : skaterCard(game, p, c, skaterScale(game));
+  const boxLink = `<a class="ln-box-link" href="game.html?id=${p.gameId}">Box score &rarr;</a>`;
+  return `<details class="ln-hero-card${i === 0 ? ' top1' : ''}" style="--team:${c[p.side]}">
+    <summary>
+      ${i === 0 ? '<span class="ln-star">&#9733;</span>' : ''}
+      ${headshot(p, 'ln-head')}
+      <div class="ln-info"><div class="ln-name">${esc(p.fullName)}</div><div class="ln-line">${line}</div></div>
+      ${ratingBadge(p.rating, true)}
+      <span class="pr-chev" aria-hidden="true"></span>
+    </summary>
+    <div class="pr-detail"><div class="pr-share">${boxLink}${shareBtn(p)}</div>${detail}</div>
+  </details>`;
 }
 
 // Keep a lookup from player row back to its full game object (needed for team colors and the expand card).
@@ -65,11 +81,10 @@ function statLine(p) {
 function posRow(p, rank) {
   const game = gameOf(p);
   const c = teamColors(game);
-  const scale = Math.max(1.5, ...allSkaters(game).map((x) => Object.values(x.gameScoreParts).reduce((a, v) => a + Math.max(0, v), 0)), ...allSkaters(game).map((x) => -Object.values(x.gameScoreParts).reduce((a, v) => a + Math.min(0, v), 0))) * 1.05;
   // playerRow is shared with the box score page itself, so add our own link to it there rather than
   // changing the shared component (which would be self-referential on that page).
   const boxLink = `<a class="ln-box-link" href="game.html?id=${p.gameId}">Box score &rarr;</a>`;
-  return playerRow(game, p, c, scale, rank).replace('<div class="pr-share">', `<div class="pr-share">${boxLink}`);
+  return playerRow(game, p, c, skaterScale(game), rank).replace('<div class="pr-share">', `<div class="pr-share">${boxLink}`);
 }
 
 function positionColumn(pos, group) {
