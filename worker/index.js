@@ -12,11 +12,12 @@
 // Routes: /players/<playerId>.json (profile, seasons, last 5 games; 30 minutes), /gamelog/<playerId>/<season>/<2|3>.json (every game of a season; 1 hour), /edge/<playerId>.json (NHL EDGE tracking for skaters; 6 hours), /sat/<gameId>.json (shot attempts per team and which goals have a replay, for the Scores page), /latest.json, /scores/<YYYY-MM-DD>.json, /games/<gameId>.json, /raw/<gameId>.json (the raw
 // NHL responses, for the replay simulator), /replay/<gameId>/<eventId>.json (puck and player tracking for one goal, 30 days),
 // /share/<gameId>/<eventId> (HTML link-preview page for a shared goal replay, then on to the standalone replay page)
-import { normalizeScoreboard } from '../src/normalize.js';
+import { normalizeScoreboard, periodLabel } from '../src/normalize.js';
 import { normalizeGameDetail } from '../src/gameDetail.js';
 import { satSummary } from '../src/sat.js';
 import { normalizePlayer } from '../src/player.js';
 import { slimSkaterEdge } from '../src/edgeSkater.js';
+import { slimHardestShots } from '../src/shotSpeed.js';
 import { shareMeta, shareHtml } from '../src/replayShare.js';
 import { dispatchPublish } from '../src/dispatch.js';
 import { slimGameLog } from '../src/gameLog.js';
@@ -128,6 +129,12 @@ async function build(path) {
     const body = slimSkaterEdge(detail, speed, shot, dist);
     if (!body) throw Object.assign(new Error('No EDGE data'), { status: 404 });
     return { body, ttl: 6 * HOUR };
+  }
+  m = path.match(/^\/shots\/(\d{7,8})\/(\d{8})\/([23])\.json$/);
+  if (m) {
+    // NHL EDGE's measured hardest shots, for goal replays whose estimated speed is too high to show unverified.
+    const raw = await nhl(`edge/skater-shot-speed-detail/${m[1]}/${m[2]}/${m[3]}`);
+    return { body: { shots: slimHardestShots(raw, periodLabel) }, ttl: 6 * HOUR };
   }
   m = path.match(/^\/log\/(\d{7,8})\/(\d{8})\/([23])\.json$/);
   if (m) {
