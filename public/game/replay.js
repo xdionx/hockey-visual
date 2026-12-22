@@ -481,7 +481,7 @@ export function mountVideoOverlay(lb, frame, data, opts) {
   const ctl = mountReplay(box, data, { ...opts, head: null });
   const bar = document.createElement('div'); bar.className = 'lb-ov-bar';
   const k = (key) => `<kbd>${key}</kbd>`;
-  bar.innerHTML = `<span>Sprite</span><button type="button" data-n="-5">&minus;0.5s ${k('-')}</button><button type="button" data-n="5">+0.5s ${k('+')}</button><output class="lb-ov-off"></output><button type="button" data-a="play"><span class="t">Pause</span> ${k(']')}</button><button type="button" data-a="restart">Restart both ${k('R')}</button><button type="button" data-a="corner" title="Move the sprite: 1 upper left, 2 upper right, 3 lower left, 4 lower right, ` cycles">Corner ${k('1-4 `')}</button><button type="button" data-a="show">Hide</button>`;
+  bar.innerHTML = `<span>Sprite</span><button type="button" data-n="-5">&minus;0.5s ${k('-')}</button><button type="button" data-n="5">+0.5s ${k('+')}</button><output class="lb-ov-off"></output><button type="button" data-a="play"><span class="t">Pause</span> ${k(']')}</button><button type="button" data-a="restart">Restart both ${k('R')}</button><button type="button" data-a="corner" title="Move the sprite: 1 upper left, 2 upper right, 3 lower left, 4 lower right, backtick cycles">Corner ${k('1-4 \u0060')}</button><button type="button" data-a="show">Hide</button>`;
   lb.appendChild(bar); lb.classList.add('has-ovbar'); // the dialog is sized to leave room for the bar, so it is always in view
   const playLabel = bar.querySelector('[data-a=play] .t'), offOut = bar.querySelector('.lb-ov-off');
   // The nudges add up to an offset (in frames) that is kept: it is where the sprite starts after every restart of this clip.
