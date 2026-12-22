@@ -68,11 +68,12 @@ body { background: var(--bg); color: var(--text); --line: #1f2937; }
 .ln-toi { font: 700 16px "Barlow Condensed", sans-serif; font-variant-numeric: tabular-nums; color: var(--text); min-width: 52px; text-align: right; }
 
 /* Game-group header ("PHI @ BOS"): each side shaded in that team's own color, @ matching the home team. */
-.goal-game-h { display: flex; align-items: center; margin: 14px 0 8px; border-radius: 8px; overflow: hidden; font: 700 13px "Barlow Condensed", sans-serif; letter-spacing: .04em; text-transform: uppercase; }
+.goal-game-h { position: relative; display: flex; align-items: center; background: #141a24; margin: 14px 0 8px; border-radius: 8px; overflow: hidden; font: 700 13px "Barlow Condensed", sans-serif; letter-spacing: .04em; text-transform: uppercase; }
 .goal-game-h:first-child { margin-top: 0; }
-.ggh-side { flex: 1; display: flex; align-items: center; gap: 6px; padding: 8px 10px; background: color-mix(in srgb, var(--c) 22%, #0b0e14); color: var(--c); }
-.ggh-away { justify-content: flex-end; }
-.ggh-at { padding: 8px 6px; background: color-mix(in srgb, var(--c) 22%, #0b0e14); color: var(--c); font-weight: 600; font-size: 11px; }
+.ggh-side { flex: 1; display: flex; align-items: center; gap: 6px; padding: 8px 10px; color: var(--c); }
+.ggh-away { justify-content: flex-end; padding-right: 20px; }
+.ggh-home { padding-left: 20px; }
+.ggh-at { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: rgba(255, 255, 255, .55); font-weight: 600; font-size: 11px; line-height: 1; } /* sits on the seam between the two team tints, with no box of its own */
 .ggh-logo { width: 18px; height: 18px; object-fit: contain; flex-shrink: 0; }
 .ggh-logo.logo-fallback { display: flex; align-items: center; justify-content: center; font: 700 8px "Barlow Condensed", sans-serif; background: #0004; border-radius: 4px; }
 .goal-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
