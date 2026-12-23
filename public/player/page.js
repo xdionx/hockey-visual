@@ -17,6 +17,7 @@ import { skaterSections, loadPlayerLog, loadSkaterGames, loadClips, loadSeasonCl
 import { installGameLog } from './gamelog.js';
 import { goalieSections, lastStartsSection, navHtml, rangeToggle } from './goalie.js';
 import { combineSeasons, goalieLine } from '../src/player.js';
+import { goalieLevel } from '../src/goalieLevel.js';
 import { goalieRating, W } from '../src/predict.js';
 
 const id = new URLSearchParams(location.search).get('id');
@@ -264,7 +265,7 @@ async function load() {
     const startsP = (startsFor ??= {})[type] ??= loadStarts(p, v);
     const body = () => {
       const lg = v.file ? leagueGoalies(v.file, v.playoffs ? 2 : undefined) : null;
-      return lg && v.ours ? goalieSections({ id: p.id, name: p.fullName, lg, ours: v.ours, now: v.now, pick: v.pick, starts: body.starts, n: range, playoffs: v.playoffs }) : '';
+      return lg && v.ours ? goalieSections({ id: p.id, name: p.fullName, lg, ours: v.ours, now: v.now, pick: v.pick, starts: body.starts, n: range, playoffs: v.playoffs, lvl: v.lvl }) : '';
     };
     share.build = (cards) => (v.ours && v.file ? cards.goalieSeasonCard({ p, v, ours: v.ours, lg: leagueGoalies(v.file, v.playoffs ? 2 : undefined), id: p.id }) : null);
     const paint = () => {
@@ -272,7 +273,7 @@ async function load() {
       main.querySelector('#gc-body').innerHTML = html || thisSeason(p, v.ours, v.pick, v);
       main.querySelector('#gc-last').innerHTML = lastStartsSection(body.starts, v.playoffs);
     };
-    main.innerHTML = `${hero(p)}${statLine(v, true, v.ours)}<div class="gc-bar">${typeToggle(type, 'pc-type-main')}${v.playoffs ? '' : rangeToggle(range)}</div>${navHtml(v.playoffs ? 0 : range)}<div class="pc-cols" id="gc-body"></div><div class="pc-cols" id="gc-hist">${v.playoffs ? '' : goalieAgingSection(p, v.rows)}${trend(v.rows, true, v.playoffs)}${seasonsTable(p, v.rows, v)}</div><div id="gc-last" class="pc-cols"></div><section class="pc-card gc-sec" id="gc-log"><h2>Game log <small>every game, newest first</small></h2><div id="gl-body"></div></section>`;
+    main.innerHTML = `${hero(p)}${statLine(v, true, v.ours)}<div class="gc-bar">${typeToggle(type, 'pc-type-main')}${v.playoffs ? '' : rangeToggle(range)}</div>${navHtml(v.playoffs ? 0 : range, !!v.lvl)}<div class="pc-cols" id="gc-body"></div><div class="pc-cols" id="gc-hist">${v.playoffs ? '' : goalieAgingSection(p, v.rows)}${trend(v.rows, true, v.playoffs)}${seasonsTable(p, v.rows, v)}</div><div id="gc-last" class="pc-cols"></div><section class="pc-card gc-sec" id="gc-log"><h2>Game log <small>every game, newest first</small></h2><div id="gl-body"></div></section>`;
     installGameLog(main.querySelector('#gl-body'), p).paint();
     document.querySelectorAll('.pt-scroll').forEach((el) => { el.scrollLeft = el.scrollWidth; });
     body.starts = null;
@@ -452,8 +453,11 @@ async function buildView(p, type) {
   }
   const curFile = await loadSeason(p.currentSeason);
   const ours = rows.find((r) => r.season === p.currentSeason)?.ours ?? ourStats(curFile, p.id);
-  const pick = p.goalie ? goalieRating(p.id, curFile, await loadSeason(p.currentSeason - 10001)) : null;
-  return { playoffs, list, rows, season: p.currentSeason, now: p.now, ours, pick, career: p.career, file: curFile };
+  // Goalies: the three seasons before this one, for the start-by-start rating (last season) and the 3-year level.
+  const past = p.goalie ? await Promise.all([1, 2, 3].map((k) => loadSeason(p.currentSeason - k * 10001))) : [];
+  const pick = p.goalie ? goalieRating(p.id, curFile, past[0]) : null;
+  const lvl = p.goalie && curFile ? goalieLevel({ id: p.id, file: curFile, past, birthDate: p.birthDate }) : null;
+  return { playoffs, list, rows, season: p.currentSeason, now: p.now, ours, pick, lvl, career: p.career, file: curFile };
 }
 
 load().catch((err) => { main.innerHTML = `<p class="msg">Couldn't load this player: ${esc(err.message)}</p>`; });
