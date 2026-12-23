@@ -456,3 +456,28 @@ body.pc-page { --page: #0a0e17; --ink: #e8edf5; --mute: #8b95a7; --line: #1f2937
 .qs-spread > div { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; text-align: center; }
 .qs-spread span { font-size: 15px; font-weight: 700; padding-bottom: 3px; } .qs-spread i { border-radius: 4px 4px 0 0; display: block; }
 .qs-spread em { font-style: normal; font-size: 12px; color: #cbd5e1; padding-top: 6px; }
+
+/* Goalie card: 3-year level (tile in the headline strip + section) */
+.hl-strip.lv3 { grid-template-columns: repeat(3, 1fr); }
+.lv { grid-column: 1 / -1; margin-bottom: 16px; }
+.lv h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.lv-tag { font: 700 14px "Barlow Condensed", sans-serif; letter-spacing: .08em; text-transform: uppercase; border: 1px solid; border-radius: 999px; padding: 2px 10px; margin-left: auto; }
+.lv-lead { margin: 0 0 12px; font-size: 16px; font-weight: 600; color: #e8edf6; }
+.lv-g { display: grid; grid-template-columns: 1.35fr 1fr; gap: 16px; }
+.lv h3 { margin: 0 0 8px; }
+.lv .gc-fig svg text { font: 600 12px Inter, sans-serif; fill: #aeb8c8; }
+.lv .gc-fig svg .b { fill: #e8edf6; }
+.lv .gc-fig svg .n { font: 800 24px "Barlow Condensed", sans-serif; fill: #fff; }
+.lv-more { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 14px; }
+.lv-box { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 1px solid #2c456b; border-radius: 8px; background: #0d1524; }
+.lv-box b { font: 800 34px/1 "Barlow Condensed", sans-serif; font-variant-numeric: tabular-nums; color: #fff; white-space: nowrap; }
+.lv-box p { margin: 0; font-size: 13px; line-height: 1.45; color: #cbd5e1; }
+.lv-box strong { display: block; font: 700 14px "Barlow Condensed", sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #38bdf8; }
+.lv-box.warn { border-color: #a16207; } .lv-box.warn strong { color: #fbbf24; }
+.lv-n { margin: 12px 0 0; font-size: 12px; line-height: 1.5; color: #aeb8c8; }
+@media (max-width: 860px) { .lv-g { grid-template-columns: 1fr; } }
+@media (max-width: 480px) {
+  .hl-strip.lv3 { grid-template-columns: 1fr 1fr; } .hl-strip.lv3 .lv-t { grid-column: 1 / -1; }
+  .lv-box.warn { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .lv .gc-fig svg text { font-size: 16px; } .lv .gc-fig svg .n { font-size: 30px; } .lv .gc-fig svg .sv { display: none; }
+}
