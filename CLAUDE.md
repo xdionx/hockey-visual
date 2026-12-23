@@ -10,7 +10,7 @@ Browser code imports `../src/...` directly, so keep `src/` modules browser-safe 
 
 | Feature | Page / UI | Logic (`src/`) |
 |---|---|---|
-| Scores page, live clock, strength | `public/index.html`, `app.js`, `clock.js`, `styles.css` | `normalize.js`, `liveClock.js`, `strength.js` |
+| Scores page, live clock, strength | `public/index.html`, `app.js`, `clock.js`, `styles.css` | `normalize.js`, `liveClock.js`, `strength.js`, `gameDays.js` (no-games note) |
 | Game page (box score, Game Story) | `public/game.html`, `public/game/` (`game.js` shell, `d0`..`d6-*` views, `d4-timeline.js` goals + penalties spine on Game Stats, `goalieMap.js` goalie goal map, `core.js` helpers, `rink.js`) | `gameDetail.js`, `momentum.js`, `sat.js`, `xg.js`, `impact.js`, `penalties.js`, `lineupAlert.js` |
 | Pregame, prediction, odds, spread | `public/game/d0-pregame.js`, `d6-pregame.js` | `predict.js`, `matchup.js`, `modelContext.js`, `odds.js`, `spread.js` |
 | Written preview and recap (article + storyline cards; two columns, phone tabs; rule-based, each card traced to its numbers, no AI calls) | `public/game/d6-storycols.js` (layout), `d6-recap.js` (recap, top of Game Story), preview on `d0-pregame.js` | `gameStory.js` (preview, wording helpers) |

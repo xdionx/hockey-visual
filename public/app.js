@@ -14,6 +14,7 @@ import { predictGame } from './src/predict.js';
 import { notablePlayers, notableRole, missingTop } from './src/lineupAlert.js';
 import { noVigAway, edge, BOOK_NAMES } from './src/odds.js';
 import { lineView } from './src/spread.js';
+import { lastGameDate, gapNote } from './src/gameDays.js';
 
 const $ = (s) => document.querySelector(s);
 const dateInput = $('#date');
@@ -600,6 +601,25 @@ $('#hideScores')?.addEventListener('click', () => {
 });
 syncHideBtn();
 
+/** "No games Dec 23–25. Next game day: …" above the last games before a break, or on an empty date. */
+function gapHtml(data) {
+  const n = gapNote(data, etDate(Date.now()));
+  if (!n) return '';
+  const fmt = (iso, opts) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(undefined, { ...opts, timeZone: 'UTC' });
+  const day = (iso) => fmt(iso, { month: 'short', day: 'numeric' });
+  const lead = n.empty ? 'No games scheduled on this date.' : n.from ? `No games ${n.from === n.to ? day(n.from) : `${day(n.from)} – ${day(n.to)}`}.` : '';
+  const next = n.next
+    ? `Next game day: <a href="?date=${esc(n.next)}" data-goto="${esc(n.next)}">${esc(fmt(n.next, { weekday: 'long', month: 'long', day: 'numeric' }))} ›</a>`
+    : 'No future games are scheduled.';
+  return `<p class="gap-note">${lead ? `<b>${esc(lead)}</b> ` : ''}${next}</p>`;
+}
+gamesEl.addEventListener('click', (e) => {
+  const link = e.target.closest('a[data-goto]');
+  if (!link || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+  e.preventDefault();
+  load(link.dataset.goto);
+});
+
 function render(data) {
   if (stripBusy()) { heldRender = data; return; } // finish the drag first
   heldRender = null;
@@ -608,9 +628,8 @@ function render(data) {
   setTitle(data.date);
   const edges = data.games.map((g) => ({ g, e: edgeOf(g) })).filter((x) => x.e).sort((a, b) => b.e.pts - a.e.pts);
   const edgeList = edges.length ? `<section class="edges"><h2>Where we differ from the market</h2><ul>${edges.map(({ g, e }) => `<li>${edgeTag(e)} <span>${esc(g.away.abbrev)} @ ${esc(g.home.abbrev)} · us ${Math.round(e.ours * 100)}%, books ${Math.round(e.market * 100)}%</span></li>`).join('')}</ul><p>Markets are usually sharp. Our stats page tracks how these games turn out.</p></section>` : '';
-  gamesEl.innerHTML = data.games.length
-    ? edgeList + ordered(data.games).map((g) => linkPlayers(gameHtml(g), gameNames(g))).join('')
-    : '<p class="msg">No games scheduled on this date.</p>';
+  gamesEl.innerHTML = gapHtml(data)
+    + (data.games.length ? edgeList + ordered(data.games).map((g) => linkPlayers(gameHtml(g), gameNames(g))).join('') : '');
   restoreStrips();
 }
 
@@ -746,7 +765,8 @@ async function defaultDate() {
   for (const d of [shiftDate(base, 1), base, shiftDate(base, -1)]) {
     if (d <= et && await hasLive(d)) return d;
   }
-  return base;
+  // No games that day (a break, the off-season): stay on the last day that had some.
+  try { return lastGameDate(await getData(`scores/${base}.json`), base); } catch { return base; }
 }
 
 // Scores come from the live Worker when configured, else the static data/scores/<date>.json
