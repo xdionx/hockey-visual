@@ -48,12 +48,14 @@ const dayOf = (d) => `${MON[+d.slice(5, 7) - 1]} ${+d.slice(8, 10)}`;
 const NOUN = { goals: 'goal', assists: 'assist', points: 'point', gamesPlayed: 'game', wins: 'win', shutouts: 'shutout' };
 const eta = (r) => (r.need === 1 && r.s === 'gamesPlayed' ? '<small class="now">next game</small>' : r.s === 'gamesPlayed' ? `<small>in ${r.need} games</small>` : `<small>about ${r.eta} ${r.eta === 1 ? 'game' : 'games'}</small>`);
 const msWho = (r, what) => `<span class="ms-who"><span class="top"><b>${esc(r.n)}</b><span class="ms-tm">${esc(r.t ?? '')}</span></span>${what}</span>`;
+const recScope = (rec) => (rec.sc === 'NHL' ? 'NHL' : ms?.names?.[rec.sc] ?? rec.sc);
+const recLine = (r, done) => `<span class="ms-badge">RECORD</span> <em>${esc(recScope(r.rec))} all-time ${markLabel(r.s)} leader</em> · ${done ? `passed ${esc(r.rec.nm)}` : `passes ${esc(r.rec.nm)} (${r.rec.v.toLocaleString('en-US')})`}`;
 function closeRow(r) {
   const pct = Math.max(4, Math.min(100, ((r.c - r.lo) / (r.m - r.lo)) * 100));
-  return `<a class="ms-row" href="${playerUrl(r.id)}">${mugOf(r.id, r.t, r.n)}${msWho(r, `<span class="ms-what"><em>${ord(r.m)}</em> career ${NOUN[r.s]} · has ${r.c.toLocaleString('en-US')}</span><span class="ms-bar"><i style="width:${pct}%"></i></span>`)}<span class="ms-r"><b>${r.need} to go</b>${eta(r)}</span></a>`;
+  return `<a class="ms-row" href="${playerUrl(r.id)}">${mugOf(r.id, r.t, r.n)}${msWho(r, `<span class="ms-what">${r.rec ? `${recLine(r, false)} · has ${r.c.toLocaleString('en-US')}` : `<em>${ord(r.m)}</em> career ${NOUN[r.s]} · has ${r.c.toLocaleString('en-US')}`}</span><span class="ms-bar"><i style="width:${pct}%"></i></span>`)}<span class="ms-r"><b>${r.need} to go</b>${eta(r)}</span></a>`;
 }
 function doneRow(r) {
-  return `<a class="ms-row" href="${playerUrl(r.id)}">${mugOf(r.id, r.t, r.n)}${msWho(r, `<span class="ms-what"><em>${ord(r.m)}</em> career ${NOUN[r.s]}</span>`)}<span class="ms-r"><b style="font-size:12px">${dayOf(r.d)}</b><small>${r.ha === 'H' ? 'vs' : '@'} ${esc(r.o)}</small></span></a>`;
+  return `<a class="ms-row" href="${playerUrl(r.id)}">${mugOf(r.id, r.t, r.n)}${msWho(r, `<span class="ms-what">${r.rec ? recLine(r, true) : `<em>${ord(r.m)}</em> career ${NOUN[r.s]}`}</span>`)}<span class="ms-r"><b style="font-size:12px">${dayOf(r.d)}</b><small>${r.ha === 'H' ? 'vs' : '@'} ${esc(r.o)}</small></span></a>`;
 }
 function milestones() {
   if (!ms) return '<p class="pl-msg">Milestones are not available yet.</p>';
@@ -63,13 +65,13 @@ function milestones() {
   const doneAll = ms.done.filter(keep);
   const doneShown = st.allDone ? doneAll : done;
   const closeShown = st.allClose ? close : close.slice(0, 12);
-  const tiles = milestoneTiles(ms.close.filter(keep)).map((r) => `<a class="ms-tile" href="${playerUrl(r.id)}">${mugOf(r.id, r.t, r.n)}<div><div class="big">${r.m.toLocaleString('en-US')}</div><div class="lbl">${esc(r.n)} · career ${markLabel(r.s)}</div><div class="to">${r.need} to go · ${r.s === 'gamesPlayed' && r.need === 1 ? 'next game' : `about ${r.eta} ${r.eta === 1 ? 'game' : 'games'}`}</div></div></a>`).join('');
+  const tiles = milestoneTiles(ms.close.filter(keep)).map((r) => `<a class="ms-tile" href="${playerUrl(r.id)}">${mugOf(r.id, r.t, r.n)}<div><div class="big">${r.rec ? 'RECORD' : r.m.toLocaleString('en-US')}</div><div class="lbl">${esc(r.n)} · ${r.rec ? `${esc(recScope(r.rec))} all-time ${markLabel(r.s)} record` : `career ${markLabel(r.s)}`}</div><div class="to">${r.need} to go · ${r.s === 'gamesPlayed' && r.need === 1 ? 'next game' : `about ${r.eta} ${r.eta === 1 ? 'game' : 'games'}`}</div></div></a>`).join('');
   const more = (n, shown, key, text) => (n > shown ? `<button type="button" class="ms-more" data-more="${key}">${text}</button>` : '');
   return `${tiles ? `<div class="ms-tile-big">${tiles}</div>` : ''}
     <div class="ms-seg" role="tablist"><button type="button" data-seg="close" aria-pressed="${st.seg === 'close'}">Close</button><button type="button" data-seg="done" aria-pressed="${st.seg === 'done'}">Recently reached</button></div>
     <div class="ms-two" data-seg="${st.seg}">
       <section class="ms-card ms-c1"><h2>Close</h2><p class="pl-note">Next career mark, due before the season ends at this season's pace (last season counts half). Career totals from NHL.com.</p>${closeShown.length ? closeShown.map(closeRow).join('') : '<p class="pl-empty">Nobody is close to a mark with these filters.</p>'}${more(close.length, closeShown.length, 'close', `Show all ${close.length} due this season`)}</section>
-      <section class="ms-card ms-c2"><h2>Recently reached</h2><p class="pl-note">${st.allDone ? 'All this season' : 'Past 2 weeks'}. Tap a name for the player card.</p>${doneShown.length ? doneShown.map(doneRow).join('') : '<p class="pl-empty">No milestones reached in this window.</p>'}${more(doneAll.length, doneShown.length, 'done', `Show all ${doneAll.length} this season`)}</section>
+      <section class="ms-card ms-c2"><h2>Recently reached</h2><p class="pl-note">${st.allDone ? 'All this season' : 'Past 2 weeks (all-time records, 2 months)'}. Tap a name for the player card.</p>${doneShown.length ? doneShown.map(doneRow).join('') : '<p class="pl-empty">No milestones reached in this window.</p>'}${more(doneAll.length, doneShown.length, 'done', `Show all ${doneAll.length} this season`)}</section>
     </div>`;
 }
 
