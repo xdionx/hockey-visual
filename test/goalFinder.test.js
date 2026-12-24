@@ -53,3 +53,13 @@ test('typed search fills the filters and keeps the season picks', () => {
   assert.deepEqual([b.k, b.y, b.st, b.min, b.sec], [2, ['wrist', 'cradle'], ['5v4'], '0', '1']);
   assert.equal(zoneOfGoal(95, 0), 'behind-net');
 });
+
+test('a pick turned into NOT excludes, from buttons, players or typed words', () => {
+  const goals = build();
+  const F = { ...emptyFilters(20262027), z: ['outside'], f: ['EN'], not: ['f:EN'] };
+  assert.equal(goals.filter((g) => matchGoal(g, F)).length, 0);
+  assert.equal(goals.filter((g) => matchGoal(g, { ...F, z: [] })).length, 2);
+  assert.equal(goals.filter((g) => matchGoal(g, { ...emptyFilters(20262027), s: 1, not: ['s:1'] })).length, 1);
+  const q = parseQuery('outside not empty net not kucherov no 3v3', [[1, 'Nikita Kucherov', 5, 0]], emptyFilters(20262027));
+  assert.deepEqual([q.f, q.st, q.s, q.not], [['EN'], ['3v3'], 1, ['st:3v3', 'f:EN', 's:1']]);
+});

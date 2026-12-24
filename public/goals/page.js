@@ -3,7 +3,7 @@
 import { getStatic } from '../data.js';
 import { currentSeason } from '../player/store.js';
 import { playClip, stopClip } from '../game/videoPlayer.js';
-import { goalsFile, expandGoals, sortGoals, emptyFilters, matchGoal, inZone, parseQuery, goalClock, periodName, plain,
+import { goalsFile, expandGoals, sortGoals, emptyFilters, matchGoal, isNot, inZone, parseQuery, goalClock, periodName, plain,
   FIRST_GOALS_SEASON, SHOT_TYPES, STRENGTHS, SITUATIONS, PERIODS, GAME_TYPES, ZONE_NAMES } from '../src/goalFinder.js';
 
 const $ = (id) => document.getElementById(id);
@@ -38,7 +38,8 @@ async function loadSeasonGoals(year) {
 let wanted = 0;
 async function refresh() {
   const ticket = ++wanted;
-  const years = F.sn.length ? F.sn : SEASONS.map(([y]) => y);
+  const picked = F.sn.filter((y) => !isNot(F, 'sn', y));
+  const years = picked.length ? picked : SEASONS.map(([y]) => y).filter((y) => !isNot(F, 'sn', y));
   if (years.some((y) => !loaded.has(y))) $('count').textContent = 'Loading…';
   const lists = await Promise.all(years.map(loadSeasonGoals));
   if (ticket !== wanted) return;
@@ -58,7 +59,15 @@ const CHIP = {
   y: (v) => v, st: (v) => STRENGTHS.find(([k]) => k === v)?.[1] ?? v, f: (v) => SITUATIONS.find(([k]) => k === v)[1], p: (v) => PERIODS.find(([k]) => k === v)[1],
   z: (v) => ZONE_NAMES[v], min: (v) => `${F.left ? 'Clock' : 'Period'} minute ${v}`, sec: (v) => `${F.left ? 'Clock' : 'Period'} second :${String(v).padStart(2, '0')}`,
 };
-const toggle = (list, v) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
+const picksOf = (key) => (Array.isArray(F[key]) ? F[key] : F[key] ? [F[key]] : []);
+const unflag = (key, v) => { F.not = F.not.filter((x) => x !== `${key}:${v}`); };
+const flip = (key, v) => { if (isNot(F, key, v)) unflag(key, v); else F.not.push(`${key}:${v}`); };
+/** A tap cycles a button or zone: picked, then NOT, then off. */
+function cycle(key, v) {
+  if (!F[key].includes(v)) { unflag(key, v); F[key] = [...F[key], v]; }
+  else if (!isNot(F, key, v)) flip(key, v);
+  else { unflag(key, v); F[key] = F[key].filter((x) => x !== v); }
+}
 
 // ---- Controls ----
 
@@ -68,7 +77,7 @@ for (const [id, list] of Object.entries(GROUPS)) {
   $(id).onclick = (e) => {
     const v = e.target.dataset.v;
     if (!v) return;
-    F[id] = toggle(F[id], v);
+    cycle(id, v);
     if (id === 'sn') refresh(); else redraw();
   };
 }
@@ -89,7 +98,7 @@ function typeahead(key, placeholder) {
   let hits = [];
   let at = 0;
   const close = () => { ul.hidden = true; input.setAttribute('aria-expanded', 'false'); };
-  const pick = (v) => { F[key] = v; close(); input.blur(); redraw(); };
+  const pick = (v) => { if (F[key]) unflag(key, F[key]); F[key] = v; close(); input.blur(); redraw(); };
   const show = () => {
     const words = plain(input.value).split(/\s+/).filter(Boolean);
     const count = new Map();
@@ -133,19 +142,22 @@ const RINK = [
   ['net-front', [[89, -8], [79, -13.5], [79, 13.5], [89, 8]], 0, -83, 'Net front', true],
   ['outside', rect(14, 25, -42.5, 42.5), 0, -19, 'Outside the zone', true],
 ];
-const zoneOn = (zone) => F.z.some((z) => inZone(zone, z));
+const zonePicks = (zone) => F.z.filter((z) => inZone(zone, z));
 function rink(list) {
   const count = {};
   for (const g of list) count[g.z] = (count[g.z] ?? 0) + 1;
   const had = document.activeElement?.closest?.('#rink [data-z]')?.dataset.z;
   $('rink').innerHTML = '<clipPath id="ice"><path d="M-42.5,-25 V-72 Q-42.5,-100 -14.5,-100 H14.5 Q42.5,-100 42.5,-72 V-25 Z"/></clipPath>'
     + RINK.map(([zone, poly, x, y, text, line]) => {
-      const on = zoneOn(zone);
+      const picks = zonePicks(zone);
+      const not = picks.some((z) => isNot(F, 'z', z));
+      const on = picks.length > 0 && !not;
       const n = count[zone] ?? 0;
       const plate = zone === 'net-front' || zone === 'outer-plate';
-      const words = line ? `<text x="${x}" y="${y + 1}" font-size="3.4">${text} <tspan font-weight="800" font-size="4.4">${n}</tspan></text>`
-        : `<text x="${x}" y="${y}" font-size="3.4">${text}</text><text x="${x}" y="${y + 6}" font-size="5.5" font-weight="800">${n}</text>`;
-      return `<g data-z="${zone}" role="button" tabindex="0" aria-pressed="${on}" aria-label="${ZONE_NAMES[zone]}, ${n} goals"><polygon points="${poly.map(([a, b]) => `${-b},${-a}`).join(' ')}"${zone === 'outside' ? '' : ' clip-path="url(#ice)"'} fill="${on ? '#be123c' : plate ? '#fde68a' : '#e8eff9'}" stroke="#475569" stroke-width=".5"/><g fill="${on ? '#fff' : '#0f172a'}" text-anchor="middle" style="pointer-events:none">${words}</g></g>`;
+      const name = not ? `⊘ ${text}` : text;
+      const words = line ? `<text x="${x}" y="${y + 1}" font-size="3.4">${name} <tspan font-weight="800" font-size="4.4">${n}</tspan></text>`
+        : `<text x="${x}" y="${y}" font-size="3.4">${name}</text><text x="${x}" y="${y + 6}" font-size="5.5" font-weight="800">${n}</text>`;
+      return `<g data-z="${zone}" role="button" tabindex="0" aria-pressed="${on}" aria-label="${not ? 'Not ' : ''}${ZONE_NAMES[zone]}, ${n} goals"><polygon points="${poly.map(([a, b]) => `${-b},${-a}`).join(' ')}"${zone === 'outside' ? '' : ' clip-path="url(#ice)"'} fill="${not ? '#1d4ed8' : on ? '#be123c' : plate ? '#fde68a' : '#e8eff9'}" stroke="#475569" stroke-width=".5"/><g fill="${on || not ? '#fff' : '#0f172a'}" text-anchor="middle" style="pointer-events:none">${words}</g></g>`;
     }).join('')
     + '<line x1="-42.5" x2="42.5" y1="-25" y2="-25" stroke="#1d4ed8" stroke-width="1.2" style="pointer-events:none"/>';
   if (had) $('rink').querySelector(`[data-z="${had}"]`).focus();
@@ -153,9 +165,15 @@ function rink(list) {
 function tapZone(e) {
   const zone = e.target.closest('[data-z]')?.dataset.z;
   if (!zone) return;
-  // A typed "point" or "home plate" covers two zones: split it before taking one of them off.
-  const picked = RINK.map(([z]) => z).filter(zoneOn);
-  F.z = toggle(picked, zone);
+  // A typed "point" or "home plate" covers two zones: split it before changing one of them.
+  for (const group of F.z.filter((z) => z === 'point' || z === 'plate')) {
+    const not = isNot(F, 'z', group);
+    unflag('z', group);
+    const parts = RINK.map(([z]) => z).filter((z) => inZone(z, group));
+    F.z = [...F.z.filter((z) => z !== group), ...parts];
+    if (not) F.not.push(...parts.map((z) => `z:${z}`));
+  }
+  cycle('z', zone);
   redraw();
 }
 $('rink').onclick = tapZone;
@@ -176,12 +194,24 @@ function draw(failed = false) {
     clear.hidden = !F[key];
   }
   for (const id of Object.keys(GROUPS)) {
-    for (const b of $(id).children) { const on = F[id].includes(b.dataset.v); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
+    for (const b of $(id).children) {
+      const picked = F[id].includes(b.dataset.v);
+      const not = picked && isNot(F, id, b.dataset.v);
+      b.classList.toggle('on', picked && !not);
+      b.classList.toggle('not', not);
+      b.setAttribute('aria-pressed', picked && !not);
+      const text = b.dataset.label ??= b.textContent;
+      b.textContent = not ? `⊘ ${text}` : text;
+      if (not) b.setAttribute('aria-label', `Not ${text}`); else b.removeAttribute('aria-label');
+    }
   }
   for (const b of $('mode').children) { const on = F.left === (b.dataset.v === '1'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
   for (const k of ['min', 'sec']) if (document.activeElement !== $(k)) $(k).value = F[k] === '' ? '' : k === 'sec' ? F[k].padStart(2, '0') : F[k];
-  $('chips').innerHTML = Object.keys(CHIP).flatMap((k) => (Array.isArray(F[k]) ? F[k] : F[k] ? [F[k]] : [])
-    .map((v) => `<button type="button" data-k="${k}" data-v="${esc(v)}">${esc(CHIP[k](v))} &#10005;</button>`)).join('');
+  $('chips').innerHTML = Object.keys(CHIP).flatMap((k) => picksOf(k).map((v) => {
+    const not = isNot(F, k, v);
+    const text = esc(`${not ? '⊘ NOT ' : ''}${CHIP[k](v)}`);
+    return `<span class="gf-chip${not ? ' not' : ''}"><button type="button" data-k="${k}" data-v="${esc(v)}" data-act="flip" title="${not ? 'Include instead' : 'Exclude instead (NOT)'}">${text}</button><button type="button" data-k="${k}" data-v="${esc(v)}" aria-label="Remove ${text}">&#10005;</button></span>`;
+  })).join('');
   $('count').innerHTML = `${cur.length.toLocaleString('en-US')} <small>goal${cur.length === 1 ? '' : 's'}${failed ? ' · a season failed to load' : ''}</small>`;
   const clips = cur.filter((g) => g.h).length;
   $('all').disabled = !clips;
@@ -193,9 +223,14 @@ function draw(failed = false) {
 const redraw = () => { shown = PAGE; draw(); };
 
 $('chips').onclick = (e) => {
-  const { k, v } = e.target.dataset;
+  const { k, v, act } = e.target.dataset;
   if (!k) return;
-  F[k] = Array.isArray(F[k]) ? F[k].filter((x) => x !== v) : ['s', 'a', 'k'].includes(k) ? 0 : '';
+  const value = ['s', 'a', 'k'].includes(k) ? Number(v) : v;
+  if (act === 'flip') flip(k, value);
+  else {
+    unflag(k, value);
+    F[k] = Array.isArray(F[k]) ? F[k].filter((x) => x !== v) : ['s', 'a', 'k'].includes(k) ? 0 : '';
+  }
   if (k === 'sn') refresh(); else redraw();
 };
 $('q').oninput = (e) => { F = parseQuery(e.target.value, players, F); redraw(); };

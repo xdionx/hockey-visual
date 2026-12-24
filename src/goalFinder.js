@@ -106,25 +106,34 @@ export function goalClock(g, left = true) {
 
 /** Filters: the multi-pick groups are arrays (any of them), everything set must match. */
 export function emptyFilters(season) {
-  return { sn: season ? [String(season).slice(0, 4)] : [], gt: [], s: 0, a: 0, k: 0, o: '', y: [], st: [], f: [], p: [], z: [], min: '', sec: '', left: true };
+  return { sn: season ? [String(season).slice(0, 4)] : [], gt: [], s: 0, a: 0, k: 0, o: '', y: [], st: [], f: [], p: [], z: [], min: '', sec: '', left: true, not: [] };
 }
+// Does the goal have this one value of a filter?
+const HAS = {
+  sn: (g, v) => g.sn === v, gt: (g, v) => g.gt === v, s: (g, v) => g.s === v, a: (g, v) => g.a.includes(v), k: (g, v) => g.k === v, o: (g, v) => g.o === v,
+  y: (g, v) => g.y === v, st: (g, v) => g.st === v, f: (g, v) => g.f.includes(v), p: (g, v) => periodKey(g) === v, z: (g, v) => inZone(g.z, v),
+  min: (g, v, F) => goalClock(g, F.left)[0] === Number(v), sec: (g, v, F) => goalClock(g, F.left)[1] === Number(v),
+};
+/** A pick can be turned into NOT: it stays in its group and is listed in F.not as "group:value". */
+export const isNot = (F, key, v) => F.not.includes(`${key}:${v}`);
 export function matchGoal(g, F, skip = '') {
-  const any = (key, list, has) => key === skip || !list.length || has(list);
-  const num = (key, v) => key === skip || F[key] === '' || goalClock(g, F.left)[v] === Number(F[key]);
-  return any('sn', F.sn, (l) => l.includes(g.sn)) && any('gt', F.gt, (l) => l.includes(g.gt))
-    && (!F.s || skip === 's' || g.s === F.s) && (!F.a || skip === 'a' || g.a.includes(F.a)) && (!F.k || skip === 'k' || g.k === F.k) && (!F.o || skip === 'o' || g.o === F.o)
-    && any('y', F.y, (l) => l.includes(g.y)) && any('st', F.st, (l) => l.includes(g.st)) && any('f', F.f, (l) => l.some((x) => g.f.includes(x))) && any('p', F.p, (l) => l.includes(periodKey(g)))
-    && any('z', F.z, (l) => l.some((z) => inZone(g.z, z))) && num('min', 0) && num('sec', 1);
+  return Object.entries(HAS).every(([key, has]) => {
+    if (key === skip) return true;
+    const picks = Array.isArray(F[key]) ? F[key] : F[key] ? [F[key]] : [];
+    const wanted = picks.filter((v) => !isNot(F, key, v));
+    return (!wanted.length || wanted.some((v) => has(g, v, F))) && !picks.some((v) => isNot(F, key, v) && has(g, v, F));
+  });
 }
 
 export const plain = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
+const NEGATE = /\b(?:not|no|non|except|without)[ -]+$/;
 const WORDS = [
   [/\b([3-6]) ?(?:v|on) ?([3-6])\b(?: pp| sh)?/, 'st', null], [/goalie pulled|pulled goalie|extra attacker/, 'f', 'PULL'], [/power ?play|\bpp\b/, 'f', 'PPG'], [/short ?handed/, 'f', 'SHG'],
   [/empty ?net/, 'f', 'EN'], [/ot winner|overtime/, 'f', 'OTW'], [/game ?winner/, 'f', 'GW'], [/penalty shot/, 'f', 'PS'], [/awarded/, 'f', 'AW'], [/own ?goal/, 'f', 'OG'], [/goalie goal/, 'f', 'GG'],
   [/backhand/, 'y', 'backhand'], [/wrist/, 'y', 'wrist'], [/snap/, 'y', 'snap'], [/slap/, 'y', 'slap'], [/\btip(?:-?in)?\b/, 'y', 'tip-in'], [/deflect(?:ed|ion)?/, 'y', 'deflected'], [/wrap(?:-?around)?/, 'y', 'wrap-around'],
   [/cradle|lacrosse|michigan/, 'y', 'cradle'], [/between.?(?:the.?)?legs/, 'y', 'between-legs'], [/\bpoke/, 'y', 'poke'], [/\bbat(?:ted)?\b/, 'y', 'bat'],
-  [/home ?plate/, 'z', 'plate'], [/outer(?: plate)?|slot/, 'z', 'outer-plate'], [/net ?front|in tight|crease/, 'z', 'net-front'], [/\bpoint\b/, 'z', 'point'], [/playoffs?/, 'gt', 'P'],
+  [/home ?plate/, 'z', 'plate'], [/outside(?: the zone)?/, 'z', 'outside'], [/outer(?: plate)?|slot/, 'z', 'outer-plate'], [/net ?front|in tight|crease/, 'z', 'net-front'], [/\bpoint\b/, 'z', 'point'], [/playoffs?/, 'gt', 'P'],
 ];
 
 /**
@@ -132,7 +141,7 @@ const WORDS = [
  * [[id, name, goals scored, goals against in net]]; each word picks the busiest player with a name starting with it.
  */
 export function parseQuery(query, players, F) {
-  const out = { ...emptyFilters(), sn: F.sn, gt: [...F.gt], left: F.left };
+  const out = { ...emptyFilters(), sn: F.sn, gt: [...F.gt], left: F.left, not: F.not.filter((x) => /^(sn|gt):/.test(x)) };
   let t = plain(query);
   const time = t.match(/(\d{1,2})?:(\d{2})/);
   if (time) {
@@ -145,14 +154,19 @@ export function parseQuery(query, players, F) {
     while ((m = t.match(re))) {
       const v = value ?? `${m[1]}v${m[2]}`;
       if (!Array.isArray(out[key])) out[key] = v; else if (!out[key].includes(v)) out[key].push(v);
-      t = t.replace(m[0], ' ');
+      const before = t.slice(0, m.index);
+      const no = before.match(NEGATE);
+      if (no) out.not.push(`${key}:${v}`);
+      t = `${no ? before.slice(0, no.index) : before} ${t.slice(m.index + m[0].length)}`;
     }
   }
-  for (const w of t.split(/\s+/).filter((x) => x.length > 2)) {
+  for (const w of t.split(/\s+/).filter((x) => x.length > 2 && !['not', 'except', 'without'].includes(x))) {
     const hits = players.filter(([, name]) => plain(name).split(/[ -]/).some((p) => p.startsWith(w)));
     if (!hits.length) continue;
     const [id, , , against] = hits.sort((a, b) => b[2] + b[3] - (a[2] + a[3]))[0];
-    out[against ? 'k' : 's'] = id;
+    const key = against ? 'k' : 's';
+    out[key] = id;
+    if (new RegExp(`(?:\\bnot|\\bno|\\bexcept|\\bwithout) +${w.replace(/[^a-z0-9]/g, '')}`).test(plain(query))) out.not.push(`${key}:${id}`);
   }
   return out;
 }
