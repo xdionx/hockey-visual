@@ -12,13 +12,12 @@
 .gf-search li { display: flex; justify-content: space-between; gap: 10px; padding: 9px 10px; border-radius: 6px; cursor: pointer; }
 .gf-search li.on, .gf-search li:hover { background: #334155; }
 .gf-search li small { color: #cbd5e1; white-space: nowrap; }
-.gf-search li { align-items: center; }
-.gf-roles { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
-.gf-search .gf-roles small { border: 1px solid #64748b; border-radius: 999px; padding: 5px 10px; }
-.gf-search .gf-roles small:hover, .gf-search .gf-roles small.on { background: #e11d48; border-color: #e11d48; color: #fff; }
 .gf-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .gf-chip { display: inline-flex; border: 1px solid #64748b; border-radius: 999px; background: var(--chip); }
 .gf .gf-chip button { height: 28px; border: 0; border-radius: 999px; background: none; font-size: 13px; }
+.gf-role { display: inline-flex; margin: 2px 0 2px 2px; border-radius: 999px; background: #0f172a; }
+.gf .gf-chip .gf-role button { height: 24px; padding: 0 9px; color: #cbd5e1; }
+.gf .gf-chip .gf-role button.on { background: #e11d48; color: #fff; font-weight: 700; }
 .gf-chip.not { border-color: #1d4ed8; background: #1d4ed8; }
 .gf .gf-chip.not button { color: #fff; }
 .gf-cols { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 16px; align-items: start; }
