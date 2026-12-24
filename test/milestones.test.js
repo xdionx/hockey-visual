@@ -119,3 +119,9 @@ test('recentDone keeps records longer than other marks', () => {
   const done = [{ d: '2026-12-20' }, { d: '2026-11-20' }, { d: '2026-11-20', rec: { sc: 'NHL' } }, { d: '2026-09-01', rec: { sc: 'NHL' } }];
   assert.equal(recentDone(done, '2026-12-24').length, 2);
 });
+
+test('games played marks: 500, 1000 and every 100 after 1000', () => {
+  assert.deepEqual(marksFor('gamesPlayed', 'C').slice(0, 4), [500, 1000, 1100, 1200]);
+  assert.deepEqual(marksFor('gamesPlayed', 'G').slice(0, 3), [500, 1000, 1100]);
+  assert.ok(!marksFor('gamesPlayed', 'C').includes(600));
+});
