@@ -186,7 +186,19 @@ export function suggest(query, entries, limit = 8) {
       for (const e of hits) total.set(e.label, (total.get(e.label) ?? 0) + e.weight);
       const role = (e) => ['s', 'k', 'a', 'o'].indexOf(e.key);
       hits.sort((a, b) => score(a) - score(b) || (a.weight > 0) - (b.weight > 0) || total.get(b.label) - total.get(a.label) || a.label.localeCompare(b.label) || role(a) - role(b));
-      return { rest, hits: hits.slice(0, limit).map((e) => ({ ...e, not })) };
+      // One row per player: their scorer, goalie and assist picks sit together in `roles`.
+      const rows = [];
+      const player = new Map();
+      for (const e of hits) {
+        const isPlayer = ['s', 'k', 'a'].includes(e.key);
+        const row = isPlayer && player.get(e.value);
+        if (row) row.roles.push({ ...e, not });
+        else {
+          rows.push({ ...e, not, roles: [{ ...e, not }] });
+          if (isPlayer) player.set(e.value, rows.at(-1));
+        }
+      }
+      return { rest, hits: rows.slice(0, limit) };
     }
   }
   return { rest: '', hits: [] };

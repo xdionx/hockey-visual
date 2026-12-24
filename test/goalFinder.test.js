@@ -49,7 +49,7 @@ test('the search box only suggests: a zone phrase never turns into a player', ()
   const all = [...filterEntries(), ...names];
   const top = (q) => { const r = suggest(q, all); return [r.hits[0]?.label, r.hits[0]?.not, r.rest]; };
   const both = nameEntries([{ s: 1, a: [], k: 0, o: 'X' }, { s: 3, a: [1], k: 0, o: 'X' }, { s: 3, a: [1], k: 0, o: 'X' }], { 1: 'Shea Theodore', 3: 'Al Other' }, {});
-  assert.deepEqual(suggest('theo', both).hits.map((h) => h.kind), ['Scorer', 'Assist']);
+  assert.deepEqual(suggest('theo', both).hits.map((h) => h.roles.map((r) => r.kind)), [['Scorer', 'Assist']]); // one row per player
   assert.deepEqual(top('behind'), ['Behind the net', false, '']);
   assert.deepEqual(top('behind the'), ['Behind the net', false, '']);
   assert.deepEqual(top('shea pow'), ['Power play', false, 'shea']);
