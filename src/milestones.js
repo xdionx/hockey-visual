@@ -102,7 +102,8 @@ export function buildMilestones({ players, teamGames, reached = [], asof, season
   }
   if (records) close.push(...recordChase(records, players, teamGames));
   close.sort((a, b) => a.eta - b.eta || a.need - b.need || a.n.localeCompare(b.n));
-  const done = reached.slice().sort((a, b) => b.d.localeCompare(a.d) || b.m - a.m);
+  const seasonOver = Object.values(teamGames).length > 0 && Object.values(teamGames).every((g) => g >= games);
+  const done = reached.filter((r) => !r.rec || seasonOver || !teammates(players, r.id, r.rec.pid)).sort((a, b) => b.d.localeCompare(a.d) || b.m - a.m);
   return { v: MILESTONES_VERSION, season, asof, names, close, done };
 }
 
@@ -133,10 +134,14 @@ export function milestoneTiles(close, n = 3, maxEta = 8) {
 /** Categories tracked for records: skater goals, assists, points; goalie wins, shutouts. */
 export const RECORD_KEYS = ['skater:goals', 'skater:assists', 'skater:points', 'goalie:wins', 'goalie:shutouts'];
 
+/** Two active teammates (same current team): the lead can swap back and forth, so it waits for the end of the regular season. */
+const teammates = (players, a, b) => !!players[a] && !!players[b] && players[a].t === players[b].t;
+
 const recScopes = (records) => [['NHL', records?.nhl ?? {}], ...Object.entries(records?.fr ?? {})];
 
 /** Active players projected to pass the all-time leader before the season ends. Rows look like closeMarks rows, plus rec: { sc, nm, v }. */
 export function recordChase(records, players, teamGames) {
+  // Active teammates trading the lead wait until the regular season ends (Dion, 2026-12-24); the same player on another team (Stamkos now on NSH, Kucherov on TBL) doesn't count.
   const out = [];
   for (const [sc, byKey] of recScopes(records)) {
     for (const [key, list] of Object.entries(byKey)) {
@@ -145,6 +150,7 @@ export function recordChase(records, players, teamGames) {
       if (lv == null) continue;
       for (const [pid, name, v] of list.slice(1)) {
         const r = players[pid];
+        if (teammates(players, pid, list[0][0])) continue;
         if (!r || (sc !== 'NHL' && r.t !== sc) || kindOf(r.p) !== (key.startsWith('goalie') ? 'G' : 'S')) continue;
         const gp = r.s?.gamesPlayed ?? 0;
         const tg = teamGames[r.t];
@@ -166,7 +172,7 @@ export function recordChase(records, players, teamGames) {
  * Active players who now lead a list and took the lead this season (his total before the season was not above the runner-up's now).
  * Returns { id, sc, key, stat, v, start, passed: { id, name, v } } (to date the moment in the game log).
  */
-export function recordLeaders(records, players) {
+export function recordLeaders(records, players, { seasonOver = false } = {}) {
   const out = [];
   for (const [sc, byKey] of recScopes(records)) {
     for (const [key, list] of Object.entries(byKey)) {
@@ -175,6 +181,7 @@ export function recordLeaders(records, players) {
       const [rid, rname, rv] = list[1] ?? [];
       const r = players[pid];
       if (!r || rv == null || v <= rv || (sc !== 'NHL' && r.t !== sc)) continue;
+      if (teammates(players, pid, rid) && !seasonOver) continue; // active teammates swapping the lead: wait for the end of the regular season
       const start = v - ((sc === 'NHL' ? r.s : r.ts ?? r.s)?.[stat] ?? 0);
       if (start <= rv) out.push({ id: String(pid), sc, key, stat, v, start, passed: { id: String(rid), name: rname, v: rv } });
     }

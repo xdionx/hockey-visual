@@ -125,3 +125,20 @@ test('games played marks: 500, 1000 and every 100 after 1000', () => {
   assert.deepEqual(marksFor('gamesPlayed', 'G').slice(0, 3), [500, 1000, 1100]);
   assert.ok(!marksFor('gamesPlayed', 'C').includes(600));
 });
+
+test('active teammates trading a lead wait for the end of the season; active players on other teams do not', () => {
+  const mk = (t, cur) => { const r = slimLanding(landing('C', { points: 0, goals: 0, assists: 0, gamesPlayed: 800 }, { goals: 0, assists: 0, points: cur, gamesPlayed: 30 }), 20262027); r.t = t; r.ts = r.s; return r; };
+  const records = { nhl: {}, fr: { VGK: { 'skater:points': [[1, 'Stone', 427], [2, 'Karlsson', 423]] }, TBL: { 'skater:points': [[3, 'Kucherov', 1163], [4, 'Stamkos', 1137]] } } };
+  // both on VGK: held
+  const vgk = { 1: Object.assign(mk('VGK', 20), { c: { points: 427 } }), 2: Object.assign(mk('VGK', 20), { c: { points: 423 } }) };
+  assert.equal(recordLeaders({ nhl: {}, fr: { VGK: records.fr.VGK } }, vgk).length, 0);
+  assert.equal(recordLeaders({ nhl: {}, fr: { VGK: records.fr.VGK } }, vgk, { seasonOver: true }).length, 1);
+  // Stamkos now plays for another team: his TBL total is frozen, so Kucherov's record counts
+  const tbl = { 3: Object.assign(mk('TBL', 40), { c: { points: 1163 } }), 4: Object.assign(mk('NSH', 40), { c: { points: 1296 } }) };
+  assert.equal(recordLeaders({ nhl: {}, fr: { TBL: records.fr.TBL } }, tbl).length, 1);
+  // build: a stored record row whose rival is still live is hidden until the season is over
+  const row = { id: '1', d: '2026-11-01', m: 424, rec: { sc: 'VGK', nm: 'Karlsson', v: 423, pid: '2' } };
+  const run = (teamGames) => buildMilestones({ players: vgk, teamGames, reached: [row], asof: '2026-12-14', season: 20262027 }).done.length;
+  assert.equal(run({ VGK: 40 }), 0);
+  assert.equal(run({ VGK: 82 }), 1);
+});

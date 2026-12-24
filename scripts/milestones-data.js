@@ -81,7 +81,9 @@ export async function writeMilestones({ season, outDir, totalPlayers, now = Date
     if (rec && Object.keys(rec.fr).length > 20 && Object.values(rec.nhl).every((l) => l.length)) cache.records = rec;
   }
   // Players who took the lead this season: dated once from the game log (only his games with that team count for a franchise record).
-  for (const h of recordLeaders(cache.records, cache.players)) {
+  cache.reached = cache.reached.filter((x) => !x.rec || x.rec.pid); // older record rows had no rival id: re-derived below
+  const seasonOver = Object.values(teamGames).every((g) => g >= 82);
+  for (const h of recordLeaders(cache.records, cache.players, { seasonOver })) {
     if (cache.reached.some((x) => x.id === h.id && x.s === h.stat && x.rec?.sc === h.sc)) continue;
     const r = cache.players[h.id];
     const log = await getPlayerGameLog(h.id, season).catch(() => null);
@@ -89,7 +91,7 @@ export async function writeMilestones({ season, outDir, totalPlayers, now = Date
     const rlog = rv && (h.sc === 'NHL' || rv.t === h.sc) ? await getPlayerGameLog(h.passed.id, season).catch(() => null) : null;
     const rival = rlog ? { log: rlog, start: h.passed.v - ((h.sc === 'NHL' ? rv.s : rv.ts ?? rv.s)?.[h.stat] ?? 0), team: h.sc === 'NHL' ? null : h.sc } : { v: h.passed.v };
     const hit = leadGame(log, h.stat, h.start, h.sc === 'NHL' ? null : h.sc, rival);
-    if (hit) cache.reached.push({ id: h.id, n: r.n, t: r.t, p: r.p === 'G' ? 'G' : 'S', s: h.stat, m: h.passed.v + 1, c: h.v, ...hit, rec: { sc: h.sc, nm: h.passed.name, v: h.passed.v } });
+    if (hit) cache.reached.push({ id: h.id, n: r.n, t: r.t, p: r.p === 'G' ? 'G' : 'S', s: h.stat, m: h.passed.v + 1, c: h.v, ...hit, rec: { sc: h.sc, nm: h.passed.name, v: h.passed.v, pid: h.passed.id } });
     await sleep(150);
   }
   await mkdir(outDir, { recursive: true });
