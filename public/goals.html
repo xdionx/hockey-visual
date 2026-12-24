@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="icons/favicon.svg?v=hv2" type="image/svg+xml">
+  <link rel="icon" href="icons/favicon.ico?v=hv2" sizes="any">
+  <link rel="icon" href="icons/favicon-32.png?v=hv2" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=hv2">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0a0e17">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="NHL Scores">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Goal finder</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="nav.css">
+  <link rel="stylesheet" href="goals/goals.css">
+</head>
+<body>
+  <div class="gf">
+    <h1>Goal finder</h1>
+    <p class="gf-sub">Every goal since 2023-24, with its clip.</p>
+    <input id="q" type="search" placeholder="Try: kucherov power play · shesterkin backhand · mcdavid overtime" aria-label="Search goals" autocomplete="off">
+    <div class="gf-chips" id="chips"></div>
+    <button type="button" id="filtersBtn" aria-expanded="false">Filters and rink</button>
+    <div class="gf-cols">
+      <div class="gf-card" id="side">
+        <h2>Season <span>(pick any number, in every group)</span></h2><div class="gf-seg" id="sn"></div>
+        <h2>Games</h2><div class="gf-seg" id="gt"></div>
+        <h2>Scored from (tap a zone)</h2><svg id="rink" viewBox="-43 -101 86 88" role="group" aria-label="Rink zones"></svg>
+        <h2>Players</h2>
+        <div class="gf-two"><div class="gf-ta" id="s"></div><div class="gf-ta" id="a"></div><div class="gf-ta" id="k"></div><div class="gf-ta" id="o"></div></div>
+        <h2>Shot type</h2><div class="gf-seg" id="y"></div>
+        <h2>Strength</h2><div class="gf-seg" id="st"></div>
+        <h2>Situation</h2><div class="gf-seg" id="f"></div>
+        <h2>Period</h2><div class="gf-seg" id="p"></div>
+        <h2>Goal time</h2>
+        <div class="gf-time"><input id="min" inputmode="numeric" maxlength="2" placeholder="Min" aria-label="Minute"><b>:</b><input id="sec" inputmode="numeric" maxlength="2" placeholder="Sec" aria-label="Second"><div class="gf-seg" id="mode"><button type="button" data-v="1">Left on clock</button><button type="button" data-v="0">Into period</button></div></div>
+      </div>
+      <div class="gf-card">
+        <div class="gf-head"><div class="gf-n" id="count" aria-live="polite">Loading…</div><button type="button" id="all" class="gf-play" disabled>&#9654; Play all</button></div>
+        <div id="list"></div>
+        <button type="button" id="more" class="gf-more" hidden>Show more</button>
+      </div>
+    </div>
+  </div>
+  <dialog id="dlg" class="gf-dlg" aria-labelledby="dt">
+    <div class="gf-lh"><b id="dt"></b><button type="button" id="x" aria-label="Close video">&times;</button></div>
+    <div id="vid" class="gf-vid"></div>
+    <div class="gf-lf"><button type="button" id="prev">&#8249; Prev</button><span class="gf-next" id="next"></span><label><input type="checkbox" id="auto" checked> Auto-play next</label><button type="button" id="nx">Next &#8250;</button></div>
+  </dialog>
+  <script type="module" src="goals/page.js"></script>
+  <script type="module" src="nav.js"></script>
+</body>
+</html>

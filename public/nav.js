@@ -9,7 +9,7 @@ import { betaLink } from './src/betaLink.js';
 // Injected at the top of <body>; links are relative, so it works at the site root and under /test/.
 const path = location.pathname.split('/').pop() || 'index.html';
 const here = {
-  'index.html': 'scores', 'game.html': 'scores', 'last-night.html': 'lastNight', 'player.html': 'stats', 'standings.html': 'standings', 'team.html': 'teams', 'players.html': 'players', 'sim.html': 'sim', 'stats.html': 'stats',
+  'index.html': 'scores', 'game.html': 'scores', 'last-night.html': 'lastNight', 'player.html': 'stats', 'standings.html': 'standings', 'team.html': 'teams', 'players.html': 'players', 'goals.html': 'goals', 'sim.html': 'sim', 'stats.html': 'stats',
 }[path] ?? null;
 const statsGroup = path === 'stats.html' ? resolve(location.search).group.id : null;
 const cur = (on) => (on ? ' aria-current="page"' : '');
@@ -29,13 +29,14 @@ nav.innerHTML = `<div class="in"><a class="brand" href="./">NHL <i>Scores</i></a
     <a href="standings.html"${cur(here === 'standings')}>Standings</a>
     <a href="team.html"${cur(here === 'teams')}>Teams</a>
     <a href="players.html"${cur(here === 'players')}>Players</a>
+    <a href="goals.html"${cur(here === 'goals')}>Goals</a>
     <div class="dd${here === 'stats' ? ' on' : ''}"><button type="button" aria-haspopup="true" aria-expanded="false">Momentum stats &#9662;</button><div class="menu">${sub()}</div></div>
     <a href="sim.html"${cur(here === 'sim')}>Simulator</a>
     ${betaA}
   </nav>
   <button class="search" type="button" aria-label="Search players or teams" title="Search (press /)">${SEARCH_ICON}</button>
   <button class="burger" type="button" aria-label="Menu" aria-expanded="false">&#9776;</button></div>
-  <div class="sheet"><a href="./"${cur(here === 'scores')}>Scores</a><a href="last-night.html"${cur(here === 'lastNight')}>Last Night</a><a href="standings.html"${cur(here === 'standings')}>Standings</a><a href="team.html"${cur(here === 'teams')}>Teams</a><a href="players.html"${cur(here === 'players')}>Players</a><a href="stats.html">Momentum stats</a><div class="sub">${sub()}</div><a href="sim.html"${cur(here === 'sim')}>Simulator</a>${betaA}</div>`;
+  <div class="sheet"><a href="./"${cur(here === 'scores')}>Scores</a><a href="last-night.html"${cur(here === 'lastNight')}>Last Night</a><a href="standings.html"${cur(here === 'standings')}>Standings</a><a href="team.html"${cur(here === 'teams')}>Teams</a><a href="players.html"${cur(here === 'players')}>Players</a><a href="goals.html"${cur(here === 'goals')}>Goals</a><a href="stats.html">Momentum stats</a><div class="sub">${sub()}</div><a href="sim.html"${cur(here === 'sim')}>Simulator</a>${betaA}</div>`;
 document.body.prepend(nav);
 document.body.classList.add('hv-has-nav');
 
