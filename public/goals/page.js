@@ -3,7 +3,7 @@
 import { getStatic } from '../data.js';
 import { currentSeason } from '../player/store.js';
 import { playClip, stopClip } from '../game/videoPlayer.js';
-import { goalsFile, expandGoals, sortGoals, emptyFilters, matchGoal, isNot, inZone, parseQuery, goalClock, periodName, plain,
+import { goalsFile, expandGoals, sortGoals, emptyFilters, matchGoal, isNot, inZone, suggest, filterEntries, nameEntries, goalClock, periodName, plain,
   FIRST_GOALS_SEASON, SHOT_TYPES, STRENGTHS, SITUATIONS, PERIODS, GAME_TYPES, ZONE_NAMES } from '../src/goalFinder.js';
 
 const $ = (id) => document.getElementById(id);
@@ -19,7 +19,7 @@ const N = {};
 const TEAMS = {};
 const loaded = new Map(); // season start year -> goals
 let G = [];
-let players = []; // [id, name, goals scored, goals against]
+let entries = []; // what the search box can suggest
 let F = emptyFilters(CURRENT);
 let cur = [];
 let shown = PAGE;
@@ -44,10 +44,7 @@ async function refresh() {
   const lists = await Promise.all(years.map(loadSeasonGoals));
   if (ticket !== wanted) return;
   G = sortGoals(lists.flatMap((l) => l ?? []));
-  const count = new Map();
-  const of = (id) => count.get(id) ?? count.set(id, [id, N[id] ?? '', 0, 0]).get(id);
-  for (const g of G) { of(g.s)[2]++; if (g.k) of(g.k)[3]++; }
-  players = [...count.values()];
+  entries = [...filterEntries(), ...nameEntries(G, N, TEAMS)];
   shown = PAGE;
   draw(lists.some((l) => l === null));
 }
@@ -233,7 +230,42 @@ $('chips').onclick = (e) => {
   }
   if (k === 'sn') refresh(); else redraw();
 };
-$('q').oninput = (e) => { F = parseQuery(e.target.value, players, F); redraw(); };
+// Search box: suggestions to pick from (click, or arrows and Enter). Typing alone changes nothing.
+let found = { rest: '', hits: [] };
+let sel = 0;
+const closeSearch = () => { $('qlist').hidden = true; $('q').setAttribute('aria-expanded', 'false'); };
+function showSearch() {
+  const typed = $('q').value.trim();
+  found = suggest(typed, entries);
+  sel = Math.max(0, Math.min(sel, found.hits.length - 1));
+  $('qlist').innerHTML = found.hits.map((h, i) => `<li role="option" id="qo${i}" data-i="${i}" aria-selected="${i === sel}" class="${i === sel ? 'on' : ''}"><span>${h.not ? '⊘ NOT ' : ''}${esc(h.label)}</span><small>${h.kind}${h.weight ? ` · ${h.weight}` : ''}</small></li>`).join('') || '<li><small>No match</small></li>';
+  $('qlist').hidden = !typed;
+  $('q').setAttribute('aria-expanded', String(!!typed));
+  if (found.hits.length) $('q').setAttribute('aria-activedescendant', `qo${sel}`); else $('q').removeAttribute('aria-activedescendant');
+}
+function choose(h) {
+  const { key, value } = h;
+  if (key === 'time') [F.min, F.sec] = value;
+  else {
+    if (!Array.isArray(F[key])) { if (F[key]) unflag(key, F[key]); F[key] = value; } else if (!F[key].includes(value)) F[key] = [...F[key], value];
+    unflag(key, value);
+    if (h.not) flip(key, value);
+  }
+  $('q').value = found.rest;
+  sel = 0;
+  if (found.rest) showSearch(); else closeSearch();
+  redraw();
+}
+$('q').oninput = () => { sel = 0; showSearch(); };
+$('q').onfocus = () => { if ($('q').value.trim()) showSearch(); };
+$('q').onblur = closeSearch;
+$('q').onkeydown = (e) => {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel += e.key === 'ArrowDown' ? 1 : -1; showSearch(); }
+  else if (e.key === 'Enter') { e.preventDefault(); if (!$('qlist').hidden && found.hits[sel]) choose(found.hits[sel]); }
+  else if (e.key === 'Escape') { e.preventDefault(); closeSearch(); }
+};
+$('qlist').onpointerdown = (e) => e.preventDefault();
+$('qlist').onclick = (e) => { const li = e.target.closest('[data-i]'); if (li) choose(found.hits[li.dataset.i]); };
 $('more').onclick = () => { shown += PAGE; draw(); };
 $('filtersBtn').onclick = () => $('filtersBtn').setAttribute('aria-expanded', $('side').classList.toggle('open'));
 
