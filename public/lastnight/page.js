@@ -7,6 +7,7 @@ import { teamLink, teamColors, logo, headshot, esc, prettyDate, ratingColor, all
 import { playerRow, ratingBadge, skaterCard, goalieCard, shareBtn } from '../game/d5-scorecards.js';
 import { iceKey } from '../game/rink.js';
 import { loadReplay, mountReplay, replayHead, addGoalOverlay, goalLabelHtml } from '../game/replay.js';
+import { playClip, stopClip } from '../game/videoPlayer.js';
 import { buildLastNight } from '../src/lastNight.js';
 
 const $ = (s) => document.querySelector(s);
@@ -234,7 +235,7 @@ function goalsSectionHtml(model) {
   const goals = goalPlayerSel ? [] : filteredGoals(model);
   const goalsShown = goals.slice(0, GOALS_SHOWN);
   return `
-    <div class="sec-h"><h2>Goals from last night <small>&middot; ${model.goals.length} goals, ${model.games.length} games</small></h2>${model.goals.length ? '<button type="button" id="playAll" class="playall">&#9654; Play all</button>' : ''}</div>
+    <div class="sec-h"><h2>Goals from last night <small><span class="ln-dot">&middot; </span>${model.goals.length} goals, ${model.games.length} games</small></h2>${model.goals.length ? '<button type="button" id="playAll" class="playall">&#9654; Play all</button>' : ''}</div>
     ${goalFilterBarHtml(model)}
     ${goalPlayerSel ? playerResultHtml(model, goalPlayerSel) : ''}
     <div id="goalsList">${goalPlayerSel ? '' : (goalsShown.length ? renderGoalRows(goalsShown) : '<p class="ln-empty">No goals match these filters.</p>')}</div>
@@ -375,6 +376,11 @@ const lightboxFrame = $('#lightbox-frame');
 const lightboxList = $('#lightbox-list');
 let replayGen = 0, stopReplay = null;
 let lbGoals = [], lbAt = -1;
+const autoBtn = $('#lightbox-auto');
+let autoPlay = localStorage.getItem('hv-ln-autoplay') !== 'off';
+function showAutoPlay() { autoBtn.textContent = `Auto play: ${autoPlay ? 'On' : 'Off'}`; autoBtn.setAttribute('aria-pressed', String(autoPlay)); }
+autoBtn.addEventListener('click', () => { autoPlay = !autoPlay; localStorage.setItem('hv-ln-autoplay', autoPlay ? 'on' : 'off'); showAutoPlay(); });
+showAutoPlay();
 
 /** Every goal in the current list, down the right side of the lightbox, to jump straight to — grouped by game, same as the goal list on the page. */
 function renderPlaylist(list, at) {
@@ -387,14 +393,20 @@ function renderPlaylist(list, at) {
     return header + `<button type="button" class="lb-item${i === at ? ' on' : ''}" data-i="${i}"><span class="lb-who">${el.dataset.who ?? esc(el.dataset.videoTitle ?? '')}</span><span class="lb-ctx">${el.dataset.ctx ?? ''}</span></button>`;
   }).join('');
   lightboxList.querySelectorAll('.lb-item').forEach((btn) => btn.addEventListener('click', () => openAt(list, Number(btn.dataset.i))));
+  // Keep the playing goal in view inside the list (scrollIntoView would move the page too).
+  requestAnimationFrame(() => {
+    const on = lightboxList.querySelector('.lb-item.on');
+    if (on) lightboxList.scrollTop += on.getBoundingClientRect().top - lightboxList.getBoundingClientRect().top - (lightboxList.clientHeight - on.offsetHeight) / 2;
+  });
 }
 
-function clearLightbox() { replayGen++; stopReplay?.(); stopReplay = null; lightboxFrame.innerHTML = ''; }
+function clearLightbox() { replayGen++; stopReplay?.(); stopReplay = null; stopClip(lightboxFrame); lightboxFrame.innerHTML = ''; }
 function resetLightbox() { lightboxFrame.classList.remove('replay'); $('#lightbox-title').classList.remove('rp-title', 'gl-title'); }
 
 function showLightboxSteps() {
   const steps = $('#lightbox-steps');
   steps.hidden = lbGoals.length < 2;
+  autoBtn.hidden = steps.hidden;
   if (!steps.hidden) {
     $('#lightbox-pos').textContent = `${lbAt + 1} / ${lbGoals.length}`;
     $('#lightbox-prev').disabled = lbAt <= 0;
@@ -405,13 +417,11 @@ function showLightboxSteps() {
 
 function openVideoLink(link) {
   clearLightbox(); resetLightbox();
-  const frame = document.createElement('iframe');
-  frame.src = `https://players.brightcove.net/6415718365001/EXtG1xJ7H_default/index.html?videoId=${encodeURIComponent(link.dataset.videoId)}&autoplay=true`;
-  frame.title = link.dataset.videoTitle;
-  frame.allow = 'autoplay; fullscreen; encrypted-media; picture-in-picture';
-  frame.allowFullscreen = true;
-  lightboxFrame.innerHTML = '';
-  lightboxFrame.appendChild(frame);
+  // When a clip of the playlist ends, the next one starts (unless Auto play is off).
+  const list = lbGoals, at = lbAt;
+  playClip(lightboxFrame, link.dataset.videoId, link.dataset.videoTitle, {
+    onEnded: () => { if (autoPlay && lightbox.open && lbGoals === list && lbAt === at) stepGoal(1); },
+  });
   const ttl = $('#lightbox-title');
   if (link.dataset.videoLabel) { ttl.innerHTML = link.dataset.videoLabel; ttl.classList.add('gl-title'); } else ttl.textContent = link.dataset.videoTitle;
   $('#lightbox-nhl').href = link.getAttribute('href') || `https://www.nhl.com/video/${link.dataset.videoId}`;
@@ -475,7 +485,7 @@ function stepGoal(d) {
 $('#lightbox-prev').addEventListener('click', () => stepGoal(-1));
 $('#lightbox-next').addEventListener('click', () => stepGoal(1));
 document.addEventListener('keydown', (e) => {
-  if (!lightbox.open || e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input, select, textarea')) return;
+  if (!lightbox.open || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input, select, textarea')) return;
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); stepGoal(e.key === 'ArrowLeft' ? -1 : 1); }
 });
 $('#lightbox-close').addEventListener('click', () => lightbox.close());
