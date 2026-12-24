@@ -156,10 +156,12 @@ body { background: var(--bg); color: var(--text); --line: #1f2937; }
 @media (max-width: 600px) {
   #lightbox .lb-head { flex-wrap: wrap; justify-content: flex-end; row-gap: 6px; }
   #lightbox .lb-head h2 { order: 1; flex: 1 0 100%; }
-  #lightbox .lb-steps { margin-right: auto; }
+  #lightbox .lb-auto { margin-right: auto; }
 }
 @media (max-width: 600px) {
   #goalsSec .sec-h h2 small { display: block; }
   .ln-dot { display: none; }
   .gf-search-wrap { flex-basis: 100%; max-width: none; }
 }
+.lb-auto { display: flex; align-items: center; gap: 5px; flex: none; font-size: 12.5px; color: #dbe2ee; cursor: pointer; white-space: nowrap; }
+.lb-auto[hidden] { display: none; }
