@@ -52,8 +52,12 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/data/odds.json') {
       try { return sendJson(res, 200, JSON.parse(await readFile(join(ROOT, 'data', 'odds.json'), 'utf8'))); } catch { return sendJson(res, 404, { error: 'no odds saved yet' }); }
     }
-    const se = url.pathname.match(/^\/data\/seasons\/(\d{8}(?:-p|-recent|-def|-dimpact|-lines)?)\.json$/);
-    if (se) return sendJson(res, 200, JSON.parse(await readFile(join(ROOT, 'data', 'seasons', `${se[1]}.json`), 'utf8')));
+    const se = url.pathname.match(/^\/data\/seasons\/(\d{8}(?:-p|-recent|-def|-dimpact|-lines|-goals)?)\.json$/);
+    if (se) {
+      const saved = await readFile(join(ROOT, 'data', 'seasons', `${se[1]}.json`), 'utf8')
+        .catch((err) => (se[1].endsWith('-goals') ? readFile(join(ROOT, 'seed', 'goals', `${se[1]}.json`), 'utf8') : Promise.reject(err)));
+      return sendJson(res, 200, JSON.parse(saved));
+    }
     // Player game logs: whatever scripts/update-data.js saved under ./data/plog.
     const lg = url.pathname.match(/^\/data\/plog\/(\d{7,8})\.json$/);
     if (lg) return sendJson(res, 200, JSON.parse(await readFile(join(ROOT, 'data', 'plog', `${lg[1]}.json`), 'utf8')));

@@ -27,7 +27,7 @@ export function stopClip(frame) {
  * Start the clip in `frame` and return its handle (also kept as frame.hvClip):
  * time() = seconds into the clip itself, null until it is showing (loading, or an ad is on); controllable; paused(), play(), pause(), restart().
  */
-export function playClip(frame, videoId, title) {
+export function playClip(frame, videoId, title, { onEnded } = {}) {
   stopClip(frame);
   let player = null, el = null, iframe = null, dead = false, started = false, loadedAt = null, timer = 0;
   const inAd = () => !!player?.ads?.isInAdMode?.();
@@ -79,6 +79,7 @@ export function playClip(frame, videoId, title) {
     player.autoplay('any'); // with sound if the browser allows it, else muted
     // Only a player that never got the clip's details falls back: any later playback error would hit the iframe too.
     const giveUp = () => { if (!player?.mediainfo) fallback(); };
+    if (onEnded) player.on('ended', () => { if (!dead && !inAd()) onEnded(); });
     player.on('error', giveUp);
     player.on('loadedmetadata', () => clearTimeout(timer));
     timer = setTimeout(giveUp, LOAD_MS);

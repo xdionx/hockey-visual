@@ -33,6 +33,7 @@ import { dImpact, addDefenseRatings } from '../src/dImpact.js';
 import { writeRookies } from './rookies-data.js';
 import { writePlayersIndex } from './players-index.js';
 import { writeMilestones } from './milestones-data.js';
+import { writeGoals } from './goals-data.js';
 import { emptyRecent, addRecent, recentFile, emptySeason, addGame, fromPbp, officialPowerPlay, linesFromDetail, seasonOf, seasonFile, SEASON_VERSION } from '../src/seasonStats.js';
 import { getPlayByPlay, getRightRail } from '../src/nhlApi.js';
 import { parsePartner, mergeOdds } from '../src/odds.js';
@@ -303,6 +304,12 @@ try {
   changed += await writeMilestones({ season, outDir, totalPlayers: sf?.players });
 } catch (err) {
   console.warn(`Milestones failed: ${err.message}`);
+}
+// Goal finder: every goal of the season (and the seeded past seasons). A failure must not stop the publish.
+try {
+  changed += await writeGoals({ season, outDir, today });
+} catch (err) {
+  console.warn(`Goals failed: ${err.message}`);
 }
 // Each team's last 10 games of player lines, for the Team deficiencies "Last 10 games" view.
 if (totals[2].games) {
