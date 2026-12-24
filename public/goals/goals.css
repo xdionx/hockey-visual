@@ -8,7 +8,10 @@
 .gf button:disabled, .gf-dlg button:disabled { opacity: .4; cursor: default; }
 .gf #q { width: 100%; height: 46px; font-size: 16px; margin-bottom: 10px; }
 .gf-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-.gf .gf-chips button { height: 30px; border-radius: 999px; border-color: #64748b; background: var(--chip); font-size: 13px; }
+.gf-chip { display: inline-flex; border: 1px solid #64748b; border-radius: 999px; background: var(--chip); }
+.gf .gf-chip button { height: 28px; border: 0; border-radius: 999px; background: none; font-size: 13px; }
+.gf-chip.not { border-color: #1d4ed8; background: #1d4ed8; }
+.gf .gf-chip.not button { color: #fff; }
 .gf-cols { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 16px; align-items: start; }
 .gf-card { background: var(--card); border: 1px solid #263244; border-radius: 12px; padding: 12px; }
 .gf-card h2 { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: #9aa5b8; margin: 14px 0 6px; }
@@ -17,6 +20,7 @@
 .gf-seg { display: flex; flex-wrap: wrap; gap: 6px; }
 .gf .gf-seg button { height: 30px; font-size: 13px; background: var(--chip); }
 .gf .gf-seg button.on { background: #e11d48; border-color: #e11d48; color: #fff; font-weight: 700; }
+.gf .gf-seg button.not { background: #1d4ed8; border-color: #1d4ed8; color: #fff; font-weight: 700; }
 .gf svg { width: 100%; display: block; touch-action: manipulation; }
 .gf svg g[data-z] { cursor: pointer; }
 .gf svg g[data-z]:focus-visible polygon { stroke: #2563eb; stroke-width: 1.4; }
