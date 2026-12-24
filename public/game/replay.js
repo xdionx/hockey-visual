@@ -492,13 +492,13 @@ export function mountVideoOverlay(lb, frame, data, opts) {
   box.hidden = true;
   const bar = document.createElement('div'); bar.className = 'lb-ov-bar';
   const k = (key) => `<kbd>${key}</kbd>`;
-  bar.innerHTML = `<span>Sprite</span><button type="button" data-n="-5">&minus;0.5s ${k('-')}</button><button type="button" data-n="5">+0.5s ${k('+')}</button><output class="lb-ov-off"></output><button type="button" data-a="both"><span class="t">Pause both</span> ${k('[')}</button><button type="button" data-a="hold" title="Freeze the sprite while the video plays on, to line them up"><span class="t">Pause sprite</span> ${k(']')}</button><button type="button" data-a="restart">Restart both ${k('R')}</button><button type="button" data-a="corner" title="Move the sprite: 1 upper left, 2 upper right, 3 lower left, 4 lower right, backtick cycles">Corner ${k('1-4 \u0060')}</button><button type="button" data-a="show">Hide</button>`;
+  bar.innerHTML = `<span>Sprite</span><button type="button" data-n="-5">&minus;0.5s ${k('-')}</button><button type="button" data-n="5">+0.5s ${k('+')}</button><output class="lb-ov-off"></output><button type="button" data-a="both"><span class="t">Pause both</span> ${k('[')}</button><button type="button" data-a="hold" title="Freeze the sprite while the video plays on, to line them up"><span class="t">Pause sprite</span> ${k(']')}</button><button type="button" data-a="restart">Restart both ${k('R')}</button><button type="button" data-a="corner" title="Move the sprite: 1 upper left, 2 upper right, 3 lower left, 4 lower right, backtick cycles">Corner ${k('1-4 \u0060')}</button><button type="button" data-a="show"><span class="t">Hide</span> ${k('H')}</button>`;
   lb.appendChild(bar); lb.classList.add('has-ovbar'); // the dialog is sized to leave room for the bar, so it is always in view
   const offOut = bar.querySelector('.lb-ov-off'), bothBtn = bar.querySelector('[data-a=both]'), holdLabel = bar.querySelector('[data-a=hold] .t');
   // The offset (in frames) of the sprite from the video's clock, saved per clip (by its replay id).
   const KEY = 'hv-ov-offsets2';
   const saved = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } };
-  let offset = Number(saved()[opts.clipKey]) || 0, held = null, hide = false, raf = 0;
+  let offset = Number(saved()[opts.clipKey]) || 0, held = null, hide = localStorage.getItem('hv-ov-hidden') === '1', raf = 0;
   const showOffset = () => { offOut.textContent = offset ? `${offset > 0 ? '+' : '\u2212'}${(Math.abs(offset) / FPS).toFixed(1)}s` : ''; };
   const setOffset = (n) => { offset = Math.round(n); localStorage.setItem(KEY, JSON.stringify({ ...saved(), [opts.clipKey]: offset })); showOffset(); };
   showOffset();
@@ -525,16 +525,18 @@ export function mountVideoOverlay(lb, frame, data, opts) {
       if (held == null) held = ctl.position(); else { setOffset(held - t * FPS); held = null; }
       holdLabel.textContent = held == null ? 'Pause sprite' : 'Resume sprite';
     },
-    show: () => { hide = !hide; showBtn.textContent = hide ? 'Show' : 'Hide'; },
+    show: () => { hide = !hide; localStorage.setItem('hv-ov-hidden', hide ? '1' : '0'); labelShow(); },
     restart: () => { held = null; holdLabel.textContent = 'Pause sprite'; clip.restart(); },
   };
   const showBtn = bar.querySelector('[data-a=show]');
+  const labelShow = () => { showBtn.firstChild.textContent = hide ? 'Show' : 'Hide'; };
+  labelShow(); // hidden stays hidden on the next goal
   bar.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.n) act.nudge(Number(b.dataset.n)); else act[b.dataset.a]?.();
   });
   // Hotkeys work while the page has focus, the in-page player included (not the fallback iframe).
-  const keys = { '+': () => act.nudge(5), '=': () => act.nudge(5), '-': () => act.nudge(-5), r: act.restart, '[': act.both, ']': act.hold, 1: () => setCorner(1), 2: () => setCorner(2), 3: () => setCorner(3), 4: () => setCorner(4), '`': act.corner };
+  const keys = { '+': () => act.nudge(5), '=': () => act.nudge(5), '-': () => act.nudge(-5), r: act.restart, h: act.show, '[': act.both, ']': act.hold, 1: () => setCorner(1), 2: () => setCorner(2), 3: () => setCorner(3), 4: () => setCorner(4), '`': act.corner };
   const onKey = (e) => {
     if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input, select, textarea')) return;
     const fn = keys[e.key.length === 1 ? e.key.toLowerCase() : e.key];
