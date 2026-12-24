@@ -30,7 +30,7 @@ body { background: var(--bg); color: var(--text); --line: #1f2937; }
 .ln-star { position: absolute; top: -9px; left: -9px; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; font-size: 13px; color: #111; background: #f5b324; border-radius: 50%; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
 
 .ln-poscols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-@media (max-width: 900px) { .ln-poscols { grid-template-columns: 1fr; } }
+@media (max-width: 1100px) { .ln-poscols, .ln-hero-grid { grid-template-columns: 1fr; } }
 
 /* Three narrow columns don't have room for the player row's full stat line (it's built for the box
    score's two wide side-by-side columns) — the name column was losing the fight and collapsing to
@@ -104,7 +104,8 @@ body { background: var(--bg); color: var(--text); --line: #1f2937; }
 /* Goal lightbox playlist: every goal in the current list, down the right side, to click straight to. */
 /* A flex column with a capped height (from the shared .lightbox rule), so the body below the header
    is bounded and its own overflow can be split per side: the video stays put, the goal list scrolls. */
-#lightbox.lb-with-list { display: flex; flex-direction: column; width: min(calc(100vw - 32px), calc((100vh - 80px) * 16 / 9 + 260px)); }
+#lightbox.lb-with-list[open] { display: flex; flex-direction: column; }
+#lightbox.lb-with-list { width: min(calc(100vw - 32px), calc((100vh - 80px) * 16 / 9 + 260px)); }
 @supports (height: 1dvh) { #lightbox.lb-with-list { width: min(calc(100vw - 32px), calc((100dvh - 80px) * 16 / 9 + 260px)); } }
 #lightbox .lb-body { display: flex; flex: 1; min-height: 0; overflow: hidden; }
 #lightbox .lb-frame { flex: 1; min-width: 0; }
@@ -117,10 +118,21 @@ body { background: var(--bg); color: var(--text); --line: #1f2937; }
 .lb-item { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 10px 12px; cursor: pointer; }
 .lb-item:hover { background: #141b2b; }
 .lb-item.on { background: #16233a; }
-.lb-who { display: block; font: 700 13.5px "Barlow Condensed", sans-serif; letter-spacing: .02em; text-transform: uppercase; color: var(--text); }
+.lb-who { display: flex; align-items: center; gap: 6px; font: 700 13.5px "Barlow Condensed", sans-serif; letter-spacing: .02em; text-transform: uppercase; color: var(--text); }
 .lb-item.on .lb-who { color: #fff; }
 .lb-ctx { display: block; font-size: 11.5px; color: var(--muted); margin-top: 2px; }
-@media (max-width: 760px) { #lightbox.lb-with-list { width: calc(100vw - 32px); } #lightbox .lb-body { flex-direction: column; overflow-y: auto; } #lightbox-list { width: auto; max-height: 160px; border-left: none; border-top: 1px solid var(--line); } }
+/* Phones and upright tablets: video across the top, the playlist filling the rest of the screen under it. */
+@media (max-width: 760px), (orientation: portrait) {
+  #lightbox.lb-with-list { width: calc(100vw - 16px); }
+  #lightbox .lb-body { flex-direction: column; flex: 1 1 auto; overflow-y: auto; }
+  #lightbox .lb-frame { flex: none; width: 100%; }
+  #lightbox-list { width: auto; flex: 1 1 auto; min-height: 180px; border-left: none; border-top: 1px solid var(--line); overscroll-behavior: contain; }
+  #lightbox-list .goal-game-h { font-size: 15px; }
+  #lightbox-list .ggh-side { padding: 6px 10px; }
+  #lightbox-list .ggh-logo { width: 22px; height: 22px; }
+  .lb-who { font-size: 15px; }
+  .lb-ctx { font-size: 12.5px; }
+}
 
 /* Goals from last night: team/favorites/player filters */
 .goal-filters { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 10px 0 4px; }
@@ -140,3 +152,17 @@ body { background: var(--bg); color: var(--text); --line: #1f2937; }
 .gf-player-result { background: var(--chip); border-radius: 10px; padding: 12px; margin: 10px 0; }
 .gf-player-result h3 { margin: 0 0 8px; font: 700 15px "Barlow Condensed", sans-serif; text-transform: uppercase; display: flex; align-items: center; gap: 6px; }
 .gf-line { font-size: 12.5px; color: var(--muted); padding: 4px 0; }
+/* Phones: the goal's label gets its own full-width line under the player's buttons. */
+@media (max-width: 600px) {
+  #lightbox .lb-head { flex-wrap: wrap; justify-content: flex-end; row-gap: 6px; }
+  #lightbox .lb-head h2 { order: 1; flex: 1 0 100%; }
+  #lightbox .lb-auto { margin-right: auto; }
+}
+@media (max-width: 600px) {
+  #goalsSec .sec-h h2 small { display: block; }
+  .ln-dot { display: none; }
+  .gf-search-wrap { flex-basis: 100%; max-width: none; }
+}
+.lb-head button.lb-auto { flex: none; width: auto; height: 32px; padding: 0 12px; border: 1px solid #64748b; border-radius: 16px; background: transparent; color: #dbe2ee; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.lb-head button.lb-auto[aria-pressed="true"] { background: #2563eb; border-color: #2563eb; color: #fff; }
+.lb-head button.lb-auto[hidden] { display: none; }

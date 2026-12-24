@@ -472,62 +472,72 @@ export function mountReplay(host, data, opts) {
 
 /**
  * The goal's sprite small in the top-left corner of a video lightbox (clear of the score bug), with a bar under the video.
- * NHL's embedded player can't be read or controlled from here, so the sprite starts when the player loads and the nudge buttons line the two up by eye.
- * `lb` is the <dialog>, `frame` the element holding the iframe. Returns a function that removes the overlay.
+ * The sprite follows the clock of the clip in `frame` (frame.hvClip, see videoPlayer.js): it waits out ads and pauses with the video. Each clip starts
+ * at a different point in the play, so the nudge buttons line the two up by eye.
+ * `lb` is the <dialog>, `frame` the element holding the video. Returns a function that removes the overlay.
  */
 export function mountVideoOverlay(lb, frame, data, opts) {
   frame.classList.add('has-ov');
   const box = document.createElement('div'); box.className = 'lb-ov rp-ov'; frame.appendChild(box);
   const ctl = mountReplay(box, data, { ...opts, head: null });
+  ctl.setPlaying(false); // the video's clock drives it, frame by frame
+  const clip = frame.hvClip;
+  box.hidden = true;
   const bar = document.createElement('div'); bar.className = 'lb-ov-bar';
   const k = (key) => `<kbd>${key}</kbd>`;
-  bar.innerHTML = `<span>Sprite</span><button type="button" data-n="-5">&minus;0.5s ${k('-')}</button><button type="button" data-n="5">+0.5s ${k('+')}</button><output class="lb-ov-off"></output><button type="button" data-a="play"><span class="t">Pause</span> ${k(']')}</button><button type="button" data-a="restart">Restart both ${k('R')}</button><button type="button" data-a="corner" title="Move the sprite: 1 upper left, 2 upper right, 3 lower left, 4 lower right, backtick cycles">Corner ${k('1-4 \u0060')}</button><button type="button" data-a="show">Hide</button>`;
+  bar.innerHTML = `<span>Sprite</span><button type="button" data-n="-5">&minus;0.5s ${k('-')}</button><button type="button" data-n="5">+0.5s ${k('+')}</button><output class="lb-ov-off"></output><button type="button" data-a="both"><span class="t">Pause both</span> ${k('[')}</button><button type="button" data-a="hold" title="Freeze the sprite while the video plays on, to line them up"><span class="t">Pause sprite</span> ${k(']')}</button><button type="button" data-a="restart">Restart both ${k('R')}</button><button type="button" data-a="corner" title="Move the sprite: 1 upper left, 2 upper right, 3 lower left, 4 lower right, backtick cycles">Corner ${k('1-4 \u0060')}</button><button type="button" data-a="show"><span class="t">Hide</span> ${k('H')}</button>`;
   lb.appendChild(bar); lb.classList.add('has-ovbar'); // the dialog is sized to leave room for the bar, so it is always in view
-  const playLabel = bar.querySelector('[data-a=play] .t'), offOut = bar.querySelector('.lb-ov-off');
-  // The nudges add up to an offset (in frames) that is kept: it is where the sprite starts after every restart of this clip.
-  // Saved per clip (by its replay id), since each clip starts at a different point in the play.
-  const KEY = 'hv-ov-offsets';
+  const offOut = bar.querySelector('.lb-ov-off'), bothBtn = bar.querySelector('[data-a=both]'), holdLabel = bar.querySelector('[data-a=hold] .t');
+  // The offset (in frames) of the sprite from the video's clock, saved per clip (by its replay id).
+  const KEY = 'hv-ov-offsets2';
   const saved = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } };
-  let offset = Number(saved()[opts.clipKey]) || 0, timer = 0;
+  let offset = Number(saved()[opts.clipKey]) || 0, held = null, hide = localStorage.getItem('hv-ov-hidden') === '1', raf = 0;
   const showOffset = () => { offOut.textContent = offset ? `${offset > 0 ? '+' : '\u2212'}${(Math.abs(offset) / FPS).toFixed(1)}s` : ''; };
-  const begin = () => { // a negative offset holds the sprite at the start for that long
-    clearTimeout(timer);
-    ctl.seek(Math.max(0, offset));
-    if (offset >= 0) { ctl.setPlaying(true); playLabel.textContent = 'Pause'; }
-    else { ctl.setPlaying(false); timer = setTimeout(() => { ctl.setPlaying(true); playLabel.textContent = 'Pause'; }, -offset / FPS * 1000); }
-  };
+  const setOffset = (n) => { offset = Math.round(n); localStorage.setItem(KEY, JSON.stringify({ ...saved(), [opts.clipKey]: offset })); showOffset(); };
   showOffset();
+  const follow = () => {
+    const t = clip.time(); // null while loading or during an ad: no sprite then
+    box.hidden = hide || t == null;
+    if (t != null) ctl.seek(held ?? t * FPS + offset);
+    bothBtn.hidden = !clip.controllable;
+    const label = clip.paused() ? 'Play both' : 'Pause both';
+    if (bothBtn.firstChild.textContent !== label) bothBtn.firstChild.textContent = label;
+    raf = requestAnimationFrame(follow);
+  };
   // Which corner the sprite sits in (1 upper left, 2 upper right, 3 lower left, 4 lower right); kept for next time.
   const CORNER = 'hv-ov-corner';
   const setCorner = (n) => { box.dataset.corner = n; localStorage.setItem(CORNER, String(n)); };
   setCorner(Number(localStorage.getItem(CORNER)) >= 1 && Number(localStorage.getItem(CORNER)) <= 4 ? Number(localStorage.getItem(CORNER)) : 1);
   const act = {
     corner: () => setCorner(Number(box.dataset.corner) % 4 + 1),
-    nudge: (n) => { offset += n; localStorage.setItem(KEY, JSON.stringify({ ...saved(), [opts.clipKey]: offset })); showOffset(); ctl.seek(ctl.position() + n); },
-    play: () => { ctl.setPlaying(!ctl.isPlaying()); playLabel.textContent = ctl.isPlaying() ? 'Pause' : 'Play'; },
-    show: () => { box.hidden = !box.hidden; showBtn.textContent = box.hidden ? 'Show' : 'Hide'; },
-    restart: () => { // reloading the player restarts the clip; the sprite goes back to its start with it
-      const f = frame.querySelector('iframe'); if (f) f.src = f.src;
-      clearTimeout(timer); ctl.seek(0); ctl.setPlaying(false);
-      f?.addEventListener('load', begin, { once: true });
+    nudge: (n) => { setOffset(offset + n); if (held != null) held += n; },
+    both: () => { if (clip.controllable) clip[clip.paused() ? 'play' : 'pause'](); },
+    hold: () => { // letting go keeps the shift, so holding the sprite until the video catches up lines the two up
+      const t = clip.time();
+      if (t == null) return;
+      if (held == null) held = ctl.position(); else { setOffset(held - t * FPS); held = null; }
+      holdLabel.textContent = held == null ? 'Pause sprite' : 'Resume sprite';
     },
+    show: () => { hide = !hide; localStorage.setItem('hv-ov-hidden', hide ? '1' : '0'); labelShow(); },
+    restart: () => { held = null; holdLabel.textContent = 'Pause sprite'; clip.restart(); },
   };
   const showBtn = bar.querySelector('[data-a=show]');
+  const labelShow = () => { showBtn.firstChild.textContent = hide ? 'Show' : 'Hide'; };
+  labelShow(); // hidden stays hidden on the next goal
   bar.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.n) act.nudge(Number(b.dataset.n)); else act[b.dataset.a]?.();
   });
-  // Hotkeys work while the page has focus; once you click inside the video, its player has the keyboard until you click back outside it.
-  const keys = { '+': () => act.nudge(5), '=': () => act.nudge(5), '-': () => act.nudge(-5), r: act.restart, ']': act.play, 1: () => setCorner(1), 2: () => setCorner(2), 3: () => setCorner(3), 4: () => setCorner(4), '`': act.corner };
+  // Hotkeys work while the page has focus, the in-page player included (not the fallback iframe).
+  const keys = { '+': () => act.nudge(5), '=': () => act.nudge(5), '-': () => act.nudge(-5), r: act.restart, h: act.show, '[': act.both, ']': act.hold, 1: () => setCorner(1), 2: () => setCorner(2), 3: () => setCorner(3), 4: () => setCorner(4), '`': act.corner };
   const onKey = (e) => {
     if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input, select, textarea')) return;
     const fn = keys[e.key.length === 1 ? e.key.toLowerCase() : e.key];
     if (fn) { e.preventDefault(); fn(); }
   };
   document.addEventListener('keydown', onKey);
-  frame.querySelector('iframe')?.addEventListener('load', begin, { once: true });
-  ctl.seek(0);
-  return () => { document.removeEventListener('keydown', onKey); clearTimeout(timer); ctl(); bar.remove(); lb.classList.remove('has-ovbar'); box.remove(); frame.classList.remove('has-ov'); };
+  follow();
+  return () => { document.removeEventListener('keydown', onKey); cancelAnimationFrame(raf); ctl(); bar.remove(); lb.classList.remove('has-ovbar'); box.remove(); frame.classList.remove('has-ov'); };
 }
 
 /**
@@ -567,7 +577,7 @@ export async function addGoalOverlay(lb, frame, link, isCurrent) {
     const replayId = d.ovReplay || g.replay;
     if (!replayId) return null;
     const data = await loadReplay(replayId);
-    if (!isCurrent() || !lb.open) return null;
+    if (!isCurrent() || !lb.open || !frame.hvClip) return null;
     const c = (await import('./core.js')).teamColors(game, { dark: true }), { iceKey } = await import('./rink.js');
     return mountVideoOverlay(lb, frame, data, { clipKey: replayId, ice: iceKey(game), scorerId: g.scorer.id, colors: { [game.away.abbrev]: c.away, [game.home.abbrev]: c.home }, names: [[g.scorer.id, g.scorer.name], ...g.assists.map((a) => [a.id, `${a.name} (A)`])] });
   } catch { return null; }

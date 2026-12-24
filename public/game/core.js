@@ -1,6 +1,7 @@
 // Shared helpers for the box score designs.
 import { rinkSurface, HOME_PLATE } from './rink.js';
 import { mountReplay, addGoalOverlay, loadReplay, replayTitleHtml, shareReplay } from './replay.js';
+import { playClip, stopClip } from './videoPlayer.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -248,8 +249,7 @@ export function elapsed(period, time) {
   return (n - 1) * 1200 + m * 60 + s;
 }
 
-// Videos play in a lightbox using NHL's public Brightcove embed player (same as the scores page).
-const BRIGHTCOVE_PLAYER = 'https://players.brightcove.net/6415718365001/EXtG1xJ7H_default/index.html';
+// Videos play in a lightbox using NHL's public Brightcove player (see videoPlayer.js; same as the scores page).
 
 export function videoButton(id, title, text, cls = 'vid', href = '', label = '', ov = '') {
   if (!id) return '';
@@ -278,7 +278,7 @@ export function initVideo(root) {
     const rp = e.target.closest('[data-replay-id]');
     if (rp && !(e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0)) { e.preventDefault(); openReplayBox(rp); return; }
     const link = e.target.closest('[data-video-id], [data-embed-url]');
-    if (!link || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    if (!link || lb.contains(link) || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; // (the player itself carries data-video-id)
     e.preventDefault();
     openLightbox(link);
   });
@@ -289,6 +289,7 @@ export function initVideo(root) {
   });
   function openReplayBox(btn) {
     const d = btn.dataset;
+    stopClip(frame);
     frame.classList.remove('embed'); frame.classList.add('replay');
     frame.innerHTML = '<p class="rp-msg">Loading replay…</p>';
     const head = d.replayHead ? JSON.parse(d.replayHead) : null, ttl = document.querySelector('#lightbox-title');
@@ -311,8 +312,9 @@ export function initVideo(root) {
     frame.classList.remove('replay'); document.querySelector('#lightbox-title').classList.remove('rp-title', 'gl-title');
     const sh = lb.querySelector('.lb-share'); if (sh) sh.hidden = true;
     const embed = link.dataset.embedUrl;
-    const src = embed || `${BRIGHTCOVE_PLAYER}?videoId=${encodeURIComponent(link.dataset.videoId)}&autoplay=true`;
-    frame.innerHTML = `<iframe src="${esc(src)}" title="${esc(link.dataset.videoTitle)}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
+    stopClip(frame);
+    frame.innerHTML = embed ? `<iframe src="${esc(embed)}" title="${esc(link.dataset.videoTitle)}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>` : '';
+    if (!embed) playClip(frame, link.dataset.videoId, link.dataset.videoTitle);
     frame.classList.toggle('embed', !!embed);
     mountSpriteOverlay(link);
     const ttl = document.querySelector('#lightbox-title');
@@ -320,8 +322,7 @@ export function initVideo(root) {
     document.querySelector('#lightbox-nhl').href = embed || link.getAttribute('href') || `https://www.nhl.com/video/${link.dataset.videoId}`;
     lb.showModal();
   }
-  // The goal's tracking sprite, small in the video's top-left corner (clear of the score bug). NHL's embedded player can't be read or
-  // controlled from here, so the sprite starts when the player loads and the nudge buttons line the two up by eye.
+  // The goal's tracking sprite, small in a corner of the video (the top left is usually clear of the score bug). It follows the video's clock.
   function clearOverlay() { stopOverlay?.(); stopOverlay = null; ovGen++; }
   function mountSpriteOverlay(link) {
     clearOverlay();
@@ -337,7 +338,7 @@ export function initVideo(root) {
   }
   document.querySelector('#lightbox-close').addEventListener('click', () => lb.close());
   lb.addEventListener('click', (e) => e.target === lb && lb.close());
-  lb.addEventListener('close', () => { clearOverlay(); replayGen++; stopReplay?.(); stopReplay = null; frame.classList.remove('replay'); frame.innerHTML = ''; });
+  lb.addEventListener('close', () => { clearOverlay(); replayGen++; stopReplay?.(); stopReplay = null; frame.classList.remove('replay'); stopClip(frame); frame.innerHTML = ''; });
 }
 
 /** Rink outline as SVG markup in rink feet: x -100..100, y -42.5..42.5. Use viewBox "-100 -42.5 200 85". */
