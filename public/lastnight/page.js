@@ -376,6 +376,9 @@ const lightboxFrame = $('#lightbox-frame');
 const lightboxList = $('#lightbox-list');
 let replayGen = 0, stopReplay = null;
 let lbGoals = [], lbAt = -1;
+const autoBox = $('#lightbox-auto');
+autoBox.checked = localStorage.getItem('hv-ln-autoplay') !== 'off';
+autoBox.addEventListener('change', () => localStorage.setItem('hv-ln-autoplay', autoBox.checked ? 'on' : 'off'));
 
 /** Every goal in the current list, down the right side of the lightbox, to jump straight to — grouped by game, same as the goal list on the page. */
 function renderPlaylist(list, at) {
@@ -401,6 +404,7 @@ function resetLightbox() { lightboxFrame.classList.remove('replay'); $('#lightbo
 function showLightboxSteps() {
   const steps = $('#lightbox-steps');
   steps.hidden = lbGoals.length < 2;
+  autoBox.parentElement.hidden = steps.hidden;
   if (!steps.hidden) {
     $('#lightbox-pos').textContent = `${lbAt + 1} / ${lbGoals.length}`;
     $('#lightbox-prev').disabled = lbAt <= 0;
@@ -411,7 +415,11 @@ function showLightboxSteps() {
 
 function openVideoLink(link) {
   clearLightbox(); resetLightbox();
-  playClip(lightboxFrame, link.dataset.videoId, link.dataset.videoTitle);
+  // When a clip of the playlist ends, the next one starts (unless Auto play is off).
+  const list = lbGoals, at = lbAt;
+  playClip(lightboxFrame, link.dataset.videoId, link.dataset.videoTitle, {
+    onEnded: () => { if (autoBox.checked && lightbox.open && lbGoals === list && lbAt === at) stepGoal(1); },
+  });
   const ttl = $('#lightbox-title');
   if (link.dataset.videoLabel) { ttl.innerHTML = link.dataset.videoLabel; ttl.classList.add('gl-title'); } else ttl.textContent = link.dataset.videoTitle;
   $('#lightbox-nhl').href = link.getAttribute('href') || `https://www.nhl.com/video/${link.dataset.videoId}`;
