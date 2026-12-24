@@ -10,8 +10,8 @@ export const PREV_WEIGHT = 0.5; // last season's pace counts half
 export const STATS = { S: ['goals', 'assists', 'points', 'gamesPlayed'], G: ['wins', 'shutouts', 'gamesPlayed'] };
 const range = (a, b, step) => Array.from({ length: Math.floor((b - a) / step) + 1 }, (_, i) => a + i * step);
 const MARKS = {
-  S: { goals: range(100, 1000, 100), assists: range(300, 1300, 100), points: range(300, 1800, 100), gamesPlayed: range(1000, 1700, 100) },
-  G: { wins: [100, 200, 250, 300, 350, 400, 450, 500, 550], shutouts: [25, 50, 75], gamesPlayed: [500, 600, 700, 800] },
+  S: { goals: range(100, 1000, 100), assists: range(300, 1300, 100), points: range(300, 1800, 100), gamesPlayed: [500, ...range(1000, 1700, 100)] },
+  G: { wins: [100, 200, 250, 300, 350, 400, 450, 500, 550], shutouts: [25, 50, 75], gamesPlayed: [500, ...range(1000, 1200, 100)] },
 };
 export const kindOf = (pos) => (pos === 'G' ? 'G' : 'S');
 export const marksFor = (stat, pos) => MARKS[kindOf(pos)][stat] ?? [];
