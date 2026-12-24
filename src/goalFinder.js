@@ -106,11 +106,11 @@ export function goalClock(g, left = true) {
 
 /** Filters: the multi-pick groups are arrays (any of them), everything set must match. */
 export function emptyFilters(season) {
-  return { sn: season ? [String(season).slice(0, 4)] : [], gt: [], s: 0, a: 0, k: 0, o: '', y: [], st: [], f: [], p: [], z: [], min: '', sec: '', left: true, not: [] };
+  return { sn: season ? [String(season).slice(0, 4)] : [], gt: [], s: 0, a: 0, pt: 0, k: 0, o: '', y: [], st: [], f: [], p: [], z: [], min: '', sec: '', left: true, not: [] };
 }
 // Does the goal have this one value of a filter?
 const HAS = {
-  sn: (g, v) => g.sn === v, gt: (g, v) => g.gt === v, s: (g, v) => g.s === v, a: (g, v) => g.a.includes(v), k: (g, v) => g.k === v, o: (g, v) => g.o === v,
+  sn: (g, v) => g.sn === v, gt: (g, v) => g.gt === v, s: (g, v) => g.s === v, a: (g, v) => g.a.includes(v), pt: (g, v) => g.s === v || g.a.includes(v), k: (g, v) => g.k === v, o: (g, v) => g.o === v,
   y: (g, v) => g.y === v, st: (g, v) => g.st === v, f: (g, v) => g.f.includes(v), p: (g, v) => periodKey(g) === v, z: (g, v) => inZone(g.z, v),
   min: (g, v, F) => goalClock(g, F.left)[0] === Number(v), sec: (g, v, F) => goalClock(g, F.left)[1] === Number(v),
 };
@@ -186,11 +186,11 @@ export function suggest(query, entries, limit = 8) {
       for (const e of hits) total.set(e.label, (total.get(e.label) ?? 0) + e.weight);
       const role = (e) => ['s', 'k', 'a', 'o'].indexOf(e.key);
       hits.sort((a, b) => score(a) - score(b) || (a.weight > 0) - (b.weight > 0) || total.get(b.label) - total.get(a.label) || a.label.localeCompare(b.label) || role(a) - role(b));
-      // One row per player: their scorer, goalie and assist picks sit together in `roles`.
+      // One row per player: their scorer and assist entries sit together in `roles`.
       const rows = [];
       const player = new Map();
       for (const e of hits) {
-        const isPlayer = ['s', 'k', 'a'].includes(e.key);
+        const isPlayer = e.key === 's' || e.key === 'a';
         const row = isPlayer && player.get(e.value);
         if (row) row.roles.push({ ...e, not });
         else {
