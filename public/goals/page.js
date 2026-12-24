@@ -233,12 +233,13 @@ $('chips').onclick = (e) => {
 // Search box: suggestions to pick from (click, or arrows and Enter). Typing alone changes nothing.
 let found = { rest: '', hits: [] };
 let sel = 0;
+let role = 0; // which of the highlighted player's buttons Enter picks
 const closeSearch = () => { $('qlist').hidden = true; $('q').setAttribute('aria-expanded', 'false'); };
 function showSearch() {
   const typed = $('q').value.trim();
   found = suggest(typed, entries);
   sel = Math.max(0, Math.min(sel, found.hits.length - 1));
-  $('qlist').innerHTML = found.hits.map((h, i) => `<li role="option" id="qo${i}" data-i="${i}" aria-selected="${i === sel}" class="${i === sel ? 'on' : ''}"><span>${h.not ? '⊘ NOT ' : ''}${esc(h.label)}</span><small>${h.kind}${h.weight ? ` · ${h.weight}` : ''}</small></li>`).join('') || '<li><small>No match</small></li>';
+  $('qlist').innerHTML = found.hits.map((h, i) => `<li role="option" id="qo${i}" data-i="${i}" aria-selected="${i === sel}" class="${i === sel ? 'on' : ''}"><span>${h.not ? '⊘ NOT ' : ''}${esc(h.label)}</span>${h.weight ? `<span class="gf-roles">${h.roles.map((r, j) => `<small data-r="${j}" class="${i === sel && j === role ? 'on' : ''}">${r.kind} · ${r.weight}</small>`).join('')}</span>` : `<small>${h.kind}</small>`}</li>`).join('') || '<li><small>No match</small></li>';
   $('qlist').hidden = !typed;
   $('q').setAttribute('aria-expanded', String(!!typed));
   if (found.hits.length) $('q').setAttribute('aria-activedescendant', `qo${sel}`); else $('q').removeAttribute('aria-activedescendant');
@@ -256,16 +257,24 @@ function choose(h) {
   if (found.rest) showSearch(); else closeSearch();
   redraw();
 }
-$('q').oninput = () => { sel = 0; showSearch(); };
+$('q').oninput = () => { sel = 0; role = 0; showSearch(); };
 $('q').onfocus = () => { if ($('q').value.trim()) showSearch(); };
 $('q').onblur = closeSearch;
 $('q').onkeydown = (e) => {
-  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel += e.key === 'ArrowDown' ? 1 : -1; showSearch(); }
-  else if (e.key === 'Enter') { e.preventDefault(); if (!$('qlist').hidden && found.hits[sel]) choose(found.hits[sel]); }
+  const roles = found.hits[sel]?.roles ?? [];
+  const open = !$('qlist').hidden;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel += e.key === 'ArrowDown' ? 1 : -1; role = 0; showSearch(); }
+  // Left and right choose between a player's Scorer and Assist buttons, once the cursor is at the end of the text.
+  else if (open && roles.length > 1 && (e.key === 'ArrowRight' || (e.key === 'ArrowLeft' && role)) && $('q').selectionStart === $('q').value.length) {
+    e.preventDefault(); role = Math.max(0, Math.min(roles.length - 1, role + (e.key === 'ArrowRight' ? 1 : -1))); showSearch();
+  } else if (e.key === 'Enter') { e.preventDefault(); if (open && found.hits[sel]) choose(roles[role] ?? found.hits[sel]); role = 0; }
   else if (e.key === 'Escape') { e.preventDefault(); closeSearch(); }
 };
 $('qlist').onpointerdown = (e) => e.preventDefault();
-$('qlist').onclick = (e) => { const li = e.target.closest('[data-i]'); if (li) choose(found.hits[li.dataset.i]); };
+$('qlist').onclick = (e) => { const li = e.target.closest('[data-i]'); if (!li) return;
+  const row = found.hits[li.dataset.i];
+  choose(row.roles[e.target.closest('[data-r]')?.dataset.r ?? 0]);
+};
 $('more').onclick = () => { shown += PAGE; draw(); };
 $('filtersBtn').onclick = () => $('filtersBtn').setAttribute('aria-expanded', $('side').classList.toggle('open'));
 
