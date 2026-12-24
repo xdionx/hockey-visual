@@ -106,11 +106,11 @@ export function goalClock(g, left = true) {
 
 /** Filters: the multi-pick groups are arrays (any of them), everything set must match. */
 export function emptyFilters(season) {
-  return { sn: season ? [String(season).slice(0, 4)] : [], gt: [], s: 0, a: 0, k: 0, o: '', y: [], st: [], f: [], p: [], z: [], min: '', sec: '', left: true, not: [] };
+  return { sn: season ? [String(season).slice(0, 4)] : [], gt: [], s: 0, a: 0, pt: 0, k: 0, o: '', y: [], st: [], f: [], p: [], z: [], min: '', sec: '', left: true, not: [] };
 }
 // Does the goal have this one value of a filter?
 const HAS = {
-  sn: (g, v) => g.sn === v, gt: (g, v) => g.gt === v, s: (g, v) => g.s === v, a: (g, v) => g.a.includes(v), k: (g, v) => g.k === v, o: (g, v) => g.o === v,
+  sn: (g, v) => g.sn === v, gt: (g, v) => g.gt === v, s: (g, v) => g.s === v, a: (g, v) => g.a.includes(v), pt: (g, v) => g.s === v || g.a.includes(v), k: (g, v) => g.k === v, o: (g, v) => g.o === v,
   y: (g, v) => g.y === v, st: (g, v) => g.st === v, f: (g, v) => g.f.includes(v), p: (g, v) => periodKey(g) === v, z: (g, v) => inZone(g.z, v),
   min: (g, v, F) => goalClock(g, F.left)[0] === Number(v), sec: (g, v, F) => goalClock(g, F.left)[1] === Number(v),
 };
@@ -127,46 +127,79 @@ export function matchGoal(g, F, skip = '') {
 
 export const plain = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
-const NEGATE = /\b(?:not|no|non|except|without)[ -]+$/;
-const WORDS = [
-  [/\b([3-6]) ?(?:v|on) ?([3-6])\b(?: pp| sh)?/, 'st', null], [/goalie pulled|pulled goalie|extra attacker/, 'f', 'PULL'], [/power ?play|\bpp\b/, 'f', 'PPG'], [/short ?handed/, 'f', 'SHG'],
-  [/empty ?net/, 'f', 'EN'], [/ot winner|overtime/, 'f', 'OTW'], [/game ?winner/, 'f', 'GW'], [/penalty shot/, 'f', 'PS'], [/awarded/, 'f', 'AW'], [/own ?goal/, 'f', 'OG'], [/goalie goal/, 'f', 'GG'],
-  [/backhand/, 'y', 'backhand'], [/wrist/, 'y', 'wrist'], [/snap/, 'y', 'snap'], [/slap/, 'y', 'slap'], [/\btip(?:-?in)?\b/, 'y', 'tip-in'], [/deflect(?:ed|ion)?/, 'y', 'deflected'], [/wrap(?:-?around)?/, 'y', 'wrap-around'],
-  [/cradle|lacrosse|michigan/, 'y', 'cradle'], [/between.?(?:the.?)?legs/, 'y', 'between-legs'], [/\bpoke/, 'y', 'poke'], [/\bbat(?:ted)?\b/, 'y', 'bat'],
-  [/home ?plate/, 'z', 'plate'], [/outside(?: the zone)?/, 'z', 'outside'], [/outer(?: plate)?|slot/, 'z', 'outer-plate'], [/net ?front|in tight|crease/, 'z', 'net-front'], [/\bpoint\b/, 'z', 'point'], [/playoffs?/, 'gt', 'P'],
-];
+// Other words people type for a filter.
+const ALSO = {
+  'f:PPG': 'pp ppg', 'f:SHG': 'sh shg', 'f:EN': 'en', 'f:PULL': 'pulled goalie extra attacker', 'f:OTW': 'overtime winner', 'f:GW': 'gwg', 'f:OG': 'own goal',
+  'y:cradle': 'lacrosse michigan', 'y:tip-in': 'tipped', 'y:deflected': 'deflection', 'z:net-front': 'in tight crease', 'z:outer-plate': 'slot', 'z:plate': 'slot',
+  'p:1': 'first period', 'p:2': 'second period', 'p:3': 'third period', 'p:OT': 'overtime period', 'gt:P': 'playoffs', 'gt:R': 'regular season',
+};
+const wordsOf = (s) => plain(s).split(/[ -]+/).filter(Boolean);
+const entry = (key, value, label, kind, weight = 0) => ({ key, value, label, kind, weight, words: wordsOf(`${label} ${ALSO[`${key}:${value}`] ?? ''}`) });
 
+/** Everything the search box can offer that isn't a player or team. */
+export const filterEntries = () => [
+  ...Object.entries(ZONE_NAMES).map(([v, l]) => entry('z', v, l, 'Zone')),
+  ...SHOT_TYPES.map((v) => entry('y', v, v, 'Shot type')),
+  ...STRENGTHS.map(([v, l]) => entry('st', v, l, 'Strength')),
+  ...SITUATIONS.map(([v, l]) => entry('f', v, l, 'Situation')),
+  ...PERIODS.map(([v, l]) => entry('p', v, v === 'OT' ? 'OT' : `${l} period`, 'Period')),
+  ...GAME_TYPES.map(([v, l]) => entry('gt', v, l, 'Games')),
+];
+/** Players (as scorer, assist or goalie) and teams found in these goals. */
+export function nameEntries(goals, names, teams) {
+  const count = { s: new Map(), a: new Map(), k: new Map(), o: new Map() };
+  const add = (key, v) => { if (v) count[key].set(v, (count[key].get(v) ?? 0) + 1); };
+  for (const g of goals) { add('s', g.s); for (const id of g.a) add('a', id); add('k', g.k); add('o', g.o); }
+  const kinds = { s: 'Scorer', a: 'Assist', k: 'Goalie', o: 'Against' };
+  return Object.entries(count).flatMap(([key, m]) => [...m].map(([v, n]) => {
+    const label = key === 'o' ? teams[v] || v : names[v] || '';
+    const e = entry(key, v, label, kinds[key], n);
+    if (key === 'o') e.words.push(plain(v));
+    return e;
+  }));
+}
+
+const NEGATE = ['not', 'no', 'non', 'except', 'without'];
 /**
- * Typed search ("kucherov power play", "19:59") into filters. Season picks are kept. `players` is
- * [[id, name, goals scored, goals against in net]]; each word picks the busiest player with a name starting with it.
+ * Suggestions for the typed text; nothing applies until one is picked. The longest run of words at the end that
+ * matches something is used, so "kucherov power" offers Power play and leaves "kucherov" in `rest`.
+ * A "not" before it makes the pick an exclusion.
  */
-export function parseQuery(query, players, F) {
-  const out = { ...emptyFilters(), sn: F.sn, gt: [...F.gt], left: F.left, not: F.not.filter((x) => /^(sn|gt):/.test(x)) };
-  let t = plain(query);
-  const time = t.match(/(\d{1,2})?:(\d{2})/);
-  if (time) {
-    t = t.replace(time[0], ' ');
-    out.min = time[1] ? String(Number(time[1])) : '';
-    out.sec = String(Number(time[2]));
-  }
-  for (const [re, key, value] of WORDS) {
-    let m;
-    while ((m = t.match(re))) {
-      const v = value ?? `${m[1]}v${m[2]}`;
-      if (!Array.isArray(out[key])) out[key] = v; else if (!out[key].includes(v)) out[key].push(v);
-      const before = t.slice(0, m.index);
-      const no = before.match(NEGATE);
-      if (no) out.not.push(`${key}:${v}`);
-      t = `${no ? before.slice(0, no.index) : before} ${t.slice(m.index + m[0].length)}`;
+export function suggest(query, entries, limit = 8) {
+  const typed = String(query).trim().split(/\s+/).filter(Boolean);
+  for (let i = 0; i < typed.length; i++) {
+    let from = i;
+    const not = NEGATE.includes(plain(typed[from]));
+    if (not) from++;
+    const tail = typed.slice(from).join(' ');
+    if (!tail) break;
+    const rest = typed.slice(0, i).join(' ');
+    const time = tail.match(/^(\d{1,2})?:(\d{2})$/);
+    if (time) return { rest, hits: [{ key: 'time', value: [time[1] ? String(Number(time[1])) : '', String(Number(time[2]))], label: tail, kind: 'Goal time', not: false }] };
+    const words = wordsOf(tail);
+    const full = plain(tail);
+    const score = (e) => (plain(e.label).startsWith(full) ? 0 : 1);
+    const hits = words.length ? entries.filter((e) => words.every((w) => e.words.some((x) => x.startsWith(w)))) : [];
+    if (hits.length) {
+      // Filters first; then the busiest player or team, each listed as scorer, goalie, then assist.
+      const total = new Map();
+      for (const e of hits) total.set(e.label, (total.get(e.label) ?? 0) + e.weight);
+      const role = (e) => ['s', 'k', 'a', 'o'].indexOf(e.key);
+      hits.sort((a, b) => score(a) - score(b) || (a.weight > 0) - (b.weight > 0) || total.get(b.label) - total.get(a.label) || a.label.localeCompare(b.label) || role(a) - role(b));
+      // One row per player: their scorer and assist entries sit together in `roles`.
+      const rows = [];
+      const player = new Map();
+      for (const e of hits) {
+        const isPlayer = e.key === 's' || e.key === 'a';
+        const row = isPlayer && player.get(e.value);
+        if (row) row.roles.push({ ...e, not });
+        else {
+          rows.push({ ...e, not, roles: [{ ...e, not }] });
+          if (isPlayer) player.set(e.value, rows.at(-1));
+        }
+      }
+      return { rest, hits: rows.slice(0, limit) };
     }
   }
-  for (const w of t.split(/\s+/).filter((x) => x.length > 2 && !['not', 'except', 'without'].includes(x))) {
-    const hits = players.filter(([, name]) => plain(name).split(/[ -]/).some((p) => p.startsWith(w)));
-    if (!hits.length) continue;
-    const [id, , , against] = hits.sort((a, b) => b[2] + b[3] - (a[2] + a[3]))[0];
-    const key = against ? 'k' : 's';
-    out[key] = id;
-    if (new RegExp(`(?:\\bnot|\\bno|\\bexcept|\\bwithout) +${w.replace(/[^a-z0-9]/g, '')}`).test(plain(query))) out.not.push(`${key}:${id}`);
-  }
-  return out;
+  return { rest: '', hits: [] };
 }

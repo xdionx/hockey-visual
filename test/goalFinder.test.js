@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { goalsFromGame, expandGoals, emptyFilters, matchGoal, parseQuery, goalClock, zoneOfGoal } from '../src/goalFinder.js';
+import { goalsFromGame, expandGoals, emptyFilters, matchGoal, suggest, filterEntries, nameEntries, goalClock, zoneOfGoal } from '../src/goalFinder.js';
 
 const spot = (id, pos, last) => ({ playerId: id, positionCode: pos, firstName: { default: 'A' }, lastName: { default: last } });
 const goal = (eventId, team, t, code, extra = {}) => ({ typeDescKey: 'goal', eventId, timeInPeriod: t, situationCode: code, homeTeamDefendingSide: 'left',
@@ -44,13 +44,20 @@ test('picks inside a group are OR, groups are AND', () => {
   assert.equal(goals.filter((g) => matchGoal(g, { ...F, z: ['outside'] })).length, 1);
 });
 
-test('typed search fills the filters and keeps the season picks', () => {
-  const players = [[1, 'Nikita Kucherov', 20, 0], [2, 'Igor Shesterkin', 1, 90]];
-  const F = emptyFilters(20262027);
-  const a = parseQuery('kucherov power play', players, F);
-  assert.deepEqual([a.s, a.f, a.sn], [1, ['PPG'], ['2026']]);
-  const b = parseQuery('shesterkin wrist cradle 5v4 0:01', players, F);
-  assert.deepEqual([b.k, b.y, b.st, b.min, b.sec], [2, ['wrist', 'cradle'], ['5v4'], '0', '1']);
+test('the search box only suggests: a zone phrase never turns into a player', () => {
+  const names = nameEntries([{ s: 1, a: [], k: 2, o: 'AWY' }], { 1: 'Shea Theodore', 2: 'Igor Shesterkin' }, { AWY: 'Away Team' });
+  const all = [...filterEntries(), ...names];
+  const top = (q) => { const r = suggest(q, all); return [r.hits[0]?.label, r.hits[0]?.not, r.rest]; };
+  const both = nameEntries([{ s: 1, a: [], k: 0, o: 'X' }, { s: 3, a: [1], k: 0, o: 'X' }, { s: 3, a: [1], k: 0, o: 'X' }], { 1: 'Shea Theodore', 3: 'Al Other' }, {});
+  assert.deepEqual(suggest('theo', both).hits.map((h) => h.roles.map((r) => r.kind)), [['Scorer', 'Assist']]); // one row per player
+  assert.ok(matchGoal({ s: 1, a: [2], f: [] }, { ...emptyFilters(), pt: 2 }));
+  assert.ok(!matchGoal({ s: 1, a: [2], f: [] }, { ...emptyFilters(), pt: 3 }));
+  assert.deepEqual(top('behind'), ['Behind the net', false, '']);
+  assert.deepEqual(top('behind the'), ['Behind the net', false, '']);
+  assert.deepEqual(top('shea pow'), ['Power play', false, 'shea']);
+  assert.deepEqual(top('not empty'), ['Empty net', true, '']);
+  assert.deepEqual(suggest('19:59', all).hits[0].value, ['19', '59']);
+  assert.deepEqual(suggest('zzzz', all).hits, []);
   assert.equal(zoneOfGoal(95, 0), 'behind-net');
 });
 
@@ -60,6 +67,4 @@ test('a pick turned into NOT excludes, from buttons, players or typed words', ()
   assert.equal(goals.filter((g) => matchGoal(g, F)).length, 0);
   assert.equal(goals.filter((g) => matchGoal(g, { ...F, z: [] })).length, 2);
   assert.equal(goals.filter((g) => matchGoal(g, { ...emptyFilters(20262027), s: 1, not: ['s:1'] })).length, 1);
-  const q = parseQuery('outside not empty net not kucherov no 3v3', [[1, 'Nikita Kucherov', 5, 0]], emptyFilters(20262027));
-  assert.deepEqual([q.f, q.st, q.s, q.not], [['EN'], ['3v3'], 1, ['st:3v3', 'f:EN', 's:1']]);
 });

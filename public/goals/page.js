@@ -3,7 +3,7 @@
 import { getStatic } from '../data.js';
 import { currentSeason } from '../player/store.js';
 import { playClip, stopClip } from '../game/videoPlayer.js';
-import { goalsFile, expandGoals, sortGoals, emptyFilters, matchGoal, isNot, inZone, parseQuery, goalClock, periodName, plain,
+import { goalsFile, expandGoals, sortGoals, emptyFilters, matchGoal, isNot, inZone, suggest, filterEntries, nameEntries, goalClock, periodName, plain,
   FIRST_GOALS_SEASON, SHOT_TYPES, STRENGTHS, SITUATIONS, PERIODS, GAME_TYPES, ZONE_NAMES } from '../src/goalFinder.js';
 
 const $ = (id) => document.getElementById(id);
@@ -19,7 +19,7 @@ const N = {};
 const TEAMS = {};
 const loaded = new Map(); // season start year -> goals
 let G = [];
-let players = []; // [id, name, goals scored, goals against]
+let entries = []; // what the search box can suggest
 let F = emptyFilters(CURRENT);
 let cur = [];
 let shown = PAGE;
@@ -44,10 +44,7 @@ async function refresh() {
   const lists = await Promise.all(years.map(loadSeasonGoals));
   if (ticket !== wanted) return;
   G = sortGoals(lists.flatMap((l) => l ?? []));
-  const count = new Map();
-  const of = (id) => count.get(id) ?? count.set(id, [id, N[id] ?? '', 0, 0]).get(id);
-  for (const g of G) { of(g.s)[2]++; if (g.k) of(g.k)[3]++; }
-  players = [...count.values()];
+  entries = [...filterEntries(), ...nameEntries(G, N, TEAMS)];
   shown = PAGE;
   draw(lists.some((l) => l === null));
 }
@@ -55,10 +52,14 @@ async function refresh() {
 const label = (key, v) => (key === 'o' ? TEAMS[v] || v : N[v] || '');
 const CHIP = {
   sn: (v) => SEASONS.find(([y]) => y === v)?.[1] ?? v, gt: (v) => GAME_TYPES.find(([k]) => k === v)[1],
-  s: (v) => `Scorer: ${label('s', v)}`, a: (v) => `Assist: ${label('a', v)}`, k: (v) => `On: ${label('k', v)}`, o: (v) => `Against ${label('o', v)}`,
+  s: (v) => label('s', v), a: (v) => label('a', v), pt: (v) => label('pt', v), k: (v) => `On: ${label('k', v)}`, o: (v) => `Against ${label('o', v)}`,
   y: (v) => v, st: (v) => STRENGTHS.find(([k]) => k === v)?.[1] ?? v, f: (v) => SITUATIONS.find(([k]) => k === v)[1], p: (v) => PERIODS.find(([k]) => k === v)[1],
   z: (v) => ZONE_NAMES[v], min: (v) => `${F.left ? 'Clock' : 'Period'} minute ${v}`, sec: (v) => `${F.left ? 'Clock' : 'Period'} second :${String(v).padStart(2, '0')}`,
 };
+// A picked player's chip switches between these; Point is a goal or an assist.
+const ROLES = [['s', 'Goal'], ['a', 'Assist'], ['pt', 'Point']];
+const isRole = (key) => ROLES.some(([k]) => k === key);
+const isPlayerKey = (key) => key === 'k' || isRole(key);
 const picksOf = (key) => (Array.isArray(F[key]) ? F[key] : F[key] ? [F[key]] : []);
 const unflag = (key, v) => { F.not = F.not.filter((x) => x !== `${key}:${v}`); };
 const flip = (key, v) => { if (isNot(F, key, v)) unflag(key, v); else F.not.push(`${key}:${v}`); };
@@ -210,7 +211,8 @@ function draw(failed = false) {
   $('chips').innerHTML = Object.keys(CHIP).flatMap((k) => picksOf(k).map((v) => {
     const not = isNot(F, k, v);
     const text = esc(`${not ? '⊘ NOT ' : ''}${CHIP[k](v)}`);
-    return `<span class="gf-chip${not ? ' not' : ''}"><button type="button" data-k="${k}" data-v="${esc(v)}" data-act="flip" title="${not ? 'Include instead' : 'Exclude instead (NOT)'}">${text}</button><button type="button" data-k="${k}" data-v="${esc(v)}" aria-label="Remove ${text}">&#10005;</button></span>`;
+    const roles = isRole(k) ? `<span class="gf-role" role="group" aria-label="${esc(label(k, v))} counts as">${ROLES.map(([r, l]) => `<button type="button" data-k="${k}" data-v="${v}" data-role="${r}" class="${r === k ? 'on' : ''}" aria-pressed="${r === k}">${l}</button>`).join('')}</span>` : '';
+    return `<span class="gf-chip${not ? ' not' : ''}">${roles}<button type="button" data-k="${k}" data-v="${esc(v)}" data-act="flip" title="${not ? 'Include instead' : 'Exclude instead (NOT)'}">${text}</button><button type="button" data-k="${k}" data-v="${esc(v)}" aria-label="Remove ${text}">&#10005;</button></span>`;
   })).join('');
   $('count').innerHTML = `${cur.length.toLocaleString('en-US')} <small>goal${cur.length === 1 ? '' : 's'}${failed ? ' · a season failed to load' : ''}</small>`;
   const clips = cur.filter((g) => g.h).length;
@@ -223,17 +225,72 @@ function draw(failed = false) {
 const redraw = () => { shown = PAGE; draw(); };
 
 $('chips').onclick = (e) => {
-  const { k, v, act } = e.target.dataset;
+  const { k, v, act, role } = e.target.dataset;
   if (!k) return;
-  const value = ['s', 'a', 'k'].includes(k) ? Number(v) : v;
-  if (act === 'flip') flip(k, value);
+  const value = isPlayerKey(k) ? Number(v) : v;
+  if (role) setRole(k, role);
+  else if (act === 'flip') flip(k, value);
   else {
     unflag(k, value);
-    F[k] = Array.isArray(F[k]) ? F[k].filter((x) => x !== v) : ['s', 'a', 'k'].includes(k) ? 0 : '';
+    F[k] = Array.isArray(F[k]) ? F[k].filter((x) => x !== v) : isPlayerKey(k) ? 0 : '';
   }
   if (k === 'sn') refresh(); else redraw();
 };
-$('q').oninput = (e) => { F = parseQuery(e.target.value, players, F); redraw(); };
+/** Move a player to another role. A player already in that role trades places. */
+function setRole(from, to) {
+  if (from === to) return;
+  const [id, other] = [F[from], F[to]];
+  const [not, otherNot] = [isNot(F, from, id), isNot(F, to, other)];
+  unflag(from, id); unflag(to, other);
+  F[to] = id; F[from] = other;
+  if (not) flip(to, id);
+  if (otherNot) flip(from, other);
+}
+// Search box: suggestions to pick from (click, or arrows and Enter). Typing alone changes nothing.
+let found = { rest: '', hits: [] };
+let sel = 0;
+const closeSearch = () => { $('qlist').hidden = true; $('q').setAttribute('aria-expanded', 'false'); };
+function showSearch() {
+  const typed = $('q').value.trim();
+  found = suggest(typed, entries);
+  sel = Math.max(0, Math.min(sel, found.hits.length - 1));
+  $('qlist').innerHTML = found.hits.map((h, i) => `<li role="option" id="qo${i}" data-i="${i}" aria-selected="${i === sel}" class="${i === sel ? 'on' : ''}"><span>${h.not ? '⊘ NOT ' : ''}${esc(h.label)}</span><small>${h.key === 's' || h.key === 'a' ? h.roles.map((r) => `${r.weight} ${r.key === 's' ? 'G' : 'A'}`).join(' · ') : `${h.kind}${h.weight ? ` · ${h.weight}` : ''}`}</small></li>`).join('') || '<li><small>No match</small></li>';
+  $('qlist').hidden = !typed;
+  $('q').setAttribute('aria-expanded', String(!!typed));
+  if (found.hits.length) $('q').setAttribute('aria-activedescendant', `qo${sel}`); else $('q').removeAttribute('aria-activedescendant');
+}
+function choose(h) {
+  const { key, value } = h;
+  if (key === 'time') [F.min, F.sec] = value;
+  else if (key === 's' || key === 'a') {
+    // A new player takes the first open role their numbers allow, so a second player can be the assist.
+    if (!ROLES.some(([k]) => F[k] === value)) {
+      const slot = [key, 's', 'a', 'pt'].find((k) => !F[k]) ?? key;
+      if (F[slot]) unflag(slot, F[slot]);
+      F[slot] = value;
+      unflag(slot, value);
+      if (h.not) flip(slot, value);
+    }
+  } else {
+    if (!Array.isArray(F[key])) { if (F[key]) unflag(key, F[key]); F[key] = value; } else if (!F[key].includes(value)) F[key] = [...F[key], value];
+    unflag(key, value);
+    if (h.not) flip(key, value);
+  }
+  $('q').value = found.rest;
+  sel = 0;
+  if (found.rest) showSearch(); else closeSearch();
+  redraw();
+}
+$('q').oninput = () => { sel = 0; showSearch(); };
+$('q').onfocus = () => { if ($('q').value.trim()) showSearch(); };
+$('q').onblur = closeSearch;
+$('q').onkeydown = (e) => {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel += e.key === 'ArrowDown' ? 1 : -1; showSearch(); }
+  else if (e.key === 'Enter') { e.preventDefault(); if (!$('qlist').hidden && found.hits[sel]) choose(found.hits[sel]); }
+  else if (e.key === 'Escape') { e.preventDefault(); closeSearch(); }
+};
+$('qlist').onpointerdown = (e) => e.preventDefault();
+$('qlist').onclick = (e) => { const li = e.target.closest('[data-i]'); if (li) choose(found.hits[li.dataset.i]); };
 $('more').onclick = () => { shown += PAGE; draw(); };
 $('filtersBtn').onclick = () => $('filtersBtn').setAttribute('aria-expanded', $('side').classList.toggle('open'));
 
