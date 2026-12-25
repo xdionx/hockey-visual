@@ -9,6 +9,8 @@ import { iceKey } from '../game/rink.js';
 import { loadReplay, mountReplay, replayHead, addGoalOverlay, goalLabelHtml } from '../game/replay.js';
 import { playClip, stopClip } from '../game/videoPlayer.js';
 import { buildLastNight } from '../src/lastNight.js';
+import { firstsFor } from '../firsts.js';
+import { FIRST_LABEL } from '../src/firsts.js';
 
 const $ = (s) => document.querySelector(s);
 const main = $('#ln-main');
@@ -120,18 +122,28 @@ function goalActs(game, g) {
   return `<div class="goal-acts">${visualizerButton(g.visualizer, `${title} · Goal visualizer`, '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="12" r="2" fill="currentColor"/><path d="M11 12h6" stroke="currentColor" stroke-width="2" stroke-dasharray="2 2"/></svg>', 'goal-viz', replayPayload)}${videoButton(g.highlightId, title, '&#9654;', 'goal-play', g.highlight, goalLabelHtml(game, g), g.replay ?? '')}</div>`;
 }
 
+// First NHL goal / point marks. They arrive a moment after the page, which then redraws its goal list.
+let onFirsts = () => {};
+function firstLabel(g, id) {
+  const game = gameById.get(g.gameId);
+  if (!game) return '';
+  const i = game.scoring.findIndex((x) => x.period === g.period && x.time === g.time && x.scorer.id === g.scorer.id);
+  const k = firstsFor(game.id, game.gameDate, game.scoring, () => onFirsts()).get(`${i}:${id}`);
+  return k ? ` <span class="goal-first">${FIRST_LABEL[k]}</span>` : '';
+}
+
 /** The scorer line (team logo, "Name (N)" [tag]) and context line (score, period/time, assists) shared by the
  * goal row and, in short form, the lightbox's goal playlist. */
 function goalWhoHtml(g, tags) {
   const game = gameById.get(g.gameId);
   const team = game ? (g.side === 'away' ? game.away : game.home) : { abbrev: g.team };
-  return `${logo(team, 'goal-team-logo', true)}${esc(g.scorer.fullName)}${g.scorer.goalsToDate != null ? ` (${g.scorer.goalsToDate})` : ''}${tags?.length ? ` <span class="goal-tag">${tags.join(' ')}</span>` : ''}`;
+  return `${logo(team, 'goal-team-logo', true)}${esc(g.scorer.fullName)}${g.scorer.goalsToDate != null ? ` (${g.scorer.goalsToDate})` : ''}${tags?.length ? ` <span class="goal-tag">${tags.join(' ')}</span>` : ''}${firstLabel(g, g.scorer.id)}`;
 }
 function goalCtxHtml(g) {
   const away = `${esc(g.scoreAfter.away.abbrev)} ${g.scoreAfter.away.score}`;
   const home = `${g.scoreAfter.home.score} ${esc(g.scoreAfter.home.abbrev)}`;
   const score = g.side === 'away' ? `<b class="goal-scored">${away}</b>–${home}` : `${away}–<b class="goal-scored">${home}</b>`;
-  return `${score} · ${g.period === 'SO' ? 'Shootout' : `${g.period === 'OT' ? 'OT' : `P${g.period}`}, ${esc(g.time)}`} · ${g.assists.length ? esc(g.assists.map((a) => `${a.name}${a.assistsToDate != null ? ` (${a.assistsToDate})` : ''}`).join(', ')) : 'unassisted'}`;
+  return `${score} · ${g.period === 'SO' ? 'Shootout' : `${g.period === 'OT' ? 'OT' : `P${g.period}`}, ${esc(g.time)}`} · ${g.assists.length ? g.assists.map((a) => `${esc(a.name)}${a.assistsToDate != null ? ` (${a.assistsToDate})` : ''}${firstLabel(g, a.id)}`).join(', ') : 'unassisted'}`;
 }
 
 function goalRow(g) {
@@ -367,6 +379,14 @@ function render(model) {
   `;
   wireGoalsSection(model);
   wireViewAll(model);
+  onFirsts = () => {
+    nightVideoLinks = buildNightVideoLinks(model.goals);
+    const expanded = !$('#showAllGoals') && $('#goalsList')?.children.length > GOALS_SHOWN;
+    const typing = document.activeElement?.id === 'gfSearch';
+    if (typing) return; // don't pull the box out from under the typing; the next redraw has the marks
+    refreshGoalsSection(model);
+    if (expanded) $('#showAllGoals')?.click();
+  };
 }
 
 // ---- Goal video/replay lightbox, with Play all + step through every goal of the night ----

@@ -1,15 +1,18 @@
 // Goal finder data: seasons/<season>-goals.json (src/goalFinder.js). Past seasons ship in seed/goals/; the current
 // season starts from its seed and adds finished games from the saved box scores, a few per run.
 //
-//   node scripts/goals-data.js <season> [...]   builds whole seasons into seed/goals/
+//   node scripts/goals-data.js <season> [...]            builds whole seasons into seed/goals/
+//   node scripts/goals-data.js --firsts <season> [...]   fills public/goals/firsts.json (first NHL goals and points)
 import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
-import { getPlayByPlay, getLanding } from '../src/nhlApi.js';
-import { goalsFromGame, goalsFile, GOALS_VERSION, FIRST_GOALS_SEASON } from '../src/goalFinder.js';
+import { getPlayByPlay, getLanding, getPlayer, getPlayerGameLog } from '../src/nhlApi.js';
+import { goalsFromGame, goalsFile, mergeFirsts, unknownFirsts, beforeSeason, firstsOf, GOALS_VERSION, FIRST_GOALS_SEASON } from '../src/goalFinder.js';
 
 const SEED = fileURLToPath(new URL('../seed/goals/', import.meta.url));
 const PER_RUN = 80;
+const FIRSTS_SEED = fileURLToPath(new URL('../public/goals/firsts.json', import.meta.url)); // also read by the page
+const FIRSTS_PER_RUN = 60;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const readJson = async (f) => JSON.parse(await readFile(f, 'utf8').catch(() => 'null'));
 const empty = (season) => ({ v: GOALS_VERSION, season, names: {}, teams: {}, games: {} });
@@ -31,6 +34,51 @@ async function addGame(file, id) {
   Object.assign(file.teams, teams);
   return true;
 }
+/** Looks up first goals / points for up to `limit` players of a goals file and records them in `firsts`. */
+async function addFirsts(firsts, file, season, limit) {
+  const known = (firsts[season] ??= {});
+  const todo = unknownFirsts(file, known).slice(0, limit);
+  let n = 0;
+  await Promise.all([0, 1, 2].map(async () => {
+    while (n < todo.length) {
+      const id = todo[n++];
+      try {
+        const before = beforeSeason(await retry(() => getPlayer(id)), season);
+        const logs = [];
+        if (before && (!before.goals || !before.points)) {
+          for (const type of [2, 3]) {
+            const log = await retry(() => getPlayerGameLog(id, season, type)).catch((err) => { if (/\b404\b/.test(err.message)) return null; throw err; });
+            // Read from the raw rows: the slimmed log drops a goalie's goals and assists.
+            logs.push({ games: (log?.gameLog ?? []).map((x) => ({ id: x.gameId, date: x.gameDate, g: x.goals ?? 0, a: x.assists ?? 0, p: (x.goals ?? 0) + (x.assists ?? 0) })) });
+          }
+        }
+        if (before) known[id] = firstsOf(before, logs);
+      } catch (err) {
+        console.warn(`Firsts ${id} failed: ${err.message}`);
+      }
+      await sleep(100);
+    }
+  }));
+  return todo.length;
+}
+
+/** seasons/goal-firsts.json: the shipped list plus players found since, a few per run. */
+async function writeFirsts(dir, season) {
+  const out = join(dir, 'goal-firsts.json');
+  const before = await readFile(out, 'utf8').catch(() => '');
+  const firsts = mergeFirsts(await readJson(FIRSTS_SEED), await readJson(out));
+  let left = FIRSTS_PER_RUN;
+  // Newest season first: that's where the new firsts are.
+  for (let s = season; s >= FIRST_GOALS_SEASON && left > 0; s -= 10001) {
+    const file = await load(dir, s);
+    if (file) left -= await addFirsts(firsts, file, s, left);
+  }
+  const text = JSON.stringify(firsts);
+  if (text === before) return 0;
+  await writeFile(out, text);
+  return 1;
+}
+
 async function load(dir, season) {
   const f = await readJson(join(dir, goalsFile(season)));
   return f?.v === GOALS_VERSION ? f : null;
@@ -68,7 +116,7 @@ export async function writeGoals({ season, outDir, today }) {
     await writeFile(join(dir, goalsFile(season)), JSON.stringify(file));
     changed++;
   }
-  return changed;
+  return changed + await writeFirsts(dir, season);
 }
 
 /** Every game of a season (1,312 regular season games and the playoff series). */
@@ -94,5 +142,18 @@ async function buildSeason(season) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  for (const s of process.argv.slice(2)) await buildSeason(Number(s));
+  const [mode, ...rest] = process.argv.slice(2);
+  if (mode === '--firsts') {
+    // Fill public/goals/firsts.json for the seasons named (from the seed goal files).
+    const firsts = (await readJson(FIRSTS_SEED)) ?? {};
+    for (const s of rest.map(Number)) {
+      const file = await load(SEED, s);
+      // Saved after every batch, so a stopped run picks up where it left off.
+      for (let n; (n = await addFirsts(firsts, file, s, 100)); ) {
+        await writeFile(FIRSTS_SEED, JSON.stringify(firsts));
+        console.log(`${s}: looked up ${n}, ${unknownFirsts(file, firsts[s]).length} still open`);
+        if (n < 100) break;
+      }
+    }
+  } else for (const s of process.argv.slice(2)) await buildSeason(Number(s));
 }
