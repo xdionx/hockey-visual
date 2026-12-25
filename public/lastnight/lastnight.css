@@ -166,3 +166,6 @@ body { background: var(--bg); color: var(--text); --line: #1f2937; }
 .lb-head button.lb-auto { flex: none; width: auto; height: 32px; padding: 0 12px; border: 1px solid #64748b; border-radius: 16px; background: transparent; color: #dbe2ee; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
 .lb-head button.lb-auto[aria-pressed="true"] { background: #2563eb; border-color: #2563eb; color: #fff; }
 .lb-head button.lb-auto[hidden] { display: none; }
+
+/* First NHL goal / point: dark text on solid green, as on the Scores page. */
+.goal-first { display: inline-block; padding: 0 7px; border-radius: 999px; background: #4ade80; color: #04230f; font: 800 10px/16px Inter, sans-serif; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; vertical-align: 1px; }

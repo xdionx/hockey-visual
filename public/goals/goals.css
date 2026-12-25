@@ -72,3 +72,6 @@
   .gf-row { grid-template-columns: 34px 40px minmax(0, 1fr); }
   .gf-r { grid-column: 3; text-align: left; white-space: normal; }
 }
+
+/* First NHL goal / point: dark text on solid green, as on the Scores page. */
+.gf .gf-tag.gf-first { background: #4ade80; border-color: #4ade80; color: #04230f; font-weight: 800; }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { goalsFromGame, expandGoals, emptyFilters, matchGoal, suggest, filterEntries, nameEntries, goalClock, zoneOfGoal } from '../src/goalFinder.js';
+import { goalsFromGame, expandGoals, emptyFilters, matchGoal, suggest, filterEntries, nameEntries, goalClock, zoneOfGoal, beforeSeason, firstsOf, unknownFirsts } from '../src/goalFinder.js';
 
 const spot = (id, pos, last) => ({ playerId: id, positionCode: pos, firstName: { default: 'A' }, lastName: { default: last } });
 const goal = (eventId, team, t, code, extra = {}) => ({ typeDescKey: 'goal', eventId, timeInPeriod: t, situationCode: code, homeTeamDefendingSide: 'left',
@@ -67,4 +67,25 @@ test('a pick turned into NOT excludes, from buttons, players or typed words', ()
   assert.equal(goals.filter((g) => matchGoal(g, F)).length, 0);
   assert.equal(goals.filter((g) => matchGoal(g, { ...F, z: [] })).length, 2);
   assert.equal(goals.filter((g) => matchGoal(g, { ...emptyFilters(20262027), s: 1, not: ['s:1'] })).length, 1);
+});
+
+test('first NHL goal and point: lookup, marking and filter', () => {
+  const landing = (rows) => ({ seasonTotals: rows });
+  const old = { leagueAbbrev: 'NHL', gameTypeId: 2, season: 20252026, goals: 0, assists: 2, points: 2 };
+  assert.deepEqual(beforeSeason(landing([old]), 20262027), { goals: 0, points: 2 });
+  assert.equal(beforeSeason(landing([]), 20262027), null);
+  const logs = [{ games: [{ id: 2, date: '2026-10-09', g: 1, a: 0, p: 1 }, { id: 1, date: '2026-10-07', g: 0, a: 1, p: 1 }] }];
+  assert.deepEqual(firstsOf({ goals: 0, points: 0 }, logs), [2, 1]);
+  assert.deepEqual(firstsOf({ goals: 0, points: 2 }, logs), [2, 0]);
+  assert.deepEqual(firstsOf(null, logs), [null, null]);
+  const row = (s, a1) => [s, a1, 0, 0, 1, 10, 1, 'wrist', 80, 0, '', '5v5', ''];
+  const file = { season: 20262027, games: { 2026020001: ['2026-10-07', 'A', 'B', [row(7, 8), row(7, 8)]] } };
+  const goals = expandGoals(file, { 20262027: { 7: [2026020001, 2026020001], 8: [null, 2026020001] } });
+  assert.deepEqual(goals.map((g) => [g.fg, g.fp]), [[true, [7, 8]], [false, []]]);
+  const F = emptyFilters(20262027);
+  const count = (extra) => goals.filter((g) => matchGoal(g, { ...F, ...extra })).length;
+  assert.equal(count({ fs: ['goal'] }), 1);
+  assert.equal(count({ fs: ['point'], a: 8 }), 1);
+  assert.equal(count({ fs: ['goal'], a: 8 }), 0);
+  assert.deepEqual(unknownFirsts(file, { 7: [0, 0] }), [8]);
 });

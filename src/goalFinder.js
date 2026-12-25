@@ -81,14 +81,67 @@ export function goalsFromGame(pbp, landing) {
   return { info: [pbp.gameDate, A.abbrev, H.abbrev], rows, names, teams };
 }
 
+// ── First NHL goals and points (public/goals/firsts.json and seasons/goal-firsts.json) ──
+// { season: { playerId: [first goal's game id, first point's game id] } }; 0 = not in this season, null = not known yet.
+export const FIRSTS = [['goal', 'First goal'], ['point', 'First point']];
+
+/** Two firsts files into one; a known value wins over an unknown one, `b` over `a`. */
+export function mergeFirsts(a, b) {
+  const out = {};
+  for (const src of [a, b]) {
+    for (const [season, players] of Object.entries(src ?? {})) {
+      out[season] ??= {};
+      for (const [id, [g, p]] of Object.entries(players)) {
+        const have = out[season][id] ?? [null, null];
+        out[season][id] = [g ?? have[0], p ?? have[1]];
+      }
+    }
+  }
+  return out;
+}
+
+/** Players in a goals file whose firsts aren't known yet: scorers for the goal, anyone on a goal for the point. */
+export function unknownFirsts(file, known = {}) {
+  const ids = new Set();
+  for (const [, , , rows] of Object.values(file?.games ?? {})) {
+    for (const [s, a1, a2] of rows) {
+      if (s && known[s]?.[0] == null) ids.add(s);
+      for (const id of [s, a1, a2]) if (id && known[id]?.[1] == null) ids.add(id);
+    }
+  }
+  return [...ids];
+}
+
+/** NHL goals and points (regular season and playoffs) before a season, from the raw player landing. null = no data. */
+export function beforeSeason(landing, season) {
+  if (!landing?.seasonTotals?.length) return null;
+  return landing.seasonTotals.filter((r) => r.leagueAbbrev === 'NHL' && r.season < season && (r.gameTypeId === 2 || r.gameTypeId === 3))
+    .reduce((t, r) => ({ goals: t.goals + (r.goals ?? 0), points: t.points + (r.points ?? (r.goals ?? 0) + (r.assists ?? 0)) }), { goals: 0, points: 0 });
+}
+
+/** [first goal game, first point game] of one season. logs = that season's slimmed game logs, regular season and playoffs. */
+export function firstsOf(before, logs) {
+  if (!before) return [null, null];
+  const games = logs.flatMap((l) => [...(l?.games ?? [])].sort((a, b) => a.date.localeCompare(b.date)));
+  const first = (had, count) => (had ? 0 : games.find((x) => count(x) > 0)?.id ?? null);
+  return [first(before.goals, (x) => x.g ?? 0), first(before.points, (x) => x.p ?? (x.g ?? 0) + (x.a ?? 0))];
+}
+
 /** A season file ({ games: { id: [date, away, home, rows] } }) as goal objects. */
-export function expandGoals(file) {
+export function expandGoals(file, firsts = {}) {
   const out = [];
   for (const [id, [date, away, home, rows]] of Object.entries(file?.games ?? {})) {
     const gt = id.slice(4, 6) === '03' ? 'P' : 'R';
+    const known = firsts[file.season] ?? {};
+    const scored = new Set();
+    const pointed = new Set();
     for (const [s, a1, a2, k, n, sec, isHome, y, x, v, flags, st, clip] of rows) {
       out.push({ g: Number(id), date, gt, sn: id.slice(0, 4), s, a: [a1, a2].filter(Boolean), k, n, sec, t: isHome ? home : away, o: isHome ? away : home,
-        m: `${away} @ ${home}`, y, x, v, f: flags ? flags.split(',') : [], st, h: clip, z: zoneOfGoal(x, v) });
+        m: `${away} @ ${home}`, y, x, v, f: flags ? flags.split(',') : [], st, h: clip, z: zoneOfGoal(x, v),
+        // The first row in his first game is the first goal / point itself.
+        fg: known[s]?.[0] === Number(id) && !scored.has(s), fp: [s, a1, a2].filter((p) => p && known[p]?.[1] === Number(id) && !pointed.has(p)) });
+      scored.add(s);
+      for (const p of [s, a1, a2]) pointed.add(p);
     }
   }
   return out;
@@ -106,10 +159,16 @@ export function goalClock(g, left = true) {
 
 /** Filters: the multi-pick groups are arrays (any of them), everything set must match. */
 export function emptyFilters(season) {
-  return { sn: season ? [String(season).slice(0, 4)] : [], gt: [], s: 0, a: 0, pt: 0, k: 0, o: '', y: [], st: [], f: [], p: [], z: [], min: '', sec: '', left: true, not: [] };
+  return { sn: season ? [String(season).slice(0, 4)] : [], gt: [], s: 0, a: 0, pt: 0, k: 0, o: '', y: [], st: [], f: [], p: [], z: [], fs: [], min: '', sec: '', left: true, not: [] };
 }
 // Does the goal have this one value of a filter?
 const HAS = {
+  // With a player picked (goal, assist or point), the first has to be that player's own.
+  fs: (g, v, F) => {
+    const ids = v === 'goal' ? (g.fg ? [g.s] : []) : g.fp ?? [];
+    const picked = ['s', 'a', 'pt'].filter((k) => F[k] && !isNot(F, k, F[k])).map((k) => F[k]);
+    return ids.length > 0 && (!picked.length || picked.some((id) => ids.includes(id)));
+  },
   sn: (g, v) => g.sn === v, gt: (g, v) => g.gt === v, s: (g, v) => g.s === v, a: (g, v) => g.a.includes(v), pt: (g, v) => g.s === v || g.a.includes(v), k: (g, v) => g.k === v, o: (g, v) => g.o === v,
   y: (g, v) => g.y === v, st: (g, v) => g.st === v, f: (g, v) => g.f.includes(v), p: (g, v) => periodKey(g) === v, z: (g, v) => inZone(g.z, v),
   min: (g, v, F) => goalClock(g, F.left)[0] === Number(v), sec: (g, v, F) => goalClock(g, F.left)[1] === Number(v),
@@ -129,6 +188,7 @@ export const plain = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/
 
 // Other words people type for a filter.
 const ALSO = {
+  'fs:goal': '1st nhl career debut', 'fs:point': '1st nhl career debut',
   'f:PPG': 'pp ppg', 'f:SHG': 'sh shg', 'f:EN': 'en', 'f:PULL': 'pulled goalie extra attacker', 'f:OTW': 'overtime winner', 'f:GW': 'gwg', 'f:OG': 'own goal',
   'y:cradle': 'lacrosse michigan', 'y:tip-in': 'tipped', 'y:deflected': 'deflection', 'z:net-front': 'in tight crease', 'z:outer-plate': 'slot', 'z:plate': 'slot',
   'p:1': 'first period', 'p:2': 'second period', 'p:3': 'third period', 'p:OT': 'overtime period', 'gt:P': 'playoffs', 'gt:R': 'regular season',
@@ -142,6 +202,7 @@ export const filterEntries = () => [
   ...SHOT_TYPES.map((v) => entry('y', v, v, 'Shot type')),
   ...STRENGTHS.map(([v, l]) => entry('st', v, l, 'Strength')),
   ...SITUATIONS.map(([v, l]) => entry('f', v, l, 'Situation')),
+  ...FIRSTS.map(([v, l]) => entry('fs', v, l, 'NHL first')),
   ...PERIODS.map(([v, l]) => entry('p', v, v === 'OT' ? 'OT' : `${l} period`, 'Period')),
   ...GAME_TYPES.map(([v, l]) => entry('gt', v, l, 'Games')),
 ];

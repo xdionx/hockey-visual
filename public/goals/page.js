@@ -4,7 +4,7 @@ import { getStatic } from '../data.js';
 import { currentSeason } from '../player/store.js';
 import { playClip, stopClip } from '../game/videoPlayer.js';
 import { goalsFile, expandGoals, sortGoals, emptyFilters, matchGoal, isNot, inZone, suggest, filterEntries, nameEntries, goalClock, periodName, plain,
-  FIRST_GOALS_SEASON, SHOT_TYPES, STRENGTHS, SITUATIONS, PERIODS, GAME_TYPES, ZONE_NAMES } from '../src/goalFinder.js';
+  FIRST_GOALS_SEASON, FIRSTS, mergeFirsts, SHOT_TYPES, STRENGTHS, SITUATIONS, PERIODS, GAME_TYPES, ZONE_NAMES } from '../src/goalFinder.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -24,12 +24,17 @@ let F = emptyFilters(CURRENT);
 let cur = [];
 let shown = PAGE;
 
+// First NHL goals and points: the list shipped with the page, plus what the data job has found since.
+const firstsReady = Promise.all([
+  fetch(new URL('./firsts.json', import.meta.url)).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+  getStatic('seasons/goal-firsts.json').catch(() => null),
+]).then(([shipped, saved]) => mergeFirsts(shipped, saved));
 async function loadSeasonGoals(year) {
   if (!loaded.has(year)) {
-    loaded.set(year, getStatic(`seasons/${goalsFile(Number(year) * 10001 + 1)}`).then((file) => {
+    loaded.set(year, Promise.all([getStatic(`seasons/${goalsFile(Number(year) * 10001 + 1)}`), firstsReady]).then(([file, firsts]) => {
       Object.assign(N, file?.names);
       Object.assign(TEAMS, file?.teams);
-      return expandGoals(file);
+      return expandGoals(file, firsts);
     }).catch(() => { loaded.delete(year); return null; }));
   }
   return loaded.get(year);
@@ -54,7 +59,7 @@ const CHIP = {
   sn: (v) => SEASONS.find(([y]) => y === v)?.[1] ?? v, gt: (v) => GAME_TYPES.find(([k]) => k === v)[1],
   s: (v) => label('s', v), a: (v) => label('a', v), pt: (v) => label('pt', v), k: (v) => `On: ${label('k', v)}`, o: (v) => `Against ${label('o', v)}`,
   y: (v) => v, st: (v) => STRENGTHS.find(([k]) => k === v)?.[1] ?? v, f: (v) => SITUATIONS.find(([k]) => k === v)[1], p: (v) => PERIODS.find(([k]) => k === v)[1],
-  z: (v) => ZONE_NAMES[v], min: (v) => `${F.left ? 'Clock' : 'Period'} minute ${v}`, sec: (v) => `${F.left ? 'Clock' : 'Period'} second :${String(v).padStart(2, '0')}`,
+  fs: (v) => FIRSTS.find(([k]) => k === v)[1], z: (v) => ZONE_NAMES[v], min: (v) => `${F.left ? 'Clock' : 'Period'} minute ${v}`, sec: (v) => `${F.left ? 'Clock' : 'Period'} second :${String(v).padStart(2, '0')}`,
 };
 // A picked player's chip switches between these; Point is a goal or an assist.
 const ROLES = [['s', 'Goal'], ['a', 'Assist'], ['pt', 'Point']];
@@ -72,7 +77,7 @@ function cycle(key, v) {
 
 // ---- Controls ----
 
-const GROUPS = { sn: SEASONS, gt: GAME_TYPES, y: SHOT_TYPES.map((y) => [y, y === 'cradle' ? 'cradle (lacrosse)' : y]), st: STRENGTHS, f: SITUATIONS, p: PERIODS };
+const GROUPS = { sn: SEASONS, gt: GAME_TYPES, y: SHOT_TYPES.map((y) => [y, y === 'cradle' ? 'cradle (lacrosse)' : y]), st: STRENGTHS, f: SITUATIONS, fs: FIRSTS, p: PERIODS };
 for (const [id, list] of Object.entries(GROUPS)) {
   $(id).innerHTML = list.map(([v, l]) => `<button type="button" data-v="${v}">${l}</button>`).join('');
   $(id).onclick = (e) => {
@@ -184,8 +189,11 @@ $('rink').onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preve
 
 const clock = (g) => { const [m, s] = goalClock(g, F.left); return `${m}:${String(s).padStart(2, '0')}${F.left ? ' left' : ''}`; };
 function row(g, i) {
-  const who = g.a.length ? g.a.map((a) => esc(N[a])).join(', ') : 'Unassisted';
-  return `<div class="gf-row"><button type="button" data-i="${i}" aria-label="Play ${esc(N[g.s])}"${g.h ? '' : ' disabled title="No clip"'}>${g.h ? '&#9654;' : '&ndash;'}</button><span class="gf-tm">${g.t}</span><div><b>${esc(N[g.s])}</b>${g.f.map((t) => `<span class="gf-tag">${t}</span>`).join('')}<div class="gf-m">${who} · ${g.k ? `on ${esc(N[g.k])}` : 'empty net'}</div></div><div class="gf-r">${[g.y, ZONE_NAMES[g.z]].filter(Boolean).join(' · ')}<br>${g.m} · ${g.date} · ${periodName(g)} ${clock(g)}</div></div>`;
+  const tag = (t) => ` <span class="gf-tag gf-first">${t}</span>`;
+  const firstPoint = (id) => g.fp.includes(id);
+  const who = g.a.length ? g.a.map((a) => `${esc(N[a])}${firstPoint(a) ? tag('1st NHL point') : ''}`).join(', ') : 'Unassisted';
+  const mine = g.fg && firstPoint(g.s) ? '1st NHL goal & point' : g.fg ? '1st NHL goal' : firstPoint(g.s) ? '1st NHL point' : '';
+  return `<div class="gf-row"><button type="button" data-i="${i}" aria-label="Play ${esc(N[g.s])}"${g.h ? '' : ' disabled title="No clip"'}>${g.h ? '&#9654;' : '&ndash;'}</button><span class="gf-tm">${g.t}</span><div><b>${esc(N[g.s])}</b>${mine ? tag(mine) : ''}${g.f.map((t) => `<span class="gf-tag">${t}</span>`).join('')}<div class="gf-m">${who} · ${g.k ? `on ${esc(N[g.k])}` : 'empty net'}</div></div><div class="gf-r">${[g.y, ZONE_NAMES[g.z]].filter(Boolean).join(' · ')}<br>${g.m} · ${g.date} · ${periodName(g)} ${clock(g)}</div></div>`;
 }
 function draw(failed = false) {
   cur = G.filter((g) => matchGoal(g, F));
