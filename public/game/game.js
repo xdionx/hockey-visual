@@ -19,6 +19,9 @@ import { noVigAway, BOOK_NAMES } from '../src/odds.js';
 import { lineView } from '../src/spread.js';
 import { ppTimeFromSummary, withPpTime } from '../src/ppTime.js';
 import { startSim } from './sim.js';
+import { initFirsts } from './d2-broadcast.js';
+import { firstsFor } from '../firsts.js';
+import { FIRST_LABEL } from '../src/firsts.js';
 import momentum from './d3-momentum.js';
 import analytics from './d4-analytics.js';
 import scorecards from './d5-scorecards.js';
@@ -54,6 +57,8 @@ let design = asked ?? DESIGNS.find((d) => d.id === stored() && d.id !== 'pregame
 // Before puck drop the Pregame view opens first (unless a view was asked for); once the game starts the
 // page moves on to your usual view by itself, unless you picked one in the meantime.
 let autoPregame = false;
+// First-goal / point callouts arrive after the box score, so the page redraws when a player's history is in.
+initFirsts((g) => new Map([...firstsFor(g.id, g.gameDate, g.scoring, () => { if (game) render(); })].map(([k, v]) => [k, FIRST_LABEL[v]])));
 
 switcher.innerHTML = DESIGNS.map((d, i) => `<button type="button" data-design="${d.id}" title="${esc(d.inspiration)} (key ${i})"><span class="n">${i}</span>${esc(d.name)}</button>`).join('');
 switcher.addEventListener('click', (e) => {
