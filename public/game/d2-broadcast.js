@@ -73,15 +73,21 @@ export function scoringCards(game, c) {
   </div></section>`;
 }
 
+// First-NHL-goal / point labels, handed in by game.js (its imports stay out of here so Node tests can load this file).
+let firstLabels = null;
+export function initFirsts(fn) { firstLabels = fn; }
+
 /** One goal: scorer, assists, score after it, and the visualizer / replay and video buttons. */
 export function goalCard(game, c, g) {
       const s = g.team === game.away.abbrev ? 'away' : 'home';
+      const labels = firstLabels?.(game);
+      const first = (id) => { const k = labels?.get(`${game.scoring.indexOf(g)}:${id}`); return k ? ` <span class="b-first">${k}</span>` : ''; };
       return `<article class="b-gc" style="--team:${c[s]}">
         ${headshot(g.scorer, 'b-mug')}
         <div class="b-gc-body">
           <div class="b-gc-top"><span class="b-tm">${esc(g.team)}</span><span>${g.period === 'SO' ? 'Shootout' : `${esc(g.period === 'OT' ? 'OT' : `P${g.period}`)} · ${esc(g.time)}`}</span>${g.tags.map((t) => `<span class="b-tag">${esc(t)}</span>`).join('')}</div>
-          <strong>${esc(g.scorer.fullName)}${g.scorer.goalsToDate != null ? ` <small>(${g.scorer.goalsToDate})</small>` : ''}</strong>
-          <div class="b-ast">${g.period === 'SO' ? 'Deciding goal' : g.assists.length ? g.assists.map((a) => `${esc(a.name)}${a.assistsToDate != null ? ` <small>(${a.assistsToDate})</small>` : ''}`).join(', ') : 'Unassisted'}</div>
+          <strong>${esc(g.scorer.fullName)}${g.scorer.goalsToDate != null ? ` <small>(${g.scorer.goalsToDate})</small>` : ''}</strong>${first(g.scorer.id)}
+          <div class="b-ast">${g.period === 'SO' ? 'Deciding goal' : g.assists.length ? g.assists.map((a) => `${esc(a.name)}${a.assistsToDate != null ? ` <small>(${a.assistsToDate})</small>` : ''}${first(a.id)}`).join(', ') : 'Unassisted'}</div>
         </div>
         <div class="b-gc-score">${g.score.away}<i>-</i>${g.score.home}</div>
         <div class="b-gc-acts">${visualizerButton(g.visualizer, `${g.team} · ${g.scorer.name} · Goal visualizer`, '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="12" r="2" fill="currentColor"/><path d="M11 12h6" stroke="currentColor" stroke-width="2" stroke-dasharray="2 2"/></svg>', 'b-viz', g.replay ? { id: g.replay, scorer: g.scorer.id, title: `${g.team} · ${g.scorer.name} · Goal replay`, head: JSON.stringify(replayHead(game, g)), fallback: g.visualizer ?? '', ice: iceKey(game) ?? '', away: game.away.abbrev, home: game.home.abbrev, 'away-color': c.away, 'home-color': c.home, names: JSON.stringify([[g.scorer.id, g.scorer.name], ...g.assists.map((a) => [a.id, `${a.name} (A)`])]), roster: JSON.stringify([...skaters(game, 'away'), ...skaters(game, 'home'), ...goaliesOf(game, 'away'), ...goaliesOf(game, 'home')].map((p) => [p.id, p.name, p.position, p.headshot ?? null])) } : null)}

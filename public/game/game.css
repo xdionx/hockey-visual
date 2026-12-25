@@ -1311,3 +1311,6 @@ main { padding: 0 0 48px; }
   .gs-cols { display: block; }
   .gs-art p { font-size: 15px; }
 }
+
+/* First NHL goal / point callouts (src/firsts.js): dark text on solid green, so it reads on any team color. */
+.b-first { display: inline-block; justify-self: start; width: fit-content; padding: 0 7px; border-radius: 999px; background: #4ade80; color: #04230f; font: 800 10px/16px Inter, sans-serif; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; vertical-align: 1px; }
