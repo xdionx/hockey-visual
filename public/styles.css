@@ -474,3 +474,8 @@ a.gc:hover .gc-play, a.gc:focus-visible .gc-play { transform: scale(1.08); filte
 .cd.nospoil .videos { display: none; }
 .cd.nospoil .tb .nm small { display: none; }
 .cd.nospoil .tb.loser .nm { color: inherit; }
+
+/* First NHL goal / point callouts (src/firsts.js): dark text on solid amber-green, readable on every card. */
+.gc .first, .gt .first, .gc em.first { display: inline-block; padding: 0 6px; border-radius: 999px; background: #4ade80; color: #04230f; font: 800 9px/15px Inter, sans-serif; font-style: normal; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
+.gt-who strong .tag.first { border-radius: 999px; }
+.gt-who:has(.first) strong, .gt-who:has(.first) em { white-space: normal; }

@@ -3,6 +3,8 @@ import { teamLink, teamColors, strengthBadge, onColor, lineCompareHtml } from '.
 import { iceKey } from './game/rink.js';
 import { loadReplay, mountReplay, addGoalOverlay, goalLabelHtml, replayHead, replayTitleHtml, shareReplay } from './game/replay.js';
 import { playClip, stopClip } from './game/videoPlayer.js';
+import { firstsFor } from './firsts.js';
+import { FIRST_LABEL } from './src/firsts.js';
 import { teamAudio, radioOpen } from './horn.js'; // horn.js also watches for goals in games with a horn on, on every page
 import { getDelay, delayScores, delayButton, onDelayChange, delayable } from './delay.js';
 import { clockSpan, startClocks } from './clock.js';
@@ -293,8 +295,12 @@ function goalPlay(game, g) {
 /** Period as 1st / 2nd / 3rd (OT and SO stay as they are). */
 const ordPeriod = (p) => ({ 1: '1st', 2: '2nd', 3: '3rd' })[p] ?? p;
 
-/** An assist with the player's season assist total, e.g. "W. Nylander (12)". */
-const assistText = (a) => `${esc(a.name)}${a.assistsToDate != null ? ` (${a.assistsToDate})` : ''}`;
+/** First-NHL-goal / point marks for this game's goals (filled in as player histories load, then the page redraws). */
+const gameFirsts = (game) => firstsFor(game.id, current?.date, game.goals, () => { if (current?.games) render(current); });
+const firstOf = (marks, game, g, id) => marks.get(`${game.goals.indexOf(g)}:${id}`);
+
+/** An assist with the player's season assist total, e.g. "W. Nylander (12)", flagged when it is his first NHL point. */
+const assistText = (a, first) => `${esc(a.name)}${a.assistsToDate != null ? ` (${a.assistsToDate})` : ''}${first ? ` <b class="first">${FIRST_LABEL[first]}</b>` : ''}`;
 
 /** Which goal of the game this is for its scorer (2 = second goal), or 0 for a first goal or a shootout goal. */
 function nthInGame(game, g) {
@@ -325,12 +331,14 @@ function goalChip(game, g, tc) {
   const color = tc[sideOf(game, g.team)];
   const so = g.period === 'SO';
   const nth = nthInGame(game, g);
+  const marks = gameFirsts(game);
+  const first = firstOf(marks, game, g, g.scorer.id);
   const when = so ? 'SO' : `${ordPeriod(g.period)} ${g.time}`;
-  const assists = so ? 'Shootout' : g.assists.length ? g.assists.map((a) => `<span class="as">${assistText(a)}</span>`).join(' ') : 'Unassisted';
+  const assists = so ? 'Shootout' : g.assists.length ? g.assists.map((a) => `<span class="as">${assistText(a, firstOf(marks, game, g, a.id))}</span>`).join(' ') : 'Unassisted';
   const tag = attrs ? 'a' : 'div';
   const logo = game[sideOf(game, g.team)]?.logo;
   const face = `<span class="gc-face"><span class="mug"><b>${esc(initials(g))}</b>${g.scorer.mugshot ? `<img src="${esc(g.scorer.mugshot)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>${logo ? `<span class="logo"><img src="${esc(logo)}" alt="" loading="lazy" onerror="this.parentNode.remove()"></span>` : ''}</span>`;
-  return `<${tag} class="gc${attrs ? ' has-play' : ''}"${attrs ? ` ${attrs}` : ''} style="--team:${color}">${face}<span class="gc-txt"><span class="nm"><b>${esc(g.scorer.lastName || g.scorer.name)}${g.scorer.goalsToDate != null ? ` <span class="cnt">(${g.scorer.goalsToDate})</span>` : ''}</b>${runningScore(game, g)}</span><small>${esc(when)}${strengthTags(g).map((t) => ` <em class="st">${t}</em>`).join('')}${nth ? ` <em class="nth">${nthLabel(nth)}</em>` : ''}</small><small class="al">${assists}</small></span>${attrs ? `<span class="gc-play${icon === replayIcon ? ' rp' : ''}">${icon}</span>` : ''}</${tag}>`;
+  return `<${tag} class="gc${attrs ? ' has-play' : ''}"${attrs ? ` ${attrs}` : ''} style="--team:${color}">${face}<span class="gc-txt"><span class="nm"><b>${esc(g.scorer.lastName || g.scorer.name)}${g.scorer.goalsToDate != null ? ` <span class="cnt">(${g.scorer.goalsToDate})</span>` : ''}</b>${runningScore(game, g)}</span><small>${esc(when)}${strengthTags(g).map((t) => ` <em class="st">${t}</em>`).join('')}${nth ? ` <em class="nth">${nthLabel(nth)}</em>` : ''}${first ? ` <em class="first">${FIRST_LABEL[first]}</em>` : ''}</small><small class="al">${assists}</small></span>${attrs ? `<span class="gc-play${icon === replayIcon ? ' rp' : ''}">${icon}</span>` : ''}</${tag}>`;
 }
 
 /** A goal tile: who, assists, the running score and a play button. */
@@ -338,10 +346,13 @@ function goalTile(game, g, tc) {
   const side = sideOf(game, g.team);
   const { attrs, icon } = goalPlay(game, g);
   const so = g.period === 'SO';
-  const assists = so ? '' : g.assists.length ? g.assists.map(assistText).join(', ') : 'Unassisted';
+  const marks = gameFirsts(game);
+  const first = firstOf(marks, game, g, g.scorer.id);
+  const assists = so ? '' : g.assists.length ? g.assists.map((a) => assistText(a, firstOf(marks, game, g, a.id))).join(', ') : 'Unassisted';
   const count = g.scorer.goalsToDate != null ? ` <small>(${g.scorer.goalsToDate})</small>` : '';
   const nth = nthInGame(game, g);
-  const tags = (nth ? [nthLabel(nth)] : []).concat(strengthTags(g), g.tags.filter((t) => !STRENGTH[t])).map((t) => `<i class="tag">${esc(t)}</i>`).join('');
+  const tags = (nth ? [nthLabel(nth)] : []).concat(strengthTags(g), g.tags.filter((t) => !STRENGTH[t])).map((t) => `<i class="tag">${esc(t)}</i>`).join('')
+    + (first ? `<i class="tag first">${FIRST_LABEL[first]}</i>` : '');
   const meta = so ? 'Deciding shootout goal' : `${runningScore(game, g)} · ${esc(ordPeriod(g.period))} ${esc(g.time)}`;
   const mug = g.scorer.mugshot ? `<img src="${esc(g.scorer.mugshot)}" alt="" loading="lazy" onerror="this.remove()">` : '';
   return `<${attrs ? 'a' : 'div'} class="gt"${attrs ? ` ${attrs}` : ''} style="--team:${tc[side]};--on:${onColor(tc[side])}">
