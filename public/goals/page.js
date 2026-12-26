@@ -4,7 +4,7 @@ import { getStatic } from '../data.js';
 import { currentSeason } from '../player/store.js';
 import { playClip, stopClip } from '../game/videoPlayer.js';
 import { goalsFile, expandGoals, sortGoals, emptyFilters, matchGoal, isNot, inZone, suggest, filterEntries, nameEntries, goalClock, periodName, plain,
-  FIRST_GOALS_SEASON, FIRSTS, mergeFirsts, SHOT_TYPES, STRENGTHS, SITUATIONS, PERIODS, GAME_TYPES, ZONE_NAMES } from '../src/goalFinder.js';
+  FIRST_GOALS_SEASON, FIRSTS, BIG_GAMES, mergeFirsts, SHOT_TYPES, STRENGTHS, SITUATIONS, PERIODS, GAME_TYPES, ZONE_NAMES } from '../src/goalFinder.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -59,6 +59,7 @@ const CHIP = {
   sn: (v) => SEASONS.find(([y]) => y === v)?.[1] ?? v, gt: (v) => GAME_TYPES.find(([k]) => k === v)[1],
   s: (v) => label('s', v), a: (v) => label('a', v), pt: (v) => label('pt', v), k: (v) => `On: ${label('k', v)}`, o: (v) => `Against ${label('o', v)}`,
   y: (v) => v, st: (v) => STRENGTHS.find(([k]) => k === v)?.[1] ?? v, f: (v) => SITUATIONS.find(([k]) => k === v)[1], p: (v) => PERIODS.find(([k]) => k === v)[1],
+  bg: (v) => BIG_GAMES.find(([k]) => k === v)[1],
   fs: (v) => FIRSTS.find(([k]) => k === v)[1], z: (v) => ZONE_NAMES[v], min: (v) => `${F.left ? 'Clock' : 'Period'} minute ${v}`, sec: (v) => `${F.left ? 'Clock' : 'Period'} second :${String(v).padStart(2, '0')}`,
 };
 // A picked player's chip switches between these; Point is a goal or an assist.
@@ -77,7 +78,7 @@ function cycle(key, v) {
 
 // ---- Controls ----
 
-const GROUPS = { sn: SEASONS, gt: GAME_TYPES, y: SHOT_TYPES.map((y) => [y, y === 'cradle' ? 'cradle (lacrosse)' : y]), st: STRENGTHS, f: SITUATIONS, fs: FIRSTS, p: PERIODS };
+const GROUPS = { sn: SEASONS, gt: GAME_TYPES, y: SHOT_TYPES.map((y) => [y, y === 'cradle' ? 'cradle (lacrosse)' : y]), st: STRENGTHS, f: SITUATIONS, fs: FIRSTS, bg: BIG_GAMES, p: PERIODS };
 for (const [id, list] of Object.entries(GROUPS)) {
   $(id).innerHTML = list.map(([v, l]) => `<button type="button" data-v="${v}">${l}</button>`).join('');
   $(id).onclick = (e) => {
