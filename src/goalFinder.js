@@ -2,7 +2,7 @@
 // Rows are built from the play-by-play and landing feeds by scripts/goals-data.js. Pure: runs in Node and the browser.
 import { inHomePlate, PLATE_INNER_X } from './momentum.js';
 
-export const GOALS_VERSION = 1;
+export const GOALS_VERSION = 2;
 export const FIRST_GOALS_SEASON = 20232024; // the NHL's game feed has goal clips from this season on
 export const goalsFile = (season) => `${season}-goals.json`;
 
@@ -11,6 +11,7 @@ export const STRENGTHS = [['5v5', '5v5'], ['4v4', '4v4'], ['3v3', '3v3'], ['5v4'
 export const SITUATIONS = [['PPG', 'Power play'], ['SHG', 'Shorthanded'], ['EN', 'Empty net'], ['PULL', 'Goalie pulled'], ['GW', 'Game winner'], ['OTW', 'OT winner'], ['PS', 'Penalty shot'], ['AW', 'Awarded'], ['OG', 'Own goal'], ['GG', 'Goalie goal']];
 export const PERIODS = [['1', '1st'], ['2', '2nd'], ['3', '3rd'], ['OT', 'OT']];
 export const GAME_TYPES = [['R', 'Regular season'], ['P', 'Playoffs']];
+export const BIG_GAMES = [['HT', 'Hat trick'], ['4G', '4+ goals'], ['GH', 'Gordie Howe hat trick']];
 export const ZONE_NAMES = { 'net-front': 'Net front', 'outer-plate': 'Outer plate', 'side-left': 'Left side', 'side-right': 'Right side', 'point-left': 'Left point', 'point-right': 'Right point', 'behind-net': 'Behind the net', outside: 'Outside the zone', plate: 'Home plate', point: 'Point' };
 
 /** Zone of a goal scored on the net at +x (y > 0 is the shooter's left). Same zones as the game page's shot map. */
@@ -28,7 +29,8 @@ export const inZone = (zone, want) => (want === 'point' ? zone.startsWith('point
 /**
  * One finished game's goals (no shootout) as rows:
  * [scorer, assist1, assist2, goalie, period, seconds into it, home?1:0, shot type, x, y, flags, strength, clip id]
- * with x/y turned so every goal is scored on the net at +x. Also the names and teams they need.
+ * with x/y turned so every goal is scored on the net at +x. Also the names and teams they need,
+ * and who took a fighting major (for the Gordie Howe hat trick).
  */
 export function goalsFromGame(pbp, landing) {
   const H = pbp.homeTeam;
@@ -78,7 +80,8 @@ export function goalsFromGame(pbp, landing) {
     rows.push([d.scoringPlayerId, d.assist1PlayerId ?? 0, d.assist2PlayerId ?? 0, d.goalieInNetId ?? 0, n, m * 60 + s, home ? 1 : 0,
       d.shotType ?? '', d.xCoord == null ? null : d.xCoord * flip, d.yCoord == null ? null : d.yCoord * flip, flags.join(','), strength, clip ? String(clip) : '']);
   }
-  return { info: [pbp.gameDate, A.abbrev, H.abbrev], rows, names, teams };
+  const fights = [...new Set((pbp.plays ?? []).filter((e) => e.typeDescKey === 'penalty' && e.details?.descKey === 'fighting').map((e) => e.details.committedByPlayerId).filter(Boolean))];
+  return { info: [pbp.gameDate, A.abbrev, H.abbrev], rows, names, teams, fights };
 }
 
 // ── First NHL goals and points (public/goals/firsts.json and seasons/goal-firsts.json) ──
@@ -127,17 +130,27 @@ export function firstsOf(before, logs) {
   return [first(before.goals, (x) => x.g ?? 0), first(before.points, (x) => x.p ?? (x.g ?? 0) + (x.a ?? 0))];
 }
 
-/** A season file ({ games: { id: [date, away, home, rows] } }) as goal objects. */
+/** Who on each goal had a big game: the scorer for 3+ or 4+ goals, anyone for a goal, an assist and a fight. */
+function bigGames(rows, fights) {
+  const goals = new Map();
+  const assists = new Set();
+  for (const [s, a1, a2] of rows) { goals.set(s, (goals.get(s) ?? 0) + 1); assists.add(a1).add(a2); }
+  const howe = new Set(fights.filter((p) => goals.has(p) && assists.has(p)));
+  return (s, a1, a2) => ({ HT: goals.get(s) >= 3 ? [s] : [], '4G': goals.get(s) >= 4 ? [s] : [], GH: [s, a1, a2].filter((p) => howe.has(p)) });
+}
+
+/** A season file ({ games: { id: [date, away, home, rows, fights] } }) as goal objects. */
 export function expandGoals(file, firsts = {}) {
   const out = [];
-  for (const [id, [date, away, home, rows]] of Object.entries(file?.games ?? {})) {
+  for (const [id, [date, away, home, rows, fights = []]] of Object.entries(file?.games ?? {})) {
+    const big = bigGames(rows, fights);
     const gt = id.slice(4, 6) === '03' ? 'P' : 'R';
     const known = firsts[file.season] ?? {};
     const scored = new Set();
     const pointed = new Set();
     for (const [s, a1, a2, k, n, sec, isHome, y, x, v, flags, st, clip] of rows) {
       out.push({ g: Number(id), date, gt, sn: id.slice(0, 4), s, a: [a1, a2].filter(Boolean), k, n, sec, t: isHome ? home : away, o: isHome ? away : home,
-        m: `${away} @ ${home}`, y, x, v, f: flags ? flags.split(',') : [], st, h: clip, z: zoneOfGoal(x, v),
+        m: `${away} @ ${home}`, y, x, v, f: flags ? flags.split(',') : [], st, h: clip, z: zoneOfGoal(x, v), bg: big(s, a1, a2),
         // The first row in his first game is the first goal / point itself.
         fg: known[s]?.[0] === Number(id) && !scored.has(s), fp: [s, a1, a2].filter((p) => p && known[p]?.[1] === Number(id) && !pointed.has(p)) });
       scored.add(s);
@@ -159,16 +172,17 @@ export function goalClock(g, left = true) {
 
 /** Filters: the multi-pick groups are arrays (any of them), everything set must match. */
 export function emptyFilters(season) {
-  return { sn: season ? [String(season).slice(0, 4)] : [], gt: [], s: 0, a: 0, pt: 0, k: 0, o: '', y: [], st: [], f: [], p: [], z: [], fs: [], min: '', sec: '', left: true, not: [] };
+  return { sn: season ? [String(season).slice(0, 4)] : [], gt: [], s: 0, a: 0, pt: 0, k: 0, o: '', y: [], st: [], f: [], p: [], z: [], fs: [], bg: [], min: '', sec: '', left: true, not: [] };
+}
+// With a player picked (goal, assist or point), a first or a big game has to be that player's own.
+function theirs(ids, F) {
+  const picked = ['s', 'a', 'pt'].filter((k) => F[k] && !isNot(F, k, F[k])).map((k) => F[k]);
+  return ids.length > 0 && (!picked.length || picked.some((id) => ids.includes(id)));
 }
 // Does the goal have this one value of a filter?
 const HAS = {
-  // With a player picked (goal, assist or point), the first has to be that player's own.
-  fs: (g, v, F) => {
-    const ids = v === 'goal' ? (g.fg ? [g.s] : []) : g.fp ?? [];
-    const picked = ['s', 'a', 'pt'].filter((k) => F[k] && !isNot(F, k, F[k])).map((k) => F[k]);
-    return ids.length > 0 && (!picked.length || picked.some((id) => ids.includes(id)));
-  },
+  fs: (g, v, F) => theirs(v === 'goal' ? (g.fg ? [g.s] : []) : g.fp ?? [], F),
+  bg: (g, v, F) => theirs(g.bg?.[v] ?? [], F),
   sn: (g, v) => g.sn === v, gt: (g, v) => g.gt === v, s: (g, v) => g.s === v, a: (g, v) => g.a.includes(v), pt: (g, v) => g.s === v || g.a.includes(v), k: (g, v) => g.k === v, o: (g, v) => g.o === v,
   y: (g, v) => g.y === v, st: (g, v) => g.st === v, f: (g, v) => g.f.includes(v), p: (g, v) => periodKey(g) === v, z: (g, v) => inZone(g.z, v),
   min: (g, v, F) => goalClock(g, F.left)[0] === Number(v), sec: (g, v, F) => goalClock(g, F.left)[1] === Number(v),
@@ -188,6 +202,7 @@ export const plain = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/
 
 // Other words people type for a filter.
 const ALSO = {
+  'bg:HT': 'hattrick three goals', 'bg:4G': 'four goals', 'bg:GH': 'goode fight',
   'fs:goal': '1st nhl career debut', 'fs:point': '1st nhl career debut',
   'f:PPG': 'pp ppg', 'f:SHG': 'sh shg', 'f:EN': 'en', 'f:PULL': 'pulled goalie extra attacker', 'f:OTW': 'overtime winner', 'f:GW': 'gwg', 'f:OG': 'own goal',
   'y:cradle': 'lacrosse michigan', 'y:tip-in': 'tipped', 'y:deflected': 'deflection', 'z:net-front': 'in tight crease', 'z:outer-plate': 'slot', 'z:plate': 'slot',
@@ -203,6 +218,7 @@ export const filterEntries = () => [
   ...STRENGTHS.map(([v, l]) => entry('st', v, l, 'Strength')),
   ...SITUATIONS.map(([v, l]) => entry('f', v, l, 'Situation')),
   ...FIRSTS.map(([v, l]) => entry('fs', v, l, 'NHL first')),
+  ...BIG_GAMES.map(([v, l]) => entry('bg', v, l, 'Big game')),
   ...PERIODS.map(([v, l]) => entry('p', v, v === 'OT' ? 'OT' : `${l} period`, 'Period')),
   ...GAME_TYPES.map(([v, l]) => entry('gt', v, l, 'Games')),
 ];
