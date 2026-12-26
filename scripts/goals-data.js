@@ -28,8 +28,8 @@ async function retry(fn) {
 async function addGame(file, id) {
   const pbp = await retry(() => getPlayByPlay(id));
   if (!['OFF', 'FINAL'].includes(pbp?.gameState)) return false;
-  const { info, rows, names, teams } = goalsFromGame(pbp, await retry(() => getLanding(id)));
-  file.games[id] = [...info, rows];
+  const { info, rows, names, teams, fights } = goalsFromGame(pbp, await retry(() => getLanding(id)));
+  file.games[id] = [...info, rows, fights];
   Object.assign(file.names, names);
   Object.assign(file.teams, teams);
   return true;
