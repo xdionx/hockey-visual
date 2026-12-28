@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { goalsFromGame, expandGoals, emptyFilters, matchGoal, suggest, filterEntries, nameEntries, goalClock, zoneOfGoal, beforeSeason, firstsOf, unknownFirsts } from '../src/goalFinder.js';
+import { goalsFromGame, expandGoals, emptyFilters, matchGoal, bigPlayers, suggest, filterEntries, nameEntries, goalClock, zoneOfGoal, beforeSeason, firstsOf, unknownFirsts } from '../src/goalFinder.js';
 
 const spot = (id, pos, last) => ({ playerId: id, positionCode: pos, firstName: { default: 'A' }, lastName: { default: last } });
 const goal = (eventId, team, t, code, extra = {}) => ({ typeDescKey: 'goal', eventId, timeInPeriod: t, situationCode: code, homeTeamDefendingSide: 'left',
@@ -106,5 +106,7 @@ test('5+ point nights count goals and assists', () => {
   const goals = expandGoals({ season: 20262027, games: { 2026020001: ['2026-10-07', 'AAA', 'BBB', [row(1, 2), row(1, 2), row(1, 2), row(2, 1), row(2, 1), row(3, 4)]] } });
   const count = (more = {}) => goals.filter((g) => matchGoal(g, { ...emptyFilters(), bg: ['5P'], ...more })).length;
   assert.equal(count(), 5); // players 1 and 2 have 5 points each
+  assert.deepEqual([...bigPlayers(goals[0], { ...emptyFilters(), bg: ['5P'] })], [1, 2]);
+  assert.deepEqual([...bigPlayers(goals[0], { ...emptyFilters(), bg: ['5P'], a: 2 })], [2]);
   assert.equal(count({ s: 3 }), 0);
 });

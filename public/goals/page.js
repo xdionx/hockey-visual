@@ -3,7 +3,7 @@
 import { getStatic } from '../data.js';
 import { currentSeason } from '../player/store.js';
 import { playClip, stopClip } from '../game/videoPlayer.js';
-import { goalsFile, expandGoals, sortGoals, emptyFilters, matchGoal, isNot, inZone, suggest, filterEntries, nameEntries, goalClock, periodName, plain,
+import { goalsFile, expandGoals, sortGoals, emptyFilters, matchGoal, bigPlayers, isNot, inZone, suggest, filterEntries, nameEntries, goalClock, periodName, plain,
   FIRST_GOALS_SEASON, FIRSTS, BIG_GAMES, mergeFirsts, SHOT_TYPES, STRENGTHS, SITUATIONS, PERIODS, GAME_TYPES, ZONE_NAMES } from '../src/goalFinder.js';
 
 const $ = (id) => document.getElementById(id);
@@ -192,9 +192,11 @@ const clock = (g) => { const [m, s] = goalClock(g, F.left); return `${m}:${Strin
 function row(g, i) {
   const tag = (t) => ` <span class="gf-tag gf-first">${t}</span>`;
   const firstPoint = (id) => g.fp.includes(id);
-  const who = g.a.length ? g.a.map((a) => `${esc(N[a])}${firstPoint(a) ? tag('1st NHL point') : ''}`).join(', ') : 'Unassisted';
+  const big = bigPlayers(g, F);
+  const name = (id) => (big.has(id) ? `<mark class="gf-big">${esc(N[id])}</mark>` : esc(N[id]));
+  const who = g.a.length ? g.a.map((a) => `${name(a)}${firstPoint(a) ? tag('1st NHL point') : ''}`).join(', ') : 'Unassisted';
   const mine = g.fg && firstPoint(g.s) ? '1st NHL goal & point' : g.fg ? '1st NHL goal' : firstPoint(g.s) ? '1st NHL point' : '';
-  return `<div class="gf-row"><button type="button" data-i="${i}" aria-label="Play ${esc(N[g.s])}"${g.h ? '' : ' disabled title="No clip"'}>${g.h ? '&#9654;' : '&ndash;'}</button><span class="gf-tm">${g.t}</span><div><b>${esc(N[g.s])}</b>${mine ? tag(mine) : ''}${g.f.map((t) => `<span class="gf-tag">${t}</span>`).join('')}<div class="gf-m">${who} · ${g.k ? `on ${esc(N[g.k])}` : 'empty net'}</div></div><div class="gf-r">${[g.y, ZONE_NAMES[g.z]].filter(Boolean).join(' · ')}<br>${g.m} · ${g.date} · ${periodName(g)} ${clock(g)}</div></div>`;
+  return `<div class="gf-row"><button type="button" data-i="${i}" aria-label="Play ${esc(N[g.s])}"${g.h ? '' : ' disabled title="No clip"'}>${g.h ? '&#9654;' : '&ndash;'}</button><span class="gf-tm">${g.t}</span><div><b>${name(g.s)}</b>${mine ? tag(mine) : ''}${g.f.map((t) => `<span class="gf-tag">${t}</span>`).join('')}<div class="gf-m">${who} · ${g.k ? `on ${esc(N[g.k])}` : 'empty net'}</div></div><div class="gf-r">${[g.y, ZONE_NAMES[g.z]].filter(Boolean).join(' · ')}<br>${g.m} · ${g.date} · ${periodName(g)} ${clock(g)}</div></div>`;
 }
 function draw(failed = false) {
   cur = G.filter((g) => matchGoal(g, F));
