@@ -23,8 +23,8 @@ test('point and goal streaks, minimums, missed games and players who are out', (
   ]) } };
   total.players[1].gp = 9;
   const s = activeStreaks(total, recent);
-  assert.deepEqual(s.points.map((r) => [r.name, r.len, r.more]), [['Hot', 9, false]]); // Short and Out sat 4 and 5 games
-  assert.equal(s.goals.length, 0);
+  assert.deepEqual(s.points.map((r) => [r.name, r.len, r.more]), [['Hot', 9, false]]); // Out sat 5 games; Short's run is 4, under the point minimum
+  assert.deepEqual(s.goals.map((r) => [r.name, r.len]), [['Short', 4]]); // sat 4 games, still shown
 });
 
 test('a run that fills the window is recounted from the game log', () => {
