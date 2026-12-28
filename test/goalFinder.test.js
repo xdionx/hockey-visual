@@ -110,3 +110,12 @@ test('5+ point nights count goals and assists', () => {
   assert.deepEqual([...bigPlayers(goals[0], { ...emptyFilters(), bg: ['5P'], a: 2 })], [2]);
   assert.equal(count({ s: 3 }), 0);
 });
+
+test('the Team filter keeps goals by that team, not against it', () => {
+  const g = (t, o) => ({ t, o, a: [], f: [], bg: { HT: [1] }, s: 1 });
+  const F = { ...emptyFilters(), t: 'NJD', bg: ['HT'] };
+  assert.equal(matchGoal(g('NJD', 'NYR'), F), true);
+  assert.equal(matchGoal(g('NYR', 'NJD'), F), false);
+  const hit = suggest('devils', nameEntries([g('NJD', 'NYR')], {}, { NJD: 'New Jersey Devils', NYR: 'New York Rangers' })).hits[0];
+  assert.deepEqual([hit.key, hit.value, hit.kind], ['t', 'NJD', 'Team']);
+});

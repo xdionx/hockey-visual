@@ -173,7 +173,7 @@ export function goalClock(g, left = true) {
 
 /** Filters: the multi-pick groups are arrays (any of them), everything set must match. */
 export function emptyFilters(season) {
-  return { sn: season ? [String(season).slice(0, 4)] : [], gt: [], s: 0, a: 0, pt: 0, k: 0, o: '', y: [], st: [], f: [], p: [], z: [], fs: [], bg: [], min: '', sec: '', left: true, not: [] };
+  return { sn: season ? [String(season).slice(0, 4)] : [], gt: [], s: 0, a: 0, pt: 0, k: 0, t: '', o: '', y: [], st: [], f: [], p: [], z: [], fs: [], bg: [], min: '', sec: '', left: true, not: [] };
 }
 const pickedPlayers = (F) => ['s', 'a', 'pt'].filter((k) => F[k] && !isNot(F, k, F[k])).map((k) => F[k]);
 /** The players on this goal whose big game the filters asked for (only the picked ones, if any are picked). */
@@ -191,7 +191,7 @@ function theirs(ids, F) {
 const HAS = {
   fs: (g, v, F) => theirs(v === 'goal' ? (g.fg ? [g.s] : []) : g.fp ?? [], F),
   bg: (g, v, F) => theirs(g.bg?.[v] ?? [], F),
-  sn: (g, v) => g.sn === v, gt: (g, v) => g.gt === v, s: (g, v) => g.s === v, a: (g, v) => g.a.includes(v), pt: (g, v) => g.s === v || g.a.includes(v), k: (g, v) => g.k === v, o: (g, v) => g.o === v,
+  sn: (g, v) => g.sn === v, gt: (g, v) => g.gt === v, s: (g, v) => g.s === v, a: (g, v) => g.a.includes(v), pt: (g, v) => g.s === v || g.a.includes(v), k: (g, v) => g.k === v, t: (g, v) => g.t === v, o: (g, v) => g.o === v,
   y: (g, v) => g.y === v, st: (g, v) => g.st === v, f: (g, v) => g.f.includes(v), p: (g, v) => periodKey(g) === v, z: (g, v) => inZone(g.z, v),
   min: (g, v, F) => goalClock(g, F.left)[0] === Number(v), sec: (g, v, F) => goalClock(g, F.left)[1] === Number(v),
 };
@@ -232,14 +232,15 @@ export const filterEntries = () => [
 ];
 /** Players (as scorer, assist or goalie) and teams found in these goals. */
 export function nameEntries(goals, names, teams) {
-  const count = { s: new Map(), a: new Map(), k: new Map(), o: new Map() };
+  const count = { s: new Map(), a: new Map(), k: new Map(), t: new Map(), o: new Map() };
   const add = (key, v) => { if (v) count[key].set(v, (count[key].get(v) ?? 0) + 1); };
-  for (const g of goals) { add('s', g.s); for (const id of g.a) add('a', id); add('k', g.k); add('o', g.o); }
-  const kinds = { s: 'Scorer', a: 'Assist', k: 'Goalie', o: 'Against' };
+  for (const g of goals) { add('s', g.s); for (const id of g.a) add('a', id); add('k', g.k); add('t', g.t); add('o', g.o); }
+  const kinds = { s: 'Scorer', a: 'Assist', k: 'Goalie', t: 'Team', o: 'Against' };
   return Object.entries(count).flatMap(([key, m]) => [...m].map(([v, n]) => {
-    const label = key === 'o' ? teams[v] || v : names[v] || '';
+    const isTeam = key === 't' || key === 'o';
+    const label = isTeam ? teams[v] || v : names[v] || '';
     const e = entry(key, v, label, kinds[key], n);
-    if (key === 'o') e.words.push(plain(v));
+    if (isTeam) e.words.push(plain(v));
     return e;
   }));
 }
@@ -266,10 +267,10 @@ export function suggest(query, entries, limit = 8) {
     const score = (e) => (plain(e.label).startsWith(full) ? 0 : 1);
     const hits = words.length ? entries.filter((e) => words.every((w) => e.words.some((x) => x.startsWith(w)))) : [];
     if (hits.length) {
-      // Filters first; then the busiest player or team, each listed as scorer, goalie, then assist.
+      // Filters first; then the busiest player or team, each listed as scorer, goalie, then assist (a team as Team, then Against).
       const total = new Map();
       for (const e of hits) total.set(e.label, (total.get(e.label) ?? 0) + e.weight);
-      const role = (e) => ['s', 'k', 'a', 'o'].indexOf(e.key);
+      const role = (e) => ['s', 'k', 'a', 't', 'o'].indexOf(e.key);
       hits.sort((a, b) => score(a) - score(b) || (a.weight > 0) - (b.weight > 0) || total.get(b.label) - total.get(a.label) || a.label.localeCompare(b.label) || role(a) - role(b));
       // One row per player: their scorer and assist entries sit together in `roles`.
       const rows = [];

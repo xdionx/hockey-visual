@@ -54,10 +54,11 @@ async function refresh() {
   draw(lists.some((l) => l === null));
 }
 
-const label = (key, v) => (key === 'o' ? TEAMS[v] || v : N[v] || '');
+const isTeamKey = (key) => key === 't' || key === 'o';
+const label = (key, v) => (isTeamKey(key) ? TEAMS[v] || v : N[v] || '');
 const CHIP = {
   sn: (v) => SEASONS.find(([y]) => y === v)?.[1] ?? v, gt: (v) => GAME_TYPES.find(([k]) => k === v)[1],
-  s: (v) => label('s', v), a: (v) => label('a', v), pt: (v) => label('pt', v), k: (v) => `On: ${label('k', v)}`, o: (v) => `Against ${label('o', v)}`,
+  s: (v) => label('s', v), a: (v) => label('a', v), pt: (v) => label('pt', v), k: (v) => `On: ${label('k', v)}`, t: (v) => `Team: ${label('t', v)}`, o: (v) => `Against ${label('o', v)}`,
   y: (v) => v, st: (v) => STRENGTHS.find(([k]) => k === v)?.[1] ?? v, f: (v) => SITUATIONS.find(([k]) => k === v)[1], p: (v) => PERIODS.find(([k]) => k === v)[1],
   bg: (v) => BIG_GAMES.find(([k]) => k === v)[1],
   fs: (v) => FIRSTS.find(([k]) => k === v)[1], z: (v) => ZONE_NAMES[v], min: (v) => `${F.left ? 'Clock' : 'Period'} minute ${v}`, sec: (v) => `${F.left ? 'Clock' : 'Period'} second :${String(v).padStart(2, '0')}`,
@@ -113,7 +114,7 @@ function typeahead(key, placeholder) {
       if (F.gt.length && !F.gt.includes(g.gt)) continue;
       for (const v of key === 'a' ? g.a : [g[key]]) if (v) count.set(v, (count.get(v) ?? 0) + 1);
     }
-    hits = words.length ? [...count].map(([v, n]) => ({ v, n, name: label(key, v), words: plain(`${label(key, v)}${key === 'o' ? ` ${v}` : ''}`).split(/[ -]/) }))
+    hits = words.length ? [...count].map(([v, n]) => ({ v, n, name: label(key, v), words: plain(`${label(key, v)}${isTeamKey(key) ? ` ${v}` : ''}`).split(/[ -]/) }))
       .filter((o) => words.every((w) => o.words.some((p) => p.startsWith(w)))).sort((a, b) => b.n - a.n).slice(0, 8) : [];
     ul.innerHTML = hits.map((o, i) => `<li role="option" data-i="${i}" class="${i === at ? 'on' : ''}"><span>${esc(o.name)}</span><small>${o.n}</small></li>`).join('') || '<li><small>No match</small></li>';
     ul.hidden = !words.length;
@@ -129,12 +130,13 @@ function typeahead(key, placeholder) {
   input.onblur = () => { close(); input.value = F[key] ? label(key, F[key]) : ''; };
   ul.onpointerdown = (e) => e.preventDefault();
   ul.onclick = (e) => { const li = e.target.closest('[data-i]'); if (li) pick(hits[li.dataset.i].v); };
-  clear.onclick = () => pick(key === 'o' ? '' : 0);
+  clear.onclick = () => pick(isTeamKey(key) ? '' : 0);
 }
 typeahead('s', 'Scorer');
 typeahead('a', 'Assist by');
-typeahead('k', 'Goalie');
+typeahead('t', 'Team');
 typeahead('o', 'Against team');
+typeahead('k', 'Goalie');
 
 // ---- Rink ----
 
@@ -200,7 +202,7 @@ function row(g, i) {
 }
 function draw(failed = false) {
   cur = G.filter((g) => matchGoal(g, F));
-  for (const key of ['s', 'a', 'k', 'o']) {
+  for (const key of ['s', 'a', 't', 'o', 'k']) {
     const [input, clear] = $(key).children;
     if (document.activeElement !== input) input.value = F[key] ? label(key, F[key]) : '';
     clear.hidden = !F[key];
