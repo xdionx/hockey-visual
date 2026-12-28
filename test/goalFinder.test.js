@@ -100,3 +100,11 @@ test('hat tricks, 4+ goals and Gordie Howe hat tricks', () => {
   assert.equal(count('GH', { s: 1 }), 0); // a picked player needs their own
   assert.equal(count('GH', { pt: 2 }), 4);
 });
+
+test('5+ point nights count goals and assists', () => {
+  const row = (s, a1) => [s, a1, 0, 9, 1, 60, 1, 'wrist', 80, 0, '', '5v5', ''];
+  const goals = expandGoals({ season: 20262027, games: { 2026020001: ['2026-10-07', 'AAA', 'BBB', [row(1, 2), row(1, 2), row(1, 2), row(2, 1), row(2, 1), row(3, 4)]] } });
+  const count = (more = {}) => goals.filter((g) => matchGoal(g, { ...emptyFilters(), bg: ['5P'], ...more })).length;
+  assert.equal(count(), 5); // players 1 and 2 have 5 points each
+  assert.equal(count({ s: 3 }), 0);
+});

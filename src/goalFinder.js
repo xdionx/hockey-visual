@@ -11,7 +11,7 @@ export const STRENGTHS = [['5v5', '5v5'], ['4v4', '4v4'], ['3v3', '3v3'], ['5v4'
 export const SITUATIONS = [['PPG', 'Power play'], ['SHG', 'Shorthanded'], ['EN', 'Empty net'], ['PULL', 'Goalie pulled'], ['GW', 'Game winner'], ['OTW', 'OT winner'], ['PS', 'Penalty shot'], ['AW', 'Awarded'], ['OG', 'Own goal'], ['GG', 'Goalie goal']];
 export const PERIODS = [['1', '1st'], ['2', '2nd'], ['3', '3rd'], ['OT', 'OT']];
 export const GAME_TYPES = [['R', 'Regular season'], ['P', 'Playoffs']];
-export const BIG_GAMES = [['HT', 'Hat trick'], ['4G', '4+ goals'], ['GH', 'Gordie Howe hat trick']];
+export const BIG_GAMES = [['HT', 'Hat trick'], ['4G', '4+ goals'], ['5P', '5+ points'], ['GH', 'Gordie Howe hat trick']];
 export const ZONE_NAMES = { 'net-front': 'Net front', 'outer-plate': 'Outer plate', 'side-left': 'Left side', 'side-right': 'Right side', 'point-left': 'Left point', 'point-right': 'Right point', 'behind-net': 'Behind the net', outside: 'Outside the zone', plate: 'Home plate', point: 'Point' };
 
 /** Zone of a goal scored on the net at +x (y > 0 is the shooter's left). Same zones as the game page's shot map. */
@@ -130,13 +130,14 @@ export function firstsOf(before, logs) {
   return [first(before.goals, (x) => x.g ?? 0), first(before.points, (x) => x.p ?? (x.g ?? 0) + (x.a ?? 0))];
 }
 
-/** Who on each goal had a big game: the scorer for 3+ or 4+ goals, anyone for a goal, an assist and a fight. */
+/** Who on each goal had a big game: the scorer for 3+ or 4+ goals, anyone for 5+ points or a goal, an assist and a fight. */
 function bigGames(rows, fights) {
   const goals = new Map();
-  const assists = new Set();
-  for (const [s, a1, a2] of rows) { goals.set(s, (goals.get(s) ?? 0) + 1); assists.add(a1).add(a2); }
+  const assists = new Map();
+  for (const [s, a1, a2] of rows) { goals.set(s, (goals.get(s) ?? 0) + 1); for (const a of [a1, a2]) if (a) assists.set(a, (assists.get(a) ?? 0) + 1); }
+  const points = (p) => (goals.get(p) ?? 0) + (assists.get(p) ?? 0);
   const howe = new Set(fights.filter((p) => goals.has(p) && assists.has(p)));
-  return (s, a1, a2) => ({ HT: goals.get(s) >= 3 ? [s] : [], '4G': goals.get(s) >= 4 ? [s] : [], GH: [s, a1, a2].filter((p) => howe.has(p)) });
+  return (s, a1, a2) => ({ HT: goals.get(s) >= 3 ? [s] : [], '4G': goals.get(s) >= 4 ? [s] : [], '5P': [s, a1, a2].filter((p) => p && points(p) >= 5), GH: [s, a1, a2].filter((p) => howe.has(p)) });
 }
 
 /** A season file ({ games: { id: [date, away, home, rows, fights] } }) as goal objects. */
@@ -202,7 +203,7 @@ export const plain = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/
 
 // Other words people type for a filter.
 const ALSO = {
-  'bg:HT': 'hattrick three goals', 'bg:4G': 'four goals', 'bg:GH': 'goode fight',
+  'bg:HT': 'hattrick three goals', 'bg:4G': 'four goals', 'bg:5P': 'five point night', 'bg:GH': 'goode fight',
   'fs:goal': '1st nhl career debut', 'fs:point': '1st nhl career debut',
   'f:PPG': 'pp ppg', 'f:SHG': 'sh shg', 'f:EN': 'en', 'f:PULL': 'pulled goalie extra attacker', 'f:OTW': 'overtime winner', 'f:GW': 'gwg', 'f:OG': 'own goal',
   'y:cradle': 'lacrosse michigan', 'y:tip-in': 'tipped', 'y:deflected': 'deflection', 'z:net-front': 'in tight crease', 'z:outer-plate': 'slot', 'z:plate': 'slot',
