@@ -470,7 +470,7 @@ a.gc:hover .gc-play, a.gc:focus-visible .gc-play { transform: scale(1.08); filte
 .hide-scores { font: 600 12px Inter, sans-serif; color: var(--muted); background: transparent; border: 1px solid currentColor; border-radius: 999px; padding: 5px 12px; cursor: pointer; }
 .hide-scores:not([data-mode="off"]) { color: #fff; background: #2d3b5c; border-color: #2d3b5c; }
 .reveal { display: block; margin: 6px auto; font: 600 12px Inter, sans-serif; color: var(--muted); background: transparent; border: 1px dashed currentColor; border-radius: 8px; padding: 6px 12px; cursor: pointer; }
-.cd.nospoil .tot, .cd.nospoil .sxs, .cd.nospoil .gh, .cd.nospoil .gwrap, .cd.nospoil .gts, .cd.nospoil .more-bottom, .cd.nospoil .no-goals { display: none; }
+.cd.nospoil .tot, .cd.nospoil .sxs, .cd.nospoil .gh, .cd.nospoil .gwrap, .cd.nospoil .gts, .cd.nospoil .more-bottom, .cd.nospoil .no-goals, .cd.nospoil .tp { display: none; }
 .cd.nospoil .videos { display: none; }
 .cd.nospoil .tb .nm small { display: none; }
 .cd.nospoil .tb.loser .nm { color: inherit; }
@@ -487,3 +487,17 @@ a.gc:hover .gc-play, a.gc:focus-visible .gc-play { transform: scale(1.08); filte
 .steal-who small { color: #cbd5e1; font-size: 12px; font-variant-numeric: tabular-nums; }
 .steal em { flex: none; font-style: normal; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; padding: 3px 8px; border-radius: 999px; background: #fbbf24; color: #1a1400; }
 .steal em.lost { background: #e2e8f0; color: #0f172a; }
+
+/* Top performers, under the expanded goals list */
+.tp { display: grid; gap: 6px; margin-top: 10px; }
+.tp h3 { margin: 0; font: 700 12px "Barlow Condensed", sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #aab4c5; }
+.tp-row { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 6px; background: #0f1522; border: 1px solid var(--line); box-shadow: inset 3px 0 0 var(--team); color: var(--text); min-width: 0; }
+.tp-row > i { flex: none; width: 10px; font: 800 16px "Barlow Condensed", sans-serif; font-style: normal; color: #e8b923; }
+.tp-row:nth-of-type(2) > i { color: #c0c8d4; }
+.tp-row:nth-of-type(3) > i { color: #cd7f46; }
+.tp-face { flex: none; width: 36px; height: 36px; border-radius: 50%; object-fit: cover; background: var(--team); }
+.tp-face.mug-fallback { display: grid; place-items: center; font: 800 13px "Barlow Condensed", sans-serif; color: var(--on, #fff); }
+.tp-who { flex: 1; min-width: 0; display: grid; }
+.tp-who strong { font: 700 13px/1.3 Inter, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tp-who small { font: 500 11px/1.4 Inter, sans-serif; color: #b6c0d0; }
+.tp-rate { flex: none; padding: 3px 8px; border-radius: 5px; color: #fff; font: 800 15px "Barlow Condensed", sans-serif; text-shadow: 0 1px 2px #0009; }
