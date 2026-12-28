@@ -147,7 +147,7 @@ function topPerformers(game, tc) {
 /** The goalie's line with its tag, under the shot bars. */
 function stealLines(game, tc) {
   if (game.status.state !== 'final' || spoiled(game)) return '';
-  return (stealsById.get(game.id) ?? []).map((g) => `<div class="steal"><span class="tchip" style="background:${tc[g.side]};color:${onColor(tc[g.side])}">${esc(g.team)}</span><span class="steal-who"><b>${esc(g.name)}</b><small>${g.saves}/${g.shotsAgainst} saves · +${g.gsax.toFixed(1)} GSAx</small></span><em class="${g.won ? '' : 'lost'}" title="Saved ${g.gsax.toFixed(1)} goals more than an average goalie would on the same shots">${g.label}</em></div>`).join('');
+  return (stealsById.get(game.id) ?? []).map((g) => `<div class="steal"><span class="tchip" style="background:${tc[g.side]};color:${onColor(tc[g.side])}">${esc(g.team)}</span><span class="steal-who"><b>${esc(g.name)}</b><small>${g.saves}/${g.shotsAgainst} saves · +${(g.savePctAboveExpected * 100).toFixed(1)}% vs expected · team had ${Math.round(g.momentumShare * 100)}% of momentum</small></span><em title="Won with 30+ shots against, save % 7+ points above expected, and a team with less momentum and less momentum time">Stole it</em></div>`).join('');
 }
 
 /** SOG and SAT as two thin split bars, one above the other. */

@@ -2,18 +2,26 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { gameSteals, nightSteals } from '../src/goalieSteal.js';
 
-const game = (id, away, home, awayG, homeG, state = 'final') => ({
-  id, status: { state }, away: { abbrev: 'AAA' }, home: { abbrev: 'HHH' },
-  linescore: { totals: { away, home } }, players: { away: { goalies: [awayG] }, home: { goalies: [homeG] } },
+const goalie = (more) => ({ id: 1, decision: 'W', shotsAgainst: 30, savePctAboveExpected: 0.07, ...more });
+const game = ({ g = goalie(), share = [49, 51], time = [500, 600], state = 'final' } = {}) => ({
+  id: 1, status: { state }, away: { abbrev: 'AAA' }, home: { abbrev: 'HHH' },
+  momentum: { totalsNoGoals: { away: share[0], home: share[1] }, periods: [{ control: { away: time[0], home: time[1] } }] },
+  players: { away: { goalies: [g] }, home: { goalies: [] } },
 });
 
-test('only finished games with GSAx of +2 or better', () => {
-  assert.deepEqual(gameSteals(game(1, 2, 1, { gsax: 1.99, decision: 'W' }, { gsax: null })), []);
-  assert.deepEqual(gameSteals(game(1, 2, 1, { gsax: 3, decision: 'W' }, { gsax: 0 }, 'live')), []);
-  assert.equal(gameSteals(game(1, 2, 1, { gsax: 2, decision: 'W' }, { gsax: 0 }))[0].label, 'Stole it');
+test('a winning goalie whose team was second best in momentum and control', () => {
+  const [s] = gameSteals(game());
+  assert.equal(s.team, 'AAA');
+  assert.equal(s.momentumShare, 0.49);
 });
 
-test('a loss reads Stood tall and sorts after winners', () => {
-  const list = nightSteals([game(1, 1, 4, { id: 1, gsax: 3.5, decision: 'L' }, {}), game(2, 3, 1, { id: 2, gsax: 2.2, decision: 'W' }, {})]);
-  assert.deepEqual(list.map((g) => [g.id, g.label]), [[2, 'Stole it'], [1, 'Stood tall']]);
+test('every part of the rule is required', () => {
+  for (const off of [{ g: goalie({ decision: 'L' }) }, { g: goalie({ shotsAgainst: 29 }) }, { g: goalie({ savePctAboveExpected: 0.069 }) },
+    { share: [51, 49] }, { time: [600, 500] }, { state: 'live' }]) assert.deepEqual(gameSteals(game(off)), []);
+  assert.deepEqual(gameSteals({ ...game(), momentum: null }), []);
+});
+
+test('a night is ordered by save % above expected', () => {
+  const list = nightSteals([game(), game({ g: goalie({ id: 2, savePctAboveExpected: 0.1 }) })]);
+  assert.deepEqual(list.map((g) => g.id), [2, 1]);
 });
