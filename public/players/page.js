@@ -7,6 +7,7 @@ import { playerUrl } from '../player/link.js';
 import { recentFile } from '../src/seasonStats.js';
 import { formsFor } from '../src/hotHand.js';
 import '../hovertip.js';
+import { activeStreaks, fullStreak, sortStreaks, MIN_POINT_STREAK, MIN_GOAL_STREAK } from '../src/streaks.js';
 import { hotChip, hotBars } from '../hothand.js';
 import { milestoneTiles, recentDone, markLabel } from '../src/milestones.js';
 import { seasonLists, recentLists, teamsOf, searchPlayers, RECENT_WINDOW, RECENT_MIN_GP, RECENT_MIN_GS, seasonMins } from '../src/playersPage.js';
@@ -15,7 +16,7 @@ const root = document.getElementById('players');
 const params = new URLSearchParams(location.search);
 const SEASON = currentSeason();
 const st = { team: '', rookie: params.get('rookies') === '1', active: true, tab: params.get('tab') === 'recent' ? 'recent' : 'season', view: params.get('view') === 'milestones' ? 'ms' : 'leaders', seg: 'close', allClose: false, allDone: false };
-let ms = null, forms = new Map(), total = null, recent = null, rookies = new Set(), index = null, ratings = {}, mins = null;
+let ms = null, forms = new Map(), total = null, recent = null, rookies = new Set(), index = null, ratings = {}, mins = null, streaks = { points: [], goals: [] };
 
 const POS = { F: 'Forward', D: 'Defense', G: 'Goalie' };
 const mugOf = (id, team, name) => headshot({ fullName: name, headshot: `https://assets.nhle.com/mugs/nhl/${SEASON}/${team}/${id}.png` }, 'pl-mug');
@@ -29,6 +30,30 @@ function row(r, i) {
 function card(title, note, list, skater = true) {
   const body = list.length ? list.map(row).join('') : '<p class="pl-empty">No players match these filters.</p>';
   return `<section class="pl-card"><h2>${title}</h2><p class="pl-note">${note}</p><div class="pl-hd ${skater ? 'sk' : 'gl'}"><span>#</span><span></span><span>Player</span><span>Team</span><span>GP</span>${skater ? '<span>G</span><span>A</span><span>P</span>' : '<span data-tip="Goals against per 60 minutes">GAA</span><span>SV%</span><span data-tip="Save % minus the save % an average goalie would have on the same shots, in points">vs exp</span>'}<span>RTG</span></div>${body}</section>`;
+}
+function streakRow(label, list, min, unit) {
+  const chips = list.filter((r) => (!st.team || r.team === st.team) && (!st.rookie || r.rookie)).map((r) => {
+    const sub = unit === 'goals' ? `${r.g} G` : `${r.g} G · ${r.a} A`;
+    return `<a class="pl-stk" href="${playerUrl(r.id)}">${mugOf(r.id, r.team, r.name)}<span class="pl-stk-n"><b>${esc(r.name)}</b><small>${logoOf(r.team)}${r.more ? '' : sub}</small></span><span class="pl-stk-v"><b>${r.len}${r.more ? '+' : ''}</b><small>games</small></span></a>`;
+  }).join('');
+  return `<h3>${label} <small>${min}+ games</small></h3>${chips ? `<div class="pl-stks">${chips}</div>` : '<p class="pl-empty">No streaks with these filters.</p>'}`;
+}
+function streakStrip() {
+  if (!streaks.points.length && !streaks.goals.length) return '';
+  return `<section class="pl-card pl-streaks"><h2>Active streaks</h2><p class="pl-note">Games in a row the player has appeared in, this regular season. Missed games don't break a streak.</p>${streakRow('Point streaks', streaks.points, MIN_POINT_STREAK, 'points')}${streakRow('Goal streaks', streaks.goals, MIN_GOAL_STREAK, 'goals')}</section>`;
+}
+// Streaks longer than the recent file's window are counted again from the player's game log.
+async function fillStreaks() {
+  let changed = false;
+  await Promise.all(Object.entries(streaks).flatMap(([kind, list]) => list.map(async (row, i) => {
+    if (!row.more) return;
+    const log = await getStatic(`plog/${row.id}.json`).catch(() => null);
+    if (String(log?.season) !== String(SEASON)) return;
+    list[i] = fullStreak(row, log, kind);
+    changed = true;
+  })));
+  if (changed) sortStreaks(streaks);
+  return changed;
 }
 function columns() {
   const opts = { rookies, team: st.team, rookiesOnly: st.rookie };
@@ -89,7 +114,7 @@ function shell() {
     root.querySelectorAll('.pl-tabs button').forEach((b) => b.setAttribute('aria-pressed', String(st.view === 'ms' ? b.dataset.tab === 'ms' : b.dataset.tab === st.tab)));
     root.querySelectorAll('.ms-view button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === st.view)));
   };
-  const draw = () => { document.getElementById('pl-body').innerHTML = st.view === 'ms' ? milestones() : columns(); tabs(); };
+  const draw = () => { document.getElementById('pl-body').innerHTML = st.view === 'ms' ? milestones() : streakStrip() + columns(); tabs(); };
   document.getElementById('pl-team').onchange = (e) => { st.team = e.target.value; draw(); };
   document.getElementById('pl-rk').onclick = (e) => { st.rookie = !st.rookie; e.currentTarget.classList.toggle('on', st.rookie); e.currentTarget.setAttribute('aria-pressed', String(st.rookie)); draw(); };
   root.querySelector('.pl-tabs').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.tab === 'ms') st.view = 'ms'; else { st.view = 'leaders'; st.tab = b.dataset.tab; } draw(); };
@@ -128,6 +153,8 @@ async function init() {
   for (const list of Object.values(seasonLists(total, { rookies, size: {} }))) for (const r of list) ratings[r.id] = r.rtg;
   recent ??= { season: SEASON, names: {}, teams: {} };
   document.getElementById('asof').textContent = `${SEASON.toString().slice(0, 4)}-${SEASON.toString().slice(6)} season · ${total.games} games`;
+  streaks = activeStreaks(total, recent, { rookies });
+  await fillStreaks();
   shell();
 }
 init().catch((err) => { console.error(err); root.innerHTML = '<p class="pl-msg">Could not load players.</p>'; });
