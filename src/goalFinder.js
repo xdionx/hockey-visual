@@ -175,9 +175,16 @@ export function goalClock(g, left = true) {
 export function emptyFilters(season) {
   return { sn: season ? [String(season).slice(0, 4)] : [], gt: [], s: 0, a: 0, pt: 0, k: 0, o: '', y: [], st: [], f: [], p: [], z: [], fs: [], bg: [], min: '', sec: '', left: true, not: [] };
 }
+const pickedPlayers = (F) => ['s', 'a', 'pt'].filter((k) => F[k] && !isNot(F, k, F[k])).map((k) => F[k]);
+/** The players on this goal whose big game the filters asked for (only the picked ones, if any are picked). */
+export function bigPlayers(g, F) {
+  const ids = F.bg.filter((v) => !isNot(F, 'bg', v)).flatMap((v) => g.bg?.[v] ?? []);
+  const picked = pickedPlayers(F);
+  return new Set(picked.length ? ids.filter((id) => picked.includes(id)) : ids);
+}
 // With a player picked (goal, assist or point), a first or a big game has to be that player's own.
 function theirs(ids, F) {
-  const picked = ['s', 'a', 'pt'].filter((k) => F[k] && !isNot(F, k, F[k])).map((k) => F[k]);
+  const picked = pickedPlayers(F);
   return ids.length > 0 && (!picked.length || picked.some((id) => ids.includes(id)));
 }
 // Does the goal have this one value of a filter?
