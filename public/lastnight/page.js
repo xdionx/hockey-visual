@@ -68,7 +68,7 @@ function heroCard(p, i) {
   </details>`;
 }
 
-/** The featured spot: every goalie who saved 2+ goals above expected, the best one large. Hidden on nights with none. */
+/** The featured spot: every goalie who stole a game (src/goalieSteal.js), the best one large. Hidden on nights with none. */
 function stealSection(games) {
   const list = nightSteals(games);
   if (!list.length) return '';
@@ -81,12 +81,12 @@ function stealSection(games) {
     return `<a class="ln-steal${i === 0 ? ' top1' : ''}" style="--team:${side}" href="game.html?id=${p.gameId}">
       ${headshot(p, 'ln-head')}
       <div class="ln-info"><div class="ln-name">${logo(game[p.side], 'ln-ice-logo', true)}${esc(p.fullName ?? p.name)}</div>
-        <div class="ln-steal-line">${p.saves}/${p.shotsAgainst} saves &middot; <b>+${p.gsax.toFixed(1)}</b> GSAx</div>
+        <div class="ln-steal-line">${p.saves}/${p.shotsAgainst} saves &middot; <b>+${(p.savePctAboveExpected * 100).toFixed(1)}%</b> vs expected &middot; team momentum ${Math.round(p.momentumShare * 100)}%</div>
         <div class="ln-line">${esc(gameLabelOf(game))}${shots}</div></div>
-      <em class="ln-steal-tag${p.won ? '' : ' lost'}">${p.label}</em>
+      <em class="ln-steal-tag">Stole it</em>
     </a>`;
   }).join('');
-  return `<section class="ln-hero ln-steals"><h2>Goalie stole it</h2><div class="ln-steal-grid">${cards}</div><p class="ln-steal-note">2 or more goals saved above expected (GSAx). Shots are the goalie's team first.</p></section>`;
+  return `<section class="ln-hero ln-steals"><h2>Goalie stole it</h2><div class="ln-steal-grid">${cards}</div><p class="ln-steal-note">A win with 30+ shots against, save % 7+ points above expected, and a team with less momentum (goals left out) and less momentum time. Shots are the goalie's team first.</p></section>`;
 }
 const gameLabelOf = (game) => `${game.away.abbrev} ${game.linescore.totals.away}–${game.linescore.totals.home} ${game.home.abbrev}`;
 

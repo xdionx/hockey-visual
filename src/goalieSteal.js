@@ -1,26 +1,35 @@
-// "Goalie stole it": a goalie who saved 2+ goals above expected (GSAx) in one finished game.
-// Pure; works on the box score objects (data/games/<id>.json). Used by the Scores cards and Last Night.
+// "Goalie stole it": the goalie won a game his team was second best in. All of:
+// the win, 30+ shots faced, save % 7+ points above expected, and his team with less of the momentum
+// (goals left out) and in control of it for less time. Pure; works on the box score objects
+// (data/games/<id>.json). Used by the Scores cards and Last Night.
 
-export const STEAL_GSAX = 2;
+export const STEAL_SHOTS = 30;
+export const STEAL_ABOVE = 0.07; // save % minus expected save %
 
-/** The goalies who cleared the bar in one game: winners first, then by GSAx. */
+/** The side's share of momentum (goals left out) if it was second best on both counts, else null. */
+function secondBest(momentum, side) {
+  const other = side === 'away' ? 'home' : 'away';
+  const t = momentum?.totalsNoGoals;
+  if (!t || !(t[side] < t[other])) return null;
+  const time = (s) => (momentum.periods ?? []).reduce((n, p) => n + (p.control?.[s] ?? 0), 0);
+  if (!(time(side) < time(other))) return null;
+  return t[side] / (t.away + t.home);
+}
+
+/** The goalie who stole this game (a list of none or one). */
 export function gameSteals(game) {
   if (game?.status?.state !== 'final') return [];
   const out = [];
   for (const side of ['away', 'home']) {
-    const other = side === 'away' ? 'home' : 'away';
-    const totals = game.linescore?.totals;
+    const share = secondBest(game.momentum, side);
+    if (share == null) continue;
     for (const g of game.players?.[side]?.goalies ?? []) {
-      if (!(g.gsax >= STEAL_GSAX)) continue;
-      // "Stole it" needs the win; the same night in a loss reads "Stood tall".
-      const won = g.decision ? g.decision === 'W' : !!totals && totals[side] > totals[other];
-      out.push({ ...g, side, team: game[side].abbrev, gameId: game.id, won, label: won ? 'Stole it' : 'Stood tall' });
+      if (g.decision !== 'W' || !(g.shotsAgainst >= STEAL_SHOTS) || !(g.savePctAboveExpected >= STEAL_ABOVE)) continue;
+      out.push({ ...g, side, team: game[side].abbrev, gameId: game.id, momentumShare: share });
     }
   }
-  return out.sort(bySteal);
+  return out;
 }
 
-const bySteal = (a, b) => (b.won - a.won) || (b.gsax - a.gsax);
-
-/** Every such goalie across a night's games, the best winner first. */
-export const nightSteals = (games) => games.flatMap(gameSteals).sort(bySteal);
+/** Every such goalie across a night's games, the furthest above expected first. */
+export const nightSteals = (games) => games.flatMap(gameSteals).sort((a, b) => b.savePctAboveExpected - a.savePctAboveExpected);
