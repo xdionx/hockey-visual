@@ -17,6 +17,7 @@ import { notablePlayers, notableRole, missingTop } from './src/lineupAlert.js';
 import { noVigAway, edge, BOOK_NAMES } from './src/odds.js';
 import { lineView } from './src/spread.js';
 import { lastGameDate, gapNote } from './src/gameDays.js';
+import { gameSteals } from './src/goalieSteal.js';
 
 const $ = (s) => document.querySelector(s);
 const dateInput = $('#date');
@@ -114,6 +115,28 @@ async function loadSat(games) {
     } catch { /* SAT is a bonus: the scores still show without it */ }
   }));
   return changed;
+}
+
+// "Goalie stole it" needs the box score (the scoreboard has no goalie numbers); only for finished games.
+const stealsById = new Map(); // gameId -> goalies, see src/goalieSteal.js
+async function loadSteals(games) {
+  let changed = false;
+  await Promise.all(games.filter((g) => g.status.state === 'final' && (g.status.settling || !stealsById.has(g.id))).map(async (g) => {
+    try {
+      const d = await getData(`games/${g.id}.json`);
+      if (d?.status?.state !== 'final') return;
+      const list = gameSteals(d);
+      if (JSON.stringify(list) !== JSON.stringify(stealsById.get(g.id) ?? [])) changed = true;
+      stealsById.set(g.id, list);
+    } catch { /* a bonus: the scores still show without it */ }
+  }));
+  return changed;
+}
+
+/** The goalie's line with its tag, under the shot bars. */
+function stealLines(game, tc) {
+  if (game.status.state !== 'final' || spoiled(game)) return '';
+  return (stealsById.get(game.id) ?? []).map((g) => `<div class="steal"><span class="tchip" style="background:${tc[g.side]};color:${onColor(tc[g.side])}">${esc(g.team)}</span><span class="steal-who"><b>${esc(g.name)}</b><small>${g.saves}/${g.shotsAgainst} saves · +${(g.savePctAboveExpected * 100).toFixed(1)}% vs expected · team had ${Math.round(g.momentumShare * 100)}% of momentum</small></span><em title="Won with 30+ shots against, save % 7+ points above expected, and a team with less momentum and less momentum time">Stole it</em></div>`).join('');
 }
 
 /** SOG and SAT as two thin split bars, one above the other. */
@@ -524,6 +547,7 @@ function gameHtml(game) {
     <div class="tbs">${teamBlock(game, 'away', tc, true)}${teamBlock(game, 'home', tc, true)}</div>
     ${spoiled(game) ? `<button type="button" class="reveal" data-reveal="${game.id}">Score hidden · tap to show</button>` : ''}
     ${statLines(game, tc)}
+    ${stealLines(game, tc)}
     ${predictionLine(game, tc)}
     ${goals}
     <div class="cd-foot"><span class="videos">${links}</span>${hasBox ? `<a class="cg-box" href="game.html?id=${game.id}" aria-label="View game: ${esc(game.away.abbrev)} at ${esc(game.home.abbrev)}">View Game ›</a>` : ''}${footExtra(game)}</div>
@@ -803,6 +827,7 @@ async function load(date, { quiet = false } = {}) {
     latest = data;
     show();
     loadSat(data.games).then((changed) => { if (changed && latest === data) show(true); });
+    loadSteals(data.games).then((changed) => { if (changed && latest === data) show(true); });
     loadPredictions(data).then(async (changed) => {
       if ((await loadLineups(data)) || changed) { if (latest === data) show(true); }
     }).catch(() => {});
