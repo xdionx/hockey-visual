@@ -9,6 +9,7 @@ import { iceKey } from '../game/rink.js';
 import { loadReplay, mountReplay, replayHead, addGoalOverlay, goalLabelHtml } from '../game/replay.js';
 import { playClip, stopClip } from '../game/videoPlayer.js';
 import { buildLastNight } from '../src/lastNight.js';
+import { nightSteals } from '../src/goalieSteal.js';
 import { firstsFor } from '../firsts.js';
 import { FIRST_LABEL } from '../src/firsts.js';
 
@@ -66,6 +67,28 @@ function heroCard(p, i) {
     <div class="pr-detail"><div class="pr-share">${boxLink}${shareBtn(p)}</div>${detail}</div>
   </details>`;
 }
+
+/** The featured spot: every goalie who saved 2+ goals above expected, the best one large. Hidden on nights with none. */
+function stealSection(games) {
+  const list = nightSteals(games);
+  if (!list.length) return '';
+  const cards = list.map((p, i) => {
+    const game = gameOf(p);
+    const side = teamColors(game, { dark: true })[p.side];
+    const other = p.side === 'away' ? 'home' : 'away';
+    const sog = game.linescore.shots;
+    const shots = sog?.[p.side] != null && sog?.[other] != null ? ` &middot; shots ${sog[p.side]}&ndash;${sog[other]}` : '';
+    return `<a class="ln-steal${i === 0 ? ' top1' : ''}" style="--team:${side}" href="game.html?id=${p.gameId}">
+      ${headshot(p, 'ln-head')}
+      <div class="ln-info"><div class="ln-name">${logo(game[p.side], 'ln-ice-logo', true)}${esc(p.fullName ?? p.name)}</div>
+        <div class="ln-steal-line">${p.saves}/${p.shotsAgainst} saves &middot; <b>+${p.gsax.toFixed(1)}</b> GSAx</div>
+        <div class="ln-line">${esc(gameLabelOf(game))}${shots}</div></div>
+      <em class="ln-steal-tag${p.won ? '' : ' lost'}">${p.label}</em>
+    </a>`;
+  }).join('');
+  return `<section class="ln-hero ln-steals"><h2>Goalie stole it</h2><div class="ln-steal-grid">${cards}</div><p class="ln-steal-note">2 or more goals saved above expected (GSAx). Shots are the goalie's team first.</p></section>`;
+}
+const gameLabelOf = (game) => `${game.away.abbrev} ${game.linescore.totals.away}–${game.linescore.totals.home} ${game.home.abbrev}`;
 
 // Keep a lookup from player row back to its full game object (needed for team colors and the expand card).
 let gameById = new Map();
@@ -369,6 +392,7 @@ function render(model) {
   const ice = model.iceTime;
   main.innerHTML = `
     <section class="ln-hero"><h2>Top 3 of the night</h2><div class="ln-hero-grid">${hero}</div></section>
+    ${stealSection(model.games)}
     <section class="ln-poscols">${cols}</section>
     <section class="grid2">
       <div class="sec"><div class="sec-h"><h2>Ice time leaders &middot; Forwards</h2></div>${ice.F.map(iceRow).join('') || '<p class="ln-empty">No data.</p>'}</div>
