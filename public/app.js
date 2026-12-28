@@ -1,5 +1,5 @@
 import { getData, getStatic, LIVE_REFRESH_MS, live, later, cancelLater } from './data.js';
-import { teamLink, teamColors, strengthBadge, onColor, lineCompareHtml } from './game/core.js';
+import { teamLink, teamColors, strengthBadge, onColor, lineCompareHtml, allSkaters, allGoalies, byRating, headshot, ratingColor, signed } from './game/core.js';
 import { iceKey } from './game/rink.js';
 import { loadReplay, mountReplay, addGoalOverlay, goalLabelHtml, replayHead, replayTitleHtml, shareReplay } from './game/replay.js';
 import { playClip, stopClip } from './game/videoPlayer.js';
@@ -9,7 +9,7 @@ import { teamAudio, radioOpen } from './horn.js'; // horn.js also watches for go
 import { getDelay, delayScores, delayButton, onDelayChange, delayable } from './delay.js';
 import { clockSpan, startClocks } from './clock.js';
 import { pushSnapshot, trimSnapshots, pickSnapshot, delayLabel } from './src/delayBuffer.js';
-import { playerIndex, linkPlayers, installPlayerLinks } from './player/link.js';
+import { playerIndex, linkPlayers, installPlayerLinks, playerLink } from './player/link.js';
 import { loadSeason } from './player/store.js';
 import { seasonOf } from './src/seasonStats.js';
 import { predictGame } from './src/predict.js';
@@ -117,8 +117,9 @@ async function loadSat(games) {
   return changed;
 }
 
-// "Goalie stole it" needs the box score (the scoreboard has no goalie numbers); only for finished games.
+// "Goalie stole it" and Top performers need the box score (the scoreboard has no player ratings); only for finished games.
 const stealsById = new Map(); // gameId -> goalies, see src/goalieSteal.js
+const topById = new Map(); // gameId -> the three best-rated players, ranked like the Game page
 async function loadSteals(games) {
   let changed = false;
   await Promise.all(games.filter((g) => g.status.state === 'final' && (g.status.settling || !stealsById.has(g.id))).map(async (g) => {
@@ -126,11 +127,21 @@ async function loadSteals(games) {
       const d = await getData(`games/${g.id}.json`);
       if (d?.status?.state !== 'final') return;
       const list = gameSteals(d);
-      if (JSON.stringify(list) !== JSON.stringify(stealsById.get(g.id) ?? [])) changed = true;
+      const top = [...allSkaters(d), ...allGoalies(d)].sort(byRating).slice(0, 3);
+      if (JSON.stringify([list, top]) !== JSON.stringify([stealsById.get(g.id) ?? [], topById.get(g.id) ?? []])) changed = true;
       stealsById.set(g.id, list);
+      topById.set(g.id, top);
     } catch { /* a bonus: the scores still show without it */ }
   }));
   return changed;
+}
+
+/** The three best players of a finished game by our rating, under the expanded goals list. */
+function topPerformers(game, tc) {
+  const top = topById.get(game.id);
+  if (game.status.state !== 'final' || spoiled(game) || !top?.length) return '';
+  const line = (p) => (p.position === 'G' ? `${p.saves}/${p.shotsAgainst} saves${p.gsax != null ? ` · ${signed(Number(p.gsax.toFixed(1)))} GSAx` : ''}` : `${p.goals} G · ${p.assists} A · ${p.sog} SOG`);
+  return `<section class="tp"><h3>Top performers</h3>${top.map((p, i) => `<div class="tp-row" style="--team:${tc[p.side]};--on:${onColor(tc[p.side])}"><i>${i + 1}</i>${headshot(p, 'tp-face')}<span class="tp-who"><strong>${playerLink(p.id, p.fullName)}</strong><small>${esc(p.team)} · ${line(p)}</small></span><b class="tp-rate" style="background:${ratingColor(p.rating)}">${p.rating.toFixed(1)}</b></div>`).join('')}</section>`;
 }
 
 /** The goalie's line with its tag, under the shot bars. */
@@ -537,7 +548,7 @@ function gameHtml(game) {
   const goals = !started(game) ? ''
     : !n ? '<p class="no-goals">No goals yet.</p>'
     : `${head}${open ? `<div class="gts">${game.goals.map((g) => goalTile(game, g, tc)).join('')}</div>
-    <button type="button" class="more more-bottom" aria-expanded="true" data-id="${game.id}">▴ Hide goals</button>` : `<div class="gwrap"><div class="gstrip" tabindex="0" aria-label="Goals, scroll sideways">${game.goals.map((g) => goalChip(game, g, tc)).join('')}</div></div>`}`;
+    <button type="button" class="more more-bottom" aria-expanded="true" data-id="${game.id}">▴ Hide goals</button>${topPerformers(game, tc)}` : `<div class="gwrap"><div class="gstrip" tabindex="0" aria-label="Goals, scroll sideways">${game.goals.map((g) => goalChip(game, g, tc)).join('')}</div></div>`}`;
   const links = [
     game.video?.recap ? videoLink(game.video.recap, game.video.recapId, `${game.away.abbrev} @ ${game.home.abbrev} · Recap`, 'Recap') : '',
     game.video?.condensed ? videoLink(game.video.condensed, game.video.condensedId, `${game.away.abbrev} @ ${game.home.abbrev} · Condensed game`, 'Condensed') : '',
