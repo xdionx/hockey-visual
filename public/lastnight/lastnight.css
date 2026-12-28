@@ -180,5 +180,4 @@ body { background: var(--bg); color: var(--text); --line: #1f2937; }
 .ln-steal-line { font-size: 14px; font-variant-numeric: tabular-nums; }
 .ln-steal .ln-line { color: #aab4c5; white-space: normal; }
 .ln-steal-tag { font-style: normal; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; padding: 3px 8px; border-radius: 999px; background: #fbbf24; color: #1a1400; }
-.ln-steal-tag.lost { background: #e2e8f0; color: #0f172a; }
 .ln-steal-note { margin: 10px 0 0; color: var(--muted); font-size: 12px; }

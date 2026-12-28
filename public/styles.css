@@ -486,4 +486,3 @@ a.gc:hover .gc-play, a.gc:focus-visible .gc-play { transform: scale(1.08); filte
 .steal-who { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; column-gap: 8px; align-items: baseline; }
 .steal-who small { color: #cbd5e1; font-size: 12px; font-variant-numeric: tabular-nums; }
 .steal em { flex: none; font-style: normal; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; padding: 3px 8px; border-radius: 999px; background: #fbbf24; color: #1a1400; }
-.steal em.lost { background: #e2e8f0; color: #0f172a; }
