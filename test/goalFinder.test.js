@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { goalsFromGame, expandGoals, emptyFilters, matchGoal, suggest, filterEntries, nameEntries, goalClock, zoneOfGoal, beforeSeason, firstsOf, unknownFirsts } from '../src/goalFinder.js';
+import { goalsFromGame, expandGoals, emptyFilters, matchGoal, bigPlayers, suggest, filterEntries, nameEntries, goalClock, zoneOfGoal, beforeSeason, firstsOf, unknownFirsts } from '../src/goalFinder.js';
 
 const spot = (id, pos, last) => ({ playerId: id, positionCode: pos, firstName: { default: 'A' }, lastName: { default: last } });
 const goal = (eventId, team, t, code, extra = {}) => ({ typeDescKey: 'goal', eventId, timeInPeriod: t, situationCode: code, homeTeamDefendingSide: 'left',
@@ -99,4 +99,23 @@ test('hat tricks, 4+ goals and Gordie Howe hat tricks', () => {
   assert.equal(count('GH'), 4); // player 2 scored, assisted and fought; 3 fought without scoring and assisting
   assert.equal(count('GH', { s: 1 }), 0); // a picked player needs their own
   assert.equal(count('GH', { pt: 2 }), 4);
+});
+
+test('5+ point nights count goals and assists', () => {
+  const row = (s, a1) => [s, a1, 0, 9, 1, 60, 1, 'wrist', 80, 0, '', '5v5', ''];
+  const goals = expandGoals({ season: 20262027, games: { 2026020001: ['2026-10-07', 'AAA', 'BBB', [row(1, 2), row(1, 2), row(1, 2), row(2, 1), row(2, 1), row(3, 4)]] } });
+  const count = (more = {}) => goals.filter((g) => matchGoal(g, { ...emptyFilters(), bg: ['5P'], ...more })).length;
+  assert.equal(count(), 5); // players 1 and 2 have 5 points each
+  assert.deepEqual([...bigPlayers(goals[0], { ...emptyFilters(), bg: ['5P'] })], [1, 2]);
+  assert.deepEqual([...bigPlayers(goals[0], { ...emptyFilters(), bg: ['5P'], a: 2 })], [2]);
+  assert.equal(count({ s: 3 }), 0);
+});
+
+test('the Team filter keeps goals by that team, not against it', () => {
+  const g = (t, o) => ({ t, o, a: [], f: [], bg: { HT: [1] }, s: 1 });
+  const F = { ...emptyFilters(), t: 'NJD', bg: ['HT'] };
+  assert.equal(matchGoal(g('NJD', 'NYR'), F), true);
+  assert.equal(matchGoal(g('NYR', 'NJD'), F), false);
+  const hit = suggest('devils', nameEntries([g('NJD', 'NYR')], {}, { NJD: 'New Jersey Devils', NYR: 'New York Rangers' })).hits[0];
+  assert.deepEqual([hit.key, hit.value, hit.kind], ['t', 'NJD', 'Team']);
 });

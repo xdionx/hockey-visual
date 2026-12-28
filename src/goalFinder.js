@@ -11,7 +11,7 @@ export const STRENGTHS = [['5v5', '5v5'], ['4v4', '4v4'], ['3v3', '3v3'], ['5v4'
 export const SITUATIONS = [['PPG', 'Power play'], ['SHG', 'Shorthanded'], ['EN', 'Empty net'], ['PULL', 'Goalie pulled'], ['GW', 'Game winner'], ['OTW', 'OT winner'], ['PS', 'Penalty shot'], ['AW', 'Awarded'], ['OG', 'Own goal'], ['GG', 'Goalie goal']];
 export const PERIODS = [['1', '1st'], ['2', '2nd'], ['3', '3rd'], ['OT', 'OT']];
 export const GAME_TYPES = [['R', 'Regular season'], ['P', 'Playoffs']];
-export const BIG_GAMES = [['HT', 'Hat trick'], ['4G', '4+ goals'], ['GH', 'Gordie Howe hat trick']];
+export const BIG_GAMES = [['HT', 'Hat trick'], ['4G', '4+ goals'], ['5P', '5+ points'], ['GH', 'Gordie Howe hat trick']];
 export const ZONE_NAMES = { 'net-front': 'Net front', 'outer-plate': 'Outer plate', 'side-left': 'Left side', 'side-right': 'Right side', 'point-left': 'Left point', 'point-right': 'Right point', 'behind-net': 'Behind the net', outside: 'Outside the zone', plate: 'Home plate', point: 'Point' };
 
 /** Zone of a goal scored on the net at +x (y > 0 is the shooter's left). Same zones as the game page's shot map. */
@@ -130,13 +130,14 @@ export function firstsOf(before, logs) {
   return [first(before.goals, (x) => x.g ?? 0), first(before.points, (x) => x.p ?? (x.g ?? 0) + (x.a ?? 0))];
 }
 
-/** Who on each goal had a big game: the scorer for 3+ or 4+ goals, anyone for a goal, an assist and a fight. */
+/** Who on each goal had a big game: the scorer for 3+ or 4+ goals, anyone for 5+ points or a goal, an assist and a fight. */
 function bigGames(rows, fights) {
   const goals = new Map();
-  const assists = new Set();
-  for (const [s, a1, a2] of rows) { goals.set(s, (goals.get(s) ?? 0) + 1); assists.add(a1).add(a2); }
+  const assists = new Map();
+  for (const [s, a1, a2] of rows) { goals.set(s, (goals.get(s) ?? 0) + 1); for (const a of [a1, a2]) if (a) assists.set(a, (assists.get(a) ?? 0) + 1); }
+  const points = (p) => (goals.get(p) ?? 0) + (assists.get(p) ?? 0);
   const howe = new Set(fights.filter((p) => goals.has(p) && assists.has(p)));
-  return (s, a1, a2) => ({ HT: goals.get(s) >= 3 ? [s] : [], '4G': goals.get(s) >= 4 ? [s] : [], GH: [s, a1, a2].filter((p) => howe.has(p)) });
+  return (s, a1, a2) => ({ HT: goals.get(s) >= 3 ? [s] : [], '4G': goals.get(s) >= 4 ? [s] : [], '5P': [s, a1, a2].filter((p) => p && points(p) >= 5), GH: [s, a1, a2].filter((p) => howe.has(p)) });
 }
 
 /** A season file ({ games: { id: [date, away, home, rows, fights] } }) as goal objects. */
@@ -172,18 +173,25 @@ export function goalClock(g, left = true) {
 
 /** Filters: the multi-pick groups are arrays (any of them), everything set must match. */
 export function emptyFilters(season) {
-  return { sn: season ? [String(season).slice(0, 4)] : [], gt: [], s: 0, a: 0, pt: 0, k: 0, o: '', y: [], st: [], f: [], p: [], z: [], fs: [], bg: [], min: '', sec: '', left: true, not: [] };
+  return { sn: season ? [String(season).slice(0, 4)] : [], gt: [], s: 0, a: 0, pt: 0, k: 0, t: '', o: '', y: [], st: [], f: [], p: [], z: [], fs: [], bg: [], min: '', sec: '', left: true, not: [] };
+}
+const pickedPlayers = (F) => ['s', 'a', 'pt'].filter((k) => F[k] && !isNot(F, k, F[k])).map((k) => F[k]);
+/** The players on this goal whose big game the filters asked for (only the picked ones, if any are picked). */
+export function bigPlayers(g, F) {
+  const ids = F.bg.filter((v) => !isNot(F, 'bg', v)).flatMap((v) => g.bg?.[v] ?? []);
+  const picked = pickedPlayers(F);
+  return new Set(picked.length ? ids.filter((id) => picked.includes(id)) : ids);
 }
 // With a player picked (goal, assist or point), a first or a big game has to be that player's own.
 function theirs(ids, F) {
-  const picked = ['s', 'a', 'pt'].filter((k) => F[k] && !isNot(F, k, F[k])).map((k) => F[k]);
+  const picked = pickedPlayers(F);
   return ids.length > 0 && (!picked.length || picked.some((id) => ids.includes(id)));
 }
 // Does the goal have this one value of a filter?
 const HAS = {
   fs: (g, v, F) => theirs(v === 'goal' ? (g.fg ? [g.s] : []) : g.fp ?? [], F),
   bg: (g, v, F) => theirs(g.bg?.[v] ?? [], F),
-  sn: (g, v) => g.sn === v, gt: (g, v) => g.gt === v, s: (g, v) => g.s === v, a: (g, v) => g.a.includes(v), pt: (g, v) => g.s === v || g.a.includes(v), k: (g, v) => g.k === v, o: (g, v) => g.o === v,
+  sn: (g, v) => g.sn === v, gt: (g, v) => g.gt === v, s: (g, v) => g.s === v, a: (g, v) => g.a.includes(v), pt: (g, v) => g.s === v || g.a.includes(v), k: (g, v) => g.k === v, t: (g, v) => g.t === v, o: (g, v) => g.o === v,
   y: (g, v) => g.y === v, st: (g, v) => g.st === v, f: (g, v) => g.f.includes(v), p: (g, v) => periodKey(g) === v, z: (g, v) => inZone(g.z, v),
   min: (g, v, F) => goalClock(g, F.left)[0] === Number(v), sec: (g, v, F) => goalClock(g, F.left)[1] === Number(v),
 };
@@ -202,7 +210,7 @@ export const plain = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/
 
 // Other words people type for a filter.
 const ALSO = {
-  'bg:HT': 'hattrick three goals', 'bg:4G': 'four goals', 'bg:GH': 'goode fight',
+  'bg:HT': 'hattrick three goals', 'bg:4G': 'four goals', 'bg:5P': 'five point night', 'bg:GH': 'goode fight',
   'fs:goal': '1st nhl career debut', 'fs:point': '1st nhl career debut',
   'f:PPG': 'pp ppg', 'f:SHG': 'sh shg', 'f:EN': 'en', 'f:PULL': 'pulled goalie extra attacker', 'f:OTW': 'overtime winner', 'f:GW': 'gwg', 'f:OG': 'own goal',
   'y:cradle': 'lacrosse michigan', 'y:tip-in': 'tipped', 'y:deflected': 'deflection', 'z:net-front': 'in tight crease', 'z:outer-plate': 'slot', 'z:plate': 'slot',
@@ -224,14 +232,15 @@ export const filterEntries = () => [
 ];
 /** Players (as scorer, assist or goalie) and teams found in these goals. */
 export function nameEntries(goals, names, teams) {
-  const count = { s: new Map(), a: new Map(), k: new Map(), o: new Map() };
+  const count = { s: new Map(), a: new Map(), k: new Map(), t: new Map(), o: new Map() };
   const add = (key, v) => { if (v) count[key].set(v, (count[key].get(v) ?? 0) + 1); };
-  for (const g of goals) { add('s', g.s); for (const id of g.a) add('a', id); add('k', g.k); add('o', g.o); }
-  const kinds = { s: 'Scorer', a: 'Assist', k: 'Goalie', o: 'Against' };
+  for (const g of goals) { add('s', g.s); for (const id of g.a) add('a', id); add('k', g.k); add('t', g.t); add('o', g.o); }
+  const kinds = { s: 'Scorer', a: 'Assist', k: 'Goalie', t: 'Team', o: 'Against' };
   return Object.entries(count).flatMap(([key, m]) => [...m].map(([v, n]) => {
-    const label = key === 'o' ? teams[v] || v : names[v] || '';
+    const isTeam = key === 't' || key === 'o';
+    const label = isTeam ? teams[v] || v : names[v] || '';
     const e = entry(key, v, label, kinds[key], n);
-    if (key === 'o') e.words.push(plain(v));
+    if (isTeam) e.words.push(plain(v));
     return e;
   }));
 }
@@ -258,10 +267,10 @@ export function suggest(query, entries, limit = 8) {
     const score = (e) => (plain(e.label).startsWith(full) ? 0 : 1);
     const hits = words.length ? entries.filter((e) => words.every((w) => e.words.some((x) => x.startsWith(w)))) : [];
     if (hits.length) {
-      // Filters first; then the busiest player or team, each listed as scorer, goalie, then assist.
+      // Filters first; then the busiest player or team, each listed as scorer, goalie, then assist (a team as Team, then Against).
       const total = new Map();
       for (const e of hits) total.set(e.label, (total.get(e.label) ?? 0) + e.weight);
-      const role = (e) => ['s', 'k', 'a', 'o'].indexOf(e.key);
+      const role = (e) => ['s', 'k', 'a', 't', 'o'].indexOf(e.key);
       hits.sort((a, b) => score(a) - score(b) || (a.weight > 0) - (b.weight > 0) || total.get(b.label) - total.get(a.label) || a.label.localeCompare(b.label) || role(a) - role(b));
       // One row per player: their scorer and assist entries sit together in `roles`.
       const rows = [];

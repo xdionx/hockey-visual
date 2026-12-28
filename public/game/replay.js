@@ -319,6 +319,13 @@ export function mountReplay(host, data, opts) {
     <label><input type="checkbox" class="rp-trail" checked> Trail</label><label><input type="checkbox" class="rp-smooth" checked> Smooth</label>${assistKeys.some(Boolean) ? '<label><input type="checkbox" class="rp-pass" checked> Passes</label>' : ''}</div>`;
   const q = (s) => host.querySelector(s);
   const clockEl = q('.rp-clock');
+  // Estimated shot speed and its confidence: not displayed (not consistent enough), kept as data on the replay's element.
+  // Loaded here, not at the top: the deployed site has src/ one level up from game/, the repo two (Node tests import this file).
+  import('../src/shotSpeed.js').then(({ estimateShot }) => {
+    const shot = estimateShot(raw, opts.head?.shotType);
+    if (shot) Object.assign(host.dataset, { shotMph: shot.mph.toFixed(1), shotConfidence: shot.confidence });
+    else { delete host.dataset.shotMph; delete host.dataset.shotConfidence; }
+  }).catch(() => {});
   const goalFrame = goalFrameOf(raw) ?? Math.max(0, raw.length - 1 - FPS * 4); // the puck crossing the goal line (if the tracking lost the puck, about where goals sit in the sprite)
   const dropFrame = clockHead?.drop ? dropFrameOf(raw, clockHead.drop, goalFrame, clockHead.drop.remain - clockHead.remain) : null;
   const clockAt = clockHead ? clockModel(clockHead, goalFrame, dropFrame) : null;
