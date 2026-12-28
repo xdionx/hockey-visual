@@ -35,6 +35,13 @@
 .pl-card { background: var(--card); border-radius: 10px; padding: 12px; margin-bottom: 14px; }
 .pl-card h2 { font-size: 14px; margin: 0 0 2px; text-transform: uppercase; letter-spacing: .04em; }
 .pl-note { color: var(--mute); font-size: 11px; margin: 0 0 8px; }
+.pl-streaks h3 { font-size: 12px; margin: 8px 0 6px; text-transform: uppercase; letter-spacing: .04em; } .pl-streaks h3 small { color: var(--mute); font-weight: 400; text-transform: none; letter-spacing: 0; }
+.pl-stks { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: thin; scrollbar-color: #2c3948 transparent; }
+.pl-stk { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; min-width: 210px; padding: 8px 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; color: inherit; text-decoration: none; }
+.pl-stk:hover { background: #172033; }
+.pl-stk-n { flex: 1; min-width: 0; } .pl-stk-n b { display: block; font-size: 13px; white-space: nowrap; } .pl-stk-n small { display: flex; align-items: center; gap: 7px; color: var(--mute); font-size: 11px; white-space: nowrap; }
+.pl-stk-n .pl-logo { width: 18px; height: 18px; }
+.pl-stk-v { text-align: center; } .pl-stk-v b { display: block; font: 800 24px/1 "Barlow Condensed", sans-serif; } .pl-stk-v small { color: var(--mute); font-size: 9px; text-transform: uppercase; }
 .pl-hd, .pl-row { display: grid; grid-template-columns: 20px 34px 1fr 28px 46px 50px; gap: 8px; align-items: center; }
 .pl-hd { color: var(--mute); font-size: 10px; text-transform: uppercase; }
 .pl-hd span:nth-child(4) { text-align: center; } .pl-hd span:nth-child(n+5) { text-align: right; }
