@@ -458,6 +458,16 @@ body.pc-page { --page: #0a0e17; --ink: #e8edf5; --mute: #8b95a7; --line: #1f2937
 .qs-spread em { font-style: normal; font-size: 12px; color: #cbd5e1; padding-top: 6px; }
 
 /* Goalie card: 3-year level (tile in the headline strip + section) */
+.hl-form { display: flex; flex-direction: column; align-items: center; gap: 5px; width: 100%; margin-top: 8px; }
+.hl-tag { padding: 4px 12px; border-radius: 999px; font: 700 14px "Barlow Condensed", sans-serif; letter-spacing: .06em; text-transform: uppercase; }
+.hl-form.steady .hl-tag { background: #38bdf8; color: #04202e; }
+.hl-form.streaky .hl-tag { background: #fbbf24; color: #1c1300; }
+.hl-strip-dots { width: 100%; max-width: 380px; }
+.hl-form.steady .hl-strip-dots circle, .hl-form.steady .hl-strip-dots rect { fill: #38bdf8; }
+.hl-form.streaky .hl-strip-dots circle, .hl-form.streaky .hl-strip-dots rect { fill: #fbbf24; }
+.hl-strip-dots rect { opacity: .18; }
+.hl-strip-dots text { font-size: 11px; fill: #b6c2d6; text-anchor: middle; }
+.hl-form-s { font-size: 12px; line-height: 1.4; color: #b6c2d6; }
 .hl-strip.lv3 { grid-template-columns: repeat(3, 1fr); }
 .lv { grid-column: 1 / -1; margin-bottom: 16px; }
 .lv h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }

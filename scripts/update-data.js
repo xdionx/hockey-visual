@@ -19,6 +19,7 @@
 import { mkdir, readFile, writeFile, access, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { getScoreboard, getGameDetailRaw } from '../src/nhlApi.js';
+import { formFile } from '../src/form.js';
 import { normalizeGameDetail, refreshGoalies, refreshSkaters, refreshEmptyNet, refreshBlocks, refreshPulledGoalie } from '../src/gameDetail.js';
 import { onIceAttempts } from '../src/momentum.js';
 import { normalizeScoreboard } from '../src/normalize.js';
@@ -145,6 +146,7 @@ let pulledFetched = 0;
 const STINTS_PER_RUN = 120; // new games per run; the rest catch up on the next runs
 const stintAll = [], pkAll = [], posAll = {}, blkAll = {}, stintGamesAll = [];
 const plogs = new Map();
+const formGames = []; // finished regular-season games, for the Steady / Streaky tags and Quiet stars
 let stintGames = 0;
 for (const f of (await readdir(join(outDir, 'games'))).filter((x) => x.endsWith('.json')).sort()) {
   const g = JSON.parse(await readFile(join(outDir, 'games', f), 'utf8').catch(() => 'null'));
@@ -225,6 +227,7 @@ for (const f of (await readdir(join(outDir, 'games'))).filter((x) => x.endsWith(
   addGame(total, merged, saved.game ?? null);
   if (g.gameType === 2) addRecent(recent, merged, Number(String(g.id).slice(-4)));
   if (g.gameType === 2) addGameToLogs(plogs, season, g, saved.lines);
+  if (g.gameType === 2) formGames.push({ id: g.id, gameDate: g.gameDate, away: g.away, home: g.home, players: g.players });
 }
 // One small file per player, so the player card doesn't open every game one by one.
 await mkdir(plogDir, { recursive: true });
@@ -239,6 +242,18 @@ for (const total of Object.values(totals)) {
     total.updated = new Date().toISOString();
     total.complete = false;
     await writeFile(file, `${JSON.stringify(total)}\n`);
+    changed++;
+  }
+}
+// Steady / Streaky tags and Quiet stars (src/form.js). Last season's spread comes from its own form file, else seed/form/.
+if (formGames.length) {
+  const name = `${season - 10001}-form.json`;
+  const prev = JSON.parse(await readFile(join(opt('seasons', 'seasons/seasons'), name), 'utf8')
+    .catch(() => readFile(new URL(`../seed/form/${name}`, import.meta.url), 'utf8')).catch(() => 'null'));
+  const ff = join(outDir, 'seasons', `${season}-form.json`);
+  const body = `${JSON.stringify(formFile(season, formGames, prev))}\n`;
+  if ((await readFile(ff, 'utf8').catch(() => null)) !== body) {
+    await writeFile(ff, body);
     changed++;
   }
 }

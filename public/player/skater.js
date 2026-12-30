@@ -252,11 +252,29 @@ export async function loadClips(p, games) {
 }
 
 /** The grouped sections. games / clips are null until loaded. */
-const hlCell = (label, value, sub, tip, after = '') => `<div class="hl-c" title="${esc(tip)}" tabindex="0"><span class="hl-k">${label}</span><span class="hl-v">${value}${after}</span><span class="hl-s">${sub}</span></div>`;
+const hlCell = (label, value, sub, tip, after = '', below = '') => `<div class="hl-c" title="${esc(tip)}" tabindex="0"><span class="hl-k">${label}</span><span class="hl-v">${value}${after}</span><span class="hl-s">${sub}</span>${below}</div>`;
+/** Steady / Streaky tag under the Game score, with one dot per rated night and the band holding 8 of 10 (src/form.js). */
+function formHtml(form) {
+  if (!form) return '';
+  const streaky = form.tag === 'streaky';
+  const sorted = [...form.ratings].sort((a, b) => a - b);
+  const at = (f) => sorted[Math.round(f * (sorted.length - 1))];
+  const W = 280;
+  const x = (v) => 10 + ((Math.max(4, Math.min(11, v)) - 4) / 7) * (W - 20);
+  const seen = {};
+  const dots = form.ratings.map((v) => {
+    const k = Math.round(v * 3);
+    seen[k] = (seen[k] ?? 0) + 1;
+    return `<circle cx="${x(v).toFixed(1)}" cy="${20 + ((seen[k] % 5) - 2) * 6}" r="3.2"/>`;
+  }).join('');
+  const strip = sorted.length ? `<svg class="hl-strip-dots" viewBox="0 0 ${W} 54" role="img" aria-label="Rating of every game"><rect x="${x(at(0.1))}" y="4" width="${x(at(0.9)) - x(at(0.1))}" height="32" rx="6"/>${dots}${[4, 6, 8, 10].map((v) => `<text x="${x(v)}" y="51">${v}</text>`).join('')}</svg>
+    <span class="hl-form-s">8 of 10 nights between <b>${at(0.1).toFixed(1)}</b> and <b>${at(0.9).toFixed(1)}</b></span>` : '';
+  return `<div class="hl-form ${form.tag}"><span class="hl-tag">${streaky ? 'Streaky' : 'Steady'}</span>${strip}<span class="hl-form-s">One of the ${streaky ? 'widest' : 'tightest'} 15% in the NHL, this season and last</span></div>`;
+}
 /** The two numbers that drive the site, big, at the top of the card. */
 export function headlineStrip(cells) { return `<div class="hl-strip">${cells.join('')}</div>`; }
 
-export function skaterSections({ card, now: nowIn, games, clips, tab, all, playoffs, range = 0, seasons = [], season = '', clipSeason = '' }) {
+export function skaterSections({ card, now: nowIn, games, clips, tab, all, playoffs, range = 0, seasons = [], season = '', clipSeason = '', form = null }) {
   const { m, row, pg } = card;
   const gl = games ? (range ? games.slice(-range) : games) : null;
   const ids = new Set((gl ?? []).map((g) => g.id));
@@ -267,7 +285,7 @@ export function skaterSections({ card, now: nowIn, games, clips, tab, all, playo
   const defHtml = card.defBars.length ? `<figure class="gc-defbars"><figcaption>${card.split ? 'Defending and puck control' : 'Defense'}: percentile vs NHL ${card.group === 'D' ? 'defensemen' : 'forwards'}, 100 = best</figcaption>${bars(card.defBars)}</figure>` : '<p class="pq-note">Defense numbers need more ice time.</p>';
   const gs = m.rating, mo = m.play;
   const head = headlineStrip([
-    hlCell('Game score', gs ? gs.value.toFixed(1) : '-', gs ? `${rkb(ofN(gs.rank))}<em>${card.row.rn} games</em>` : 'builds as games are rated', 'Average game score (0-10) from our scorecards. 6.0 is an average night, 9+ is a huge game.', !playoffs && !range && card.id != null ? `<span class="hh-slot" data-hot-id="${card.id}"></span>` : ''),
+    hlCell('Game score', gs ? gs.value.toFixed(1) : '-', gs ? `${rkb(ofN(gs.rank))}<em>${card.row.rn} games</em>` : 'builds as games are rated', 'Average game score (0-10) from our scorecards. 6.0 is an average night, 9+ is a huge game.', !playoffs && !range && card.id != null ? `<span class="hh-slot" data-hot-id="${card.id}"></span>` : '', formHtml(form)),
     hlCell('Momentum / GP', mo ? sg(mo.value) : '-', mo ? rkb(ofN(mo.rank)) : '', 'Momentum per game: our play-by-play model of the shifts in pressure the player creates or gives up.'),
   ]);
   out.push(`<div class="sk-ov" data-tab="ov">${summary(card)}<div class="gc-top sm-split" id="sk-top"><div>${spiderHtml}</div><div>${defHtml}</div></div>${stripSection(card)}</div>`);
