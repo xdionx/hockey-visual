@@ -324,7 +324,8 @@ async function load() {
     const cur = sk.season ?? v.season;
     const paint = () => {
       const clips = cur === v.season || v.playoffs ? sk.clips[key] : sk.past[cur];
-      const out = skaterSections({ card, now: v.now, games: sk.games[key], clips: clips ? Object.assign(clips, { shots: sk.clips[key]?.shots }) : clips, tab: sk.tab, all: sk.all, playoffs: v.playoffs, range: card.isWin ? rng : 0, seasons, clipSeason: cur });
+      const form = !v.playoffs && sk.form?.season === v.season ? sk.form.spread?.[p.id] : null;
+      const out = skaterSections({ form: form?.tag ? { tag: form.tag, ratings: (sk.games[key] ?? []).map((g) => g.rating).filter((x) => x != null) } : null, card, now: v.now, games: sk.games[key], clips: clips ? Object.assign(clips, { shots: sk.clips[key]?.shots }) : clips, tab: sk.tab, all: sk.all, playoffs: v.playoffs, range: card.isWin ? rng : 0, seasons, clipSeason: cur });
       main.querySelector('#sk-head').innerHTML = out.head;
       main.querySelector('#sk-body').innerHTML = winNote + out.body;
       main.querySelector('#sk-last').innerHTML = lastGamesSection(sk.games[key], v.playoffs);
@@ -338,6 +339,11 @@ async function load() {
     installGameLog(main.querySelector('#gl-body'), p).paint();
     document.querySelectorAll('.pt-scroll').forEach((el) => { el.scrollLeft = el.scrollWidth; });
     paint();
+    // Steady / Streaky tag: its own small file, redrawn when it arrives.
+    if (!v.playoffs) getStatic(`seasons/${v.season}-form.json`).then((f) => {
+      sk.form = f;
+      if (getStatsType() === type) sk.repaint();
+    }).catch(() => {});
     // Defensive impact (defensemen, regular season) arrives on its own too.
     if (isD && !v.playoffs) getStatic(`seasons/${v.season}-dimpact.json`).then((f) => {
       sk.dimp = f;

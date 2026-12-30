@@ -68,6 +68,26 @@ function heroCard(p, i) {
   </details>`;
 }
 
+/** Top 30 skaters who rated under 6 that night (src/form.js). Hidden on nights with none. */
+function quietSection(rows) {
+  const ord = (n) => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
+  const cards = rows.map((r) => {
+    const game = gameById.get(r.gameId);
+    const p = game && allSkaters(game).find((x) => x.id === r.id);
+    if (!p) return '';
+    const side = game.away.abbrev === r.team ? 'away' : 'home';
+    const note = r.under === 1 ? `First night under 6 in ${r.games} games` : `${ord(r.under)} night under 6 in ${r.games} games`;
+    return `<a class="ln-steal ln-quiet" style="--team:${teamColors(game, { dark: true })[side]}" href="game.html?id=${r.gameId}">
+      ${headshot(p, 'ln-head')}
+      <div class="ln-info"><div class="ln-name">${logo(game[side], 'ln-ice-logo', true)}${esc(r.name)}</div>
+        <div class="ln-steal-line"><b>${ord(r.rank)} NHL</b> &middot; usually <b>${r.avg.toFixed(1)}</b></div>
+        <div class="ln-line">${note}</div></div>
+      ${ratingBadge(r.rating)}
+    </a>`;
+  }).join('');
+  return cards ? `<section class="ln-hero ln-steals"><h2>Quiet stars</h2><div class="ln-steal-grid">${cards}</div><p class="ln-steal-note">Skaters in the top 30 by season rating going into the night who rated under 6.</p></section>` : '';
+}
+
 /** The featured spot: every goalie who stole a game (src/goalieSteal.js), the best one large. Hidden on nights with none. */
 function stealSection(games) {
   const list = nightSteals(games);
@@ -382,6 +402,18 @@ function buildNightVideoLinks(goals) {
   });
 }
 
+/** Quiet stars come from the season's form file, so they arrive after the page. */
+async function paintQuiet(model) {
+  const { season, gameDate } = model.games[0];
+  const form = await getStatic(`seasons/${season}-form.json`).catch(() => null);
+  const slot = $('#quietSec');
+  const html = quietSection(form?.quiet?.[gameDate] ?? []);
+  // The date may have changed while the file loaded.
+  if (!slot || !html || gameById.get(model.games[0].id) !== model.games[0]) return;
+  slot.innerHTML = html;
+  slot.hidden = false;
+}
+
 function render(model) {
   if (!model.games.length) { main.innerHTML = '<p class="msg">No final games on this date yet.</p>'; return; }
   nightVideoLinks = buildNightVideoLinks(model.goals);
@@ -392,6 +424,7 @@ function render(model) {
   const ice = model.iceTime;
   main.innerHTML = `
     <section class="ln-hero"><h2>Top 3 of the night</h2><div class="ln-hero-grid">${hero}</div></section>
+    <div id="quietSec" hidden></div>
     ${stealSection(model.games)}
     <section class="ln-poscols">${cols}</section>
     <section class="grid2">
@@ -411,6 +444,7 @@ function render(model) {
     refreshGoalsSection(model);
     if (expanded) $('#showAllGoals')?.click();
   };
+  paintQuiet(model);
 }
 
 // ---- Goal video/replay lightbox, with Play all + step through every goal of the night ----

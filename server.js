@@ -52,7 +52,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/data/odds.json') {
       try { return sendJson(res, 200, JSON.parse(await readFile(join(ROOT, 'data', 'odds.json'), 'utf8'))); } catch { return sendJson(res, 404, { error: 'no odds saved yet' }); }
     }
-    const se = url.pathname.match(/^\/data\/seasons\/(\d{8}(?:-p|-recent|-def|-dimpact|-lines|-goals)?)\.json$/);
+    const se = url.pathname.match(/^\/data\/seasons\/(\d{8}(?:-p|-recent|-def|-dimpact|-lines|-goals|-form)?)\.json$/);
     if (se) {
       const saved = await readFile(join(ROOT, 'data', 'seasons', `${se[1]}.json`), 'utf8')
         .catch((err) => (se[1].endsWith('-goals') ? readFile(join(ROOT, 'seed', 'goals', `${se[1]}.json`), 'utf8') : Promise.reject(err)));
