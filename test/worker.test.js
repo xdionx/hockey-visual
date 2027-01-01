@@ -35,3 +35,11 @@ test('tracking sprite is slimmed to players plus per-frame x/y, puck without a p
   assert.deepEqual(s.frames[1], { 52074: [140, 500] });
   assert.deepEqual(slimTracking(null), { players: {}, frames: [] });
 });
+
+test('a finished game with a goal still missing its video is re-checked each minute', () => {
+  assert.equal(ttlFor('final', '2026-11-18', '2026-11-18', false, true), 60);
+  assert.equal(ttlFor('final', '2026-11-16', '2026-11-18', false, true), 30 * 86400);
+  const board = (highlightId) => ({ date: '2026-11-18', games: [{ status: { state: 'final' }, goals: [{ highlightId }] }] });
+  assert.equal(scoreboardTtl(board(null), '2026-11-18'), 60);
+  assert.equal(scoreboardTtl(board('123'), '2026-11-18'), 3600);
+});
