@@ -18,6 +18,7 @@ import { noVigAway, edge, BOOK_NAMES } from './src/odds.js';
 import { lineView } from './src/spread.js';
 import { lastGameDate, gapNote } from './src/gameDays.js';
 import { gameSteals } from './src/goalieSteal.js';
+import { comeback } from './src/comeback.js';
 
 const $ = (s) => document.querySelector(s);
 const dateInput = $('#date');
@@ -119,6 +120,7 @@ async function loadSat(games) {
 
 // "Goalie stole it" and Top performers need the box score (the scoreboard has no player ratings); only for finished games.
 const stealsById = new Map(); // gameId -> goalies, see src/goalieSteal.js
+const backById = new Map(); // gameId -> comeback or null, see src/comeback.js
 const topById = new Map(); // gameId -> the three best-rated players, ranked like the Game page
 async function loadSteals(games) {
   let changed = false;
@@ -127,6 +129,9 @@ async function loadSteals(games) {
       const d = await getData(`games/${g.id}.json`);
       if (d?.status?.state !== 'final') return;
       const list = gameSteals(d);
+      const back = comeback(d);
+      if (JSON.stringify(back) !== JSON.stringify(backById.get(g.id) ?? null)) changed = true;
+      backById.set(g.id, back);
       const top = [...allSkaters(d), ...allGoalies(d)].sort(byRating).slice(0, 3);
       if (JSON.stringify([list, top]) !== JSON.stringify([stealsById.get(g.id) ?? [], topById.get(g.id) ?? []])) changed = true;
       stealsById.set(g.id, list);
@@ -142,6 +147,16 @@ function topPerformers(game, tc) {
   if (game.status.state !== 'final' || spoiled(game) || !top?.length) return '';
   const line = (p) => (p.position === 'G' ? `${p.saves}/${p.shotsAgainst} saves${p.gsax != null ? ` · ${signed(Number(p.gsax.toFixed(1)))} GSAx` : ''}` : `${p.goals} G · ${p.assists} A · ${p.sog} SOG`);
   return `<section class="tp"><h3>Top performers</h3>${top.map((p, i) => `<div class="tp-row" style="--team:${tc[p.side]};--on:${onColor(tc[p.side])}"><i>${i + 1}</i>${headshot(p, 'tp-face')}<span class="tp-who"><strong>${playerLink(p.id, p.fullName)}</strong><small>${esc(p.team)} · ${line(p)}</small></span><b class="tp-rate" style="background:${ratingColor(p.rating)}">${p.rating.toFixed(1)}</b></div>`).join('')}</section>`;
+}
+
+function backLine(game, tc) {
+  const c = backById.get(game.id);
+  if (!c || spoiled(game)) return '';
+  // "Of the night" waits for the whole slate, so the tag never moves from one card to another.
+  const slate = latest?.games ?? [];
+  const best = slate.map((g) => backById.get(g.id)).filter(Boolean).sort((a, b) => b.key - a.key)[0];
+  const top = slate.every((g) => g.status.state === 'final') && best?.gameId === c.gameId;
+  return `<div class="steal"><span class="tchip" style="background:${tc[c.side]};color:${onColor(tc[c.side])}">${esc(c.team)}</span><span class="steal-who"><b>${esc(c.head)}</b><small>${esc([c.short, c.winner].filter(Boolean).join(' · '))}</small></span><em class="cbk${top ? ' best' : ''}">${top ? 'Comeback of the night' : 'Comeback'}</em></div>`;
 }
 
 /** The goalie's line with its tag, under the shot bars. */
@@ -558,6 +573,7 @@ function gameHtml(game) {
     <div class="tbs">${teamBlock(game, 'away', tc, true)}${teamBlock(game, 'home', tc, true)}</div>
     ${spoiled(game) ? `<button type="button" class="reveal" data-reveal="${game.id}">Score hidden · tap to show</button>` : ''}
     ${statLines(game, tc)}
+    ${backLine(game, tc)}
     ${stealLines(game, tc)}
     ${predictionLine(game, tc)}
     ${goals}
