@@ -258,20 +258,29 @@ function buildPreview(game) {
     }
   }
 
-  // 6. Who to watch: each team's top driver; a hot or cold finisher among the top skaters.
+  // 6. Who to watch: who drives play for each team, who is finishing and who is due.
   {
     const bits = [];
     const chips = [];
+    const shorts = [];
     for (const s of sides) {
       const sk = pg.teams?.[s]?.skaters ?? [];
       if (!sk.length) continue;
-      const top = sk[0];
+      const [top, second] = sk;
+      const hot = (pg.teams[s].watch ?? []).find((p) => p.why === 'hot' && p.id !== top.id && p.id !== second?.id);
       const fin = sk.find((p) => p.gax != null && p.gax >= 3 && p.id !== top.id);
       const cold = [...sk].sort((x, y) => (x.gax ?? 0) - (y.gax ?? 0)).find((p) => p.gax != null && p.gax <= -4);
-      let t = `${top.name} has been ${poss(The(s))} best driver of play`;
-      if (fin) t += `, and ${fin.name} is finishing above average (about ${Math.round(fin.gax)} goals more than expected this season)`;
-      if (cold) t += `${fin ? ', while' : ', but'} ${cold.name} is ${Math.round(Math.abs(cold.gax))} goals below expected`;
-      bits.push(`${t}.`);
+      let t = pickOne(id, `drive${s}`, [
+        `For ${the(s)}, a lot of the game runs through ${top.name}, who has done more than anyone on the team to tilt the ice this season`,
+        `${top.name} has been ${poss(The(s))} best driver of play, the one most likely to keep the puck in the other end`,
+        `Watch ${top.name} when ${the(s)} are looking for a push: no one on the roster has moved play forward more this season`,
+      ]);
+      t += second ? `, with ${second.name} close behind.` : '.';
+      if (hot) t += ` ${hot.name} comes in on a good run over the last five games.`;
+      if (fin) t += ` When the chances come, ${fin.name} has been turning them into goals, about ${Math.round(fin.gax)} more than an average shooter would have scored.`;
+      if (cold) t += ` ${cold.name} is ${Math.round(Math.abs(cold.gax))} goals below expected, so the chances have been there even if the goals have not.`;
+      bits.push(t);
+      shorts.push(`${top.name}${second ? ` and ${second.name}` : ''} drive play for ${the(s)}.`);
       chips.push(`${top.name.split(' ').slice(-1)[0]} ${top.momPg.toFixed(1)}/gm`);
       if (fin) chips.push(`${fin.name.split(' ').slice(-1)[0]} ${signed(fin.gax)}`);
       if (cold) chips.push(`${cold.name.split(' ').slice(-1)[0]} ${signed(cold.gax)}`);
@@ -279,8 +288,8 @@ function buildPreview(game) {
     if (bits.length) {
       add({
         kind: 'stars', side: null, score: 0.3 + (chips.length > 2 ? 0.06 : 0), label: 'Who to watch',
-        sentence: bits.join(' '), short: bits.map((b) => b.split(',')[0]).join(' ').slice(0, 200),
-        chips, trace: 'momentum per game and goals above an average shooter this season',
+        sentence: bits.join(' '), short: shorts.join(' '), parts: bits,
+        chips, trace: 'momentum per game, last five games and goals above an average shooter this season',
       });
     }
   }
@@ -339,13 +348,39 @@ function buildPreview(game) {
   };
   para('basics', 'record');
   para('form');
+  for (const s of sides) {
+    const text = styleOf(id, s, pg.teams?.[s], The(s), of);
+    if (text) paragraphs.push(text);
+  }
   para('process', 'extreme');
+  // Who to watch is always in the article, one paragraph a team, even when the cards are full.
+  for (const t of cands.find((c) => c.kind === 'stars')?.parts ?? []) paragraphs.push(t);
   para('goalies');
   para('special');
-  para('stars', 'lineup');
+  para('lineup');
   para('pick');
 
   return { headline: previewHeadline(game, body), paragraphs, cards: cardList };
+}
+
+/** A picture of how a team tends to play: who has the puck, what it creates and gives up, and its last ten games. */
+function styleOf(id, s, team, The, of) {
+  const m = team?.m;
+  if (!m?.satShare) return null;
+  const out = [];
+  const share = m.satShare.v;
+  if (share >= 0.52) out.push(pickOne(id, `sty${s}`, [`${The} like to have the puck and play in the other end`, `Expect ${The.replace(/^The/, 'the')} to carry the play for stretches`]) + ` (${pct(share)} of the shot attempts in their games have been theirs).`);
+  else if (share <= 0.48) out.push(`${The} spend a lot of nights chasing the puck, getting only ${pct(share)} of the shot attempts in their games.`);
+  else out.push(`${The} tend to play even games, trading shot attempts about one for one.`);
+  if (m.xgPg?.rank <= 10 && m.xgaPg?.rank > of - 10) out.push('Their games open up: plenty of good chances at both ends.');
+  else if (m.xgPg?.rank > of - 10 && m.xgaPg?.rank <= 10) out.push('They keep it tight, giving up little and not creating much.');
+  else if (m.xgPg?.rank <= 10) out.push('They create dangerous chances more often than most teams.');
+  else if (m.xgPg?.rank > of - 10) out.push('Dangerous chances have been hard for them to come by.');
+  else if (m.xgaPg?.rank <= 10) out.push('They do a good job keeping opponents away from the dangerous areas.');
+  else if (m.xgaPg?.rank > of - 10) out.push('Opponents have been able to get good looks against them.');
+  const l = team.l;
+  if (l?.satShare && Math.abs(l.satShare.v - share) >= 0.025) out.push(l.satShare.v > share ? 'Over the last ten games they have been getting more of the puck than that.' : 'Over the last ten games that has slipped.');
+  return out.join(' ');
 }
 
 /** When there is little to say (early in the season, thin data): who plays where, how each team comes in. Never empty. */

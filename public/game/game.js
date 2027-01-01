@@ -8,6 +8,8 @@ import { setStatusHtml, setHtmlFilter, filterHtml, esc, initVideo, makeSortable,
 import { loadSeason } from '../player/store.js';
 import { leagueRate, recentFile } from '../src/seasonStats.js';
 import * as storyWords from '../src/gameStory.js';
+import { goalSentence } from '../src/goalStory.js';
+import { LIVE_API } from '../config.js';
 import { initRecap } from './d6-recap.js';
 import { tierVsSeason } from '../src/impact.js';
 import { getData, getStatic, LIVE_REFRESH_MS, later, cancelLater } from '../data.js';
@@ -31,7 +33,7 @@ import { playerIndex, linkPlayers, installPlayerLinks } from '../player/link.js'
 
 // Views by key: 0 Pregame, 1 Game Story (the default), 2 Momentum, 3 Game Stats, 4 Scorecards.
 // Each holds its own part of the game, so swapping between them repeats as little as possible.
-initRecap(storyWords); // the recap text helpers (kept out of d6-recap's own imports so Node tests can load it)
+initRecap({ ...storyWords, goalSentence }); // the recap text helpers (kept out of d6-recap's own imports so Node tests can load it)
 const DESIGNS = [pregame, story, momentum, analytics, scorecards];
 const params = new URLSearchParams(location.search);
 const gameId = params.get('id');
@@ -193,6 +195,18 @@ function shortDate(d) {
 let lastText = '';
 let simStarted = false;
 
+// Tracking for each goal of a finished game, so the written recap can describe the plays. A goal without it
+// is described from the play-by-play alone.
+const goalFrames = {};
+let framesAsked = false;
+function loadGoalFrames(g) {
+  if (framesAsked || g.status.state !== 'final') return;
+  framesAsked = true;
+  const ids = (g.scoring ?? []).map((x) => x.replay).filter(Boolean);
+  Promise.all(ids.map((id) => fetch(`${LIVE_API.replace(/\/$/, '')}/replay/${id}.json`).then((r) => (r.ok ? r.json() : null)).then((d) => { if (d) goalFrames[id] = d; }).catch(() => {})))
+    .then(() => { if (game && Object.keys(goalFrames).length) { game.goalFrames = goalFrames; render(); } });
+}
+
 /** Each skater's tier for this game: 1 above, 0 average, -1 below a typical game for the position. */
 function withTiers(g, r) {
   for (const side of ['away', 'home']) {
@@ -344,6 +358,8 @@ async function showGame(data) {
   if (data.status?.state === 'final' && data.teamStats && !data.teamStats.some((s) => s.key === 'ppTime')) data = { ...data, teamStats: withPpTime(data.teamStats, ppTimeFromSummary(data)) };
   game = withPregame(withTiers(withFinishRate(upgradeShots(data), rate), rate), info);
   lastText = text;
+  game.goalFrames = goalFrames;
+  loadGoalFrames(game);
   names = gameNames(game);
   setHtmlFilter((html) => linkPlayers(html, names));
   document.title = `${game.away.abbrev} @ ${game.home.abbrev} ${shortDate(game.gameDate)}${params.has('sim') ? ' (sim)' : ''}`;

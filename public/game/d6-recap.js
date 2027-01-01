@@ -8,8 +8,8 @@ import { wonNumbers } from './d6-won.js';
 
 // The wording helpers live in src/gameStory.js. This file stays free of src imports so Node tests can load it
 // (public/game/ and src/ sit side by side only on the deployed site); d6-story.js hands them in.
-let numWord; let pickOne; let goalsWords; let poss;
-export function initRecap(words) { ({ numWord, pickOne, goalsWords, poss } = words); }
+let numWord; let pickOne; let goalsWords; let poss; let goalSentence;
+export function initRecap(words) { ({ numWord, pickOne, goalsWords, poss } = words); if (words.goalSentence) goalSentence = words.goalSentence; }
 
 const other = (s) => (s === 'away' ? 'home' : 'away');
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -52,7 +52,7 @@ function starClauses(game, best, flow, winner, so) {
     used++;
   } else if (gwg && mine.includes(gwg)) used++;
   const rest = mine.length - used;
-  if (rest > 0) out.push(rest === 1 ? (used ? 'added another goal' : 'scored a goal') : `scored ${numWord(rest)} more`);
+  if (rest > 0) out.push(rest === 1 ? (used ? 'added another goal' : 'scored a goal') : used ? `scored ${numWord(rest)} more` : `scored ${numWord(rest)} goals`);
   const assisted = flow.filter((g) => (g.assists ?? []).some((x) => x.id === best.id));
   const key = assisted.find((g, i) => { const before = flow[flow.indexOf(g) - 1]?.lead ?? null; return g.lead === null || (g.lead === g.side && before !== g.side); });
   let left = assisted.length;
@@ -121,15 +121,13 @@ function buildRecap(game) {
   if (best) {
     const bs = sideOfPlayer(game, best);
     const clauses = starClauses(game, best, flow, W, so);
-    const rating = best.rating.toFixed(1);
-    const tail = `finished as the best player on the ice by our game score (${rating})`;
-    const text = clauses.length ? `${best.fullName} ${list(clauses)}, and ${tail}.` : `${best.fullName} ${tail}, even without a point.`;
+    const text = clauses.length ? `${best.fullName} ${list(clauses)}.` : `${best.fullName} was the most influential player on the ice, even without a point.`;
     const ln = lastName(best.fullName);
     add({
       kind: 'star', score: 1 + (clauses.length > 1 ? 0.1 : 0) + best.rating / 100, label: pickOne(id, 'star', [`${ln} led the way`, `${ln} stood out`, `${ln} did the most`]),
       text: clauses.length ? `${cap(list(clauses))}.` : text,
-      sentence: text, chips: [`game score ${rating}`, best.position === 'G' ? `${best.saves} saves` : `${best.goals}G ${best.assists}A`, ...(best.momentum != null ? [`momentum ${best.momentum > 0 ? '+' : ''}${best.momentum.toFixed(1)}`] : [])],
-      trace: 'game score; scoring plays', side: bs,
+      sentence: text, chips: [best.position === 'G' ? `${best.saves} saves` : `${best.goals}G ${best.assists}A`, ...(best.momentum != null ? [`momentum ${best.momentum > 0 ? '+' : ''}${best.momentum.toFixed(1)}`] : [])],
+      trace: 'scoring plays, momentum', side: bs,
     });
   }
 
@@ -147,7 +145,7 @@ function buildRecap(game) {
       });
       const head = qs.length === 1 ? `One ${nick(side)} penalty turned directly into a goal` : `${cap(numWord(qs.length))} ${nick(side)} penalties turned directly into goals`;
       let t2 = `${head}: ${list(bits)}.`;
-      if (side === W && won && won[W].evGoals > won[L].evGoals) t2 += ` Even so, ${the(W)} scored ${numWord(won[W].evGoals)} goals at even strength to ${numWord(won[L].evGoals)}.`;
+      if (side === W && won && won[W].evGoals > won[L].evGoals) t2 += ` Even so, ${the(W)} scored ${numWord(won[W].evGoals)} goals at even strength to ${won[L].evGoals ? numWord(won[L].evGoals) : 'none'}.`;
       parts.push({ side, qs, text: t2 });
     }
     const n = pens.length;
@@ -226,7 +224,7 @@ function buildRecap(game) {
   if (bestL) {
     const line = bestL.position === 'G' ? `${bestL.saves} saves` : [bestL.goals && `${numWord(bestL.goals)} ${plural(bestL.goals, 'goal', 'goals')}`, bestL.assists && `${numWord(bestL.assists)} ${plural(bestL.assists, 'assist', 'assists')}`].filter(Boolean).join(' and ');
     const text = `For ${the(L)}, ${bestL.fullName} was the best of the night${line ? ` with ${line}` : ''}.`;
-    add({ kind: 'loser', score: 0.2, label: `Best for ${nick(L)}`, text: `${bestL.fullName}${line ? `, ${line}` : ''}.`, sentence: text, chips: [`game score ${bestL.rating.toFixed(1)}`], trace: 'game score' });
+    add({ kind: 'loser', score: 0.2, label: `Best for ${nick(L)}`, text: `${bestL.fullName}${line ? `, ${line}` : ''}.`, sentence: text, chips: [`${bestL.position === 'G' ? `${bestL.saves} saves` : `${bestL.sog} shots`}`], trace: 'box score, momentum' });
   }
 
   if (cands.length < 2) return null;
@@ -235,9 +233,102 @@ function buildRecap(game) {
   const by = (...k) => cands.filter((c) => k.includes(c.kind)).sort((x, y) => y.score - x.score);
   const paragraphs = [];
   const para = (items) => { const s = items.filter(Boolean).join(' '); if (s) paragraphs.push(s); };
-  para([by('star')[0]?.sentence, flowSentence, by('comeback')[0] && !flowSentence ? by('comeback')[0].sentence : '']);
+
+  // The article reads in game order: the shape of it, each period, who drove play, then what settled it.
+  const score = `${Math.max(sa, sh)}-${Math.min(sa, sh)}`;
+  para([`${The(W)} beat ${the(L)} ${score}${so ? ' in a shootout' : ot ? ' in overtime' : ''}${game.venue ? ` at ${game.venue}` : ''}.`, flowSentence]);
+  for (const p of periodStory(game, flow, { The, the, nick, id })) para([p]);
+  if (so) {
+    const d = game.scoring.find((g) => g.period === 'SO');
+    para([`Nobody settled it in overtime, so it went to a shootout${d?.scorer ? `, where ${d.scorer.fullName} scored the winner` : ''}.`]);
+  }
+  for (const p of driverStory(game, { The, the, nick, W, L })) para([p]);
   para([by('penalties')[0]?.sentence, ...by('ppdry').map((c) => c.sentence)]);
   para([by('play')[0]?.sentence, by('goalie')[0]?.sentence]);
-  para([by('upset')[0]?.sentence, by('loser')[0]?.sentence]);
+  para([by('upset')[0]?.sentence]);
   return { paragraphs, cards };
+}
+
+const skatersOf = (game, s) => [...(game.players?.[s]?.forwards ?? []), ...(game.players?.[s]?.defense ?? [])];
+const everyone = (game) => ['away', 'home'].flatMap((s) => [...skatersOf(game, s), ...(game.players?.[s]?.goalies ?? [])]);
+
+/** One paragraph per period: who carried it, then each goal as it happened. */
+function periodStory(game, flow, { The, the, nick, id }) {
+  const names = new Map(everyone(game).map((p) => [p.id, p.fullName]));
+  const nameOf = (i) => names.get(i) ?? null;
+  const labels = (game.linescore.periods ?? []).map((p) => p.label).filter((l) => l !== 'SO');
+  return labels.map((label, i) => {
+    const goals = flow.filter((g) => g.period === label);
+    const ps = game.periodStats?.find((p) => p.label === label);
+    const mom = game.momentum?.periods?.[i];
+    const title = PERIOD[label] ? `the ${PERIOD[label]} period` : 'overtime';
+    const out = [];
+    if (!PERIOD[label] && goals.length) out.push('It went to overtime.');
+    if (ps && mom && PERIOD[label]) {
+      const top = mom.away >= mom.home ? 'away' : 'home';
+      const o = other(top);
+      const shots = `${ps.away.sog}-${ps.home.sog} on the shot clock for ${nick('away')} and ${nick('home')}`;
+      const edge = Math.max(mom.away, mom.home);
+      if (edge >= 60) out.push(`${The(top)} took over ${title}, keeping the puck moving the other way and leaving ${the(o)} chasing (shots were ${ps[top].sog}-${ps[o].sog}).`);
+      else if (edge >= 54) out.push(`${The(top)} had the better of ${title}, with shots ${ps[top].sog}-${ps[o].sog}.`);
+      else if (goals.filter((g) => !g.tags?.includes('EN')).length >= 3) out.push(`${cap(title)} was wide open, with both teams finding chances (${shots}).`);
+      else out.push(pickOne(id, `p${label}`, [`${cap(title)} was a trade of chances with neither side on top for long (${shots}).`, `There was little between them in ${title} (${shots}).`]));
+    }
+    if (!goals.length && PERIOD[label]) {
+      const g = ['away', 'home'].map((s) => ({ s, k: (game.players?.[s]?.goalies ?? []).find((x) => x.played) })).find((x) => ps && x.k && ps[other(x.s)].sog >= 10);
+      out.push(g ? `Nothing got through, thanks largely to ${g.k.fullName}, who was busy in the ${nick(g.s)} net.` : 'Neither side could find a goal.');
+    }
+    for (const g of goals) {
+      const idx = flow.indexOf(g);
+      const before = flow[idx - 1]?.lead ?? null;
+      let lead = `added to the ${nick(g.side)} lead`;
+      if (idx === 0) lead = `opened the scoring for ${the(g.side)}`;
+      else if (g.lead === null) lead = `tied it ${g.after.away}-${g.after.home}`;
+      else if (before === null) lead = `put ${the(g.side)} ahead ${Math.max(g.after.away, g.after.home)}-${Math.min(g.after.away, g.after.home)}`;
+      else if (g.lead !== g.side) lead = `pulled ${the(g.side)} back within ${numWord(Math.abs(g.after.away - g.after.home))}`;
+      if (goalSentence) out.push(goalSentence(game, g, game.goalFrames?.[g.replay], { lead, nameOf }));
+    }
+    return out.join(' ');
+  }).filter(Boolean);
+}
+
+/** The skaters who tilted the ice, described by what they did, and who had a hard night. */
+function driverStory(game, { The, the, nick, W, L }) {
+  const share = (p) => {
+    const o = p.onIce;
+    if (!o) return null;
+    const f = o.cf - (o.ppCf ?? 0) - (o.pullCf ?? 0);
+    const a = o.ca - (o.pkCa ?? 0) - (o.pullCa ?? 0);
+    return f + a >= 8 ? f / (f + a) : null;
+  };
+  const tilt = (v) => (v >= 0.65 ? 'the ice was tilted heavily their way' : v >= 0.55 ? `the puck mostly went the right way` : null);
+  const did = (p) => {
+    const k = p.momentumParts?.kinds ?? {};
+    const bits = [];
+    if (p.sog >= 4) bits.push(`put ${numWord(p.sog)} shots on goal`);
+    else if (p.attempts >= 5) bits.push(`fired ${numWord(p.attempts)} shot attempts`);
+    if (p.homePlate >= 3) bits.push('kept getting to the dangerous area in front');
+    if (p.penaltiesDrawn) bits.push(p.penaltiesDrawn > 1 ? `drew ${numWord(p.penaltiesDrawn)} penalties` : 'drew a penalty');
+    if (!bits.length && (k.takeaway ?? 0) > 0) bits.push('kept winning the puck back');
+    return bits.slice(0, 2);
+  };
+  const out = [];
+  for (const s of [W, L]) {
+    const ranked = skatersOf(game, s).filter((p) => p.momentum > 0).sort((a, b) => b.momentum - a.momentum).slice(0, 2);
+    if (!ranked.length) continue;
+    const [a, b] = ranked;
+    const lines = [`${s === W ? `${a.fullName} drove much of ${poss(the(s))} game` : `On the other side, ${a.fullName} did the most to push ${the(s)} forward`}.`];
+    const d = did(a);
+    const t = tilt(share(a) ?? 0);
+    if (d.length) lines.push(`${lastName(a.fullName)} ${list(d)}${t ? `, and when ${lastName(a.fullName)} was out there ${t}` : ''}.`);
+    else if (t) lines.push(`With ${lastName(a.fullName)} out there, ${t}.`);
+    if (b) {
+      const bd = did(b);
+      lines.push(`${b.fullName} was a big part of the push too${bd.length ? `: ${lastName(b.fullName)} ${list(bd)}` : ''}.`);
+    }
+    out.push(lines.join(' '));
+  }
+  const hard = [W, L].flatMap((s) => skatersOf(game, s).map((p) => ({ p, s, v: share(p) }))).filter((x) => x.v != null && x.v <= 0.35).sort((x, y) => x.v - y.v)[0];
+  if (hard) out.push(`It was a long night for ${hard.p.fullName}: the ${nick(other(hard.s))} had the puck for most of the shifts ${lastName(hard.p.fullName)} played.`);
+  return out;
 }
