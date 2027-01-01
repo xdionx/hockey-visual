@@ -28,13 +28,34 @@ function blockTouch(e) {
   if (e.cancelable) e.preventDefault();
 }
 
+// iPad / foldable Safari has still drawn a lightbox mostly above the screen. If the open dialog's middle is outside what is
+// visible, slide it back. Does nothing when it opened where it should (and nothing while pinch-zoomed).
+function rescue() {
+  const vv = window.visualViewport;
+  if (vv && Math.abs(vv.scale - 1) > 0.01) return;
+  const top = vv?.offsetTop ?? 0, height = vv?.height ?? innerHeight;
+  for (const dlg of document.querySelectorAll('dialog[open]')) {
+    const was = Number(dlg.dataset.rescued) || 0, r = dlg.getBoundingClientRect();
+    const mid = r.top + r.height / 2;
+    if (!r.height || (mid >= top && mid <= top + height)) continue;
+    const move = Math.round(was + top + height / 2 - mid);
+    dlg.dataset.rescued = move;
+    dlg.style.translate = `0 ${move}px`;
+  }
+}
+function release() {
+  for (const dlg of document.querySelectorAll('dialog[data-rescued]:not([open])')) { dlg.style.translate = ''; delete dlg.dataset.rescued; }
+}
+
 function sync() {
+  release();
   const open = !!document.querySelector('dialog[open]');
   if (open === locked) return;
   locked = open;
   if (open) {
     if (touch) {
       document.addEventListener('touchmove', blockTouch, { passive: false });
+      for (const ms of [50, 400, 1200]) setTimeout(rescue, ms); // the player and its bar load after opening
     } else {
       // Keep the layout from jumping sideways when the scrollbar goes away (desktop).
       const bar = innerWidth - root.clientWidth;
