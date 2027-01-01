@@ -6,7 +6,7 @@
 //
 //   live game (or a date with a live game) ........ 5 seconds
 //   not started yet ................................ 60 seconds
-//   finished, from yesterday or today .............. 1 hour
+//   finished, from yesterday or today .............. 1 hour (60 seconds while a goal still has no video)
 //   finished, 2 or more days old ................... 30 days (never changes)
 //
 // Routes: /players/<playerId>.json (profile, seasons, last 5 games; 30 minutes), /gamelog/<playerId>/<season>/<2|3>.json (every game of a season; 1 hour), /edge/<playerId>.json (NHL EDGE tracking for skaters; 6 hours), /sat/<gameId>.json (shot attempts per team and which goals have a replay, for the Scores page), /latest.json, /scores/<YYYY-MM-DD>.json, /games/<gameId>.json, /raw/<gameId>.json (the raw
@@ -53,20 +53,25 @@ export function slimTracking(raw) {
 }
 
 /** Seconds to cache, from game state and how old the game date is. */
-export function ttlFor(state, gameDate, today, settling = false) {
+export function ttlFor(state, gameDate, today, settling = false, clipsPending = false) {
   if (state === 'live') return 5 * SECOND;
   // Just ended (NHL state OVER): keep checking each minute until the league marks it FINAL.
   if (state === 'pre' || settling) return 60 * SECOND;
   const ageDays = (Date.parse(`${today}T12:00:00Z`) - Date.parse(`${gameDate}T12:00:00Z`)) / (DAY * 1000);
-  return ageDays >= 2 ? 30 * DAY : HOUR;
+  if (ageDays >= 2) return 30 * DAY;
+  // The NHL posts a goal's video some minutes after the goal, often after a late winner's final horn.
+  return clipsPending ? 60 * SECOND : HOUR;
 }
+
+/** True while any of these goals is still missing its video. */
+const clipsPending = (goals) => (goals ?? []).some((g) => !g.highlightId);
 
 /** Scoreboard TTL: the shortest of its games (an empty date counts as finished). */
 export function scoreboardTtl(board, today) {
   const states = board.games.map((g) => g.status.state);
   if (states.includes('live') || board.games.some((g) => g.status.imminent)) return 2 * SECOND; // the scores feed is tiny and shared: keep it as fresh as the NHL's own ~15s updates allow
   if (states.includes('pre') || board.games.some((g) => g.status.settling)) return 60 * SECOND;
-  return ttlFor('final', board.date, today);
+  return ttlFor('final', board.date, today, false, board.games.some((g) => clipsPending(g.goals)));
 }
 
 async function nhl(path) {
@@ -186,7 +191,7 @@ async function build(path) {
     }
     const game = normalizeGameDetail({ box, landing, rightRail, pbp, shifts });
     const today = new Date(Date.now() - 10 * HOUR * 1000).toISOString().slice(0, 10); // close enough to the NHL day for ageing
-    return { body: game, ttl: ttlFor(game.status.imminent ? 'live' : game.status.state, game.gameDate, today, game.status.settling) };
+    return { body: game, ttl: ttlFor(game.status.imminent ? 'live' : game.status.state, game.gameDate, today, game.status.settling, clipsPending(game.scoring)) };
   }
   return null;
 }
