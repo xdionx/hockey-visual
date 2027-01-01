@@ -214,7 +214,7 @@ export function clockModel(head, goalFrame, dropFrame) {
 /** { game, goal } from a replay page's query string ("?game=2026020427&goal=1078"), or null. */
 export function parseReplayParams(search) {
   const q = new URLSearchParams(search), game = q.get('game'), goal = q.get('goal');
-  return /^\d{10}$/.test(game ?? '') && /^\d{1,4}$/.test(goal ?? '') ? { game, goal } : null;
+  return /^\d{10}$/.test(game ?? '') && /^\d{1,10}$/.test(goal ?? '') ? { game, goal } : null;
 }
 
 /** The title as plain text, for link previews and the share sheet. */
