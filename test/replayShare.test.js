@@ -34,5 +34,6 @@ test('replay page parameters are validated', () => {
   assert.equal(parseReplayParams('?game=abc&goal=1'), null);
   assert.equal(parseReplayParams('?game=2026020427'), null);
   assert.equal(parseReplayParams(''), null);
+  assert.deepEqual(parseReplayParams('?game=2026020647&goal=2561936'), { game: '2026020647', goal: '2561936' }); // long event ids happen
   assert.equal(replayTitleText({ team: 'EDM', goals: 3, other: 'SEA', otherGoals: 2, scorer: 'L. Draisaitl (25)', assists: [] }), 'EDM 3 - 2 SEA — L. Draisaitl (25) (unassisted)');
 });

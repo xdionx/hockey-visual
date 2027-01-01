@@ -142,7 +142,7 @@ async function build(path) {
     const j = await nhl(`player/${m[1]}/game-log/${m[2]}/${m[3]}`);
     return { body: slimGameLog(j, m[2], m[3]), ttl: 60 * 60 };
   }
-  m = path.match(/^\/share\/(\d{10})\/(\d{1,4})$/);
+  m = path.match(/^\/share\/(\d{10})\/(\d{1,10})$/);
   if (m) {
     // The page a shared replay link opens: preview tags for chat apps, then on to the standalone page.
     const out = await build(`/games/${m[1]}.json`);
@@ -150,7 +150,7 @@ async function build(path) {
     if (!meta) return null;
     return { html: shareHtml(meta, { target: `${SITE}replay.html?game=${m[1]}&goal=${m[2]}`, image: `${SITE}icons/apple-touch-icon.png` }), ttl: out.ttl };
   }
-  m = path.match(/^\/replay\/(\d{10})\/(\d{1,4})\.json$/);
+  m = path.match(/^\/replay\/(\d{10})\/(\d{1,10})\.json$/);
   if (m) {
     // NHL.com's tracking host only answers requests that look like they come from nhl.com (Dion approved sending that Referer, 2026-11-29).
     const year = Number(m[1].slice(0, 4));
