@@ -185,3 +185,9 @@ body { background: var(--bg); color: var(--text); --line: #1f2937; }
 /* Quiet stars reuse the steal cards; the rating takes the tag's place. */
 #quietSec:not([hidden]) { display: contents; }
 .ln-quiet .pr-rating, .ln-quiet > :last-child { margin-left: auto; flex: none; }
+
+.ln-steal-tag.cbk{background:transparent;color:#5eead4;border:1px solid #5eead4}
+.ln-steal-tag.cbk.best{background:#5eead4;color:#042f2a}
+.ln-back.best{grid-column:1/-1;border:1px solid #5eead4;border-left:5px solid var(--team)}
+.ln-back-logo{width:44px;height:44px;flex:none}
+.ln-back.best .ln-back-logo{width:60px;height:60px}
