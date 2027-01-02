@@ -172,7 +172,8 @@ test('preview says how each team has been going and gives keys to win', () => {
   g.pregame.teams.home.recent = recent;
   const s = previewStory(g);
   const text = s.paragraphs.join(' ');
-  assert.match(text, /5-2 loss to the Toronto Maple Leafs|lost 5-2 to the Toronto Maple Leafs/);
+  assert.match(text, /5-2.*Toronto Maple Leafs/);
+  assert.doesNotMatch(`${text} ${s.keys.flatMap((k) => k.items).join(' ')}`, /[{}|]/);
   assert.equal(s.keys.length, 2);
   for (const k of s.keys) { assert.ok(k.items.length >= 1 && k.items.length <= 3, k.title); assert.doesNotMatch(k.items.join(' '), /undefined|NaN|faceoff/); }
   assert.notDeepEqual(s.keys[0].items, s.keys[1].items);
