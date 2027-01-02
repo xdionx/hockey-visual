@@ -11,6 +11,7 @@ Browser code imports `../src/...` directly, so keep `src/` modules browser-safe 
 | Feature | Page / UI | Logic (`src/`) |
 |---|---|---|
 | Scores page, live clock, strength | `public/index.html`, `app.js`, `clock.js`, `styles.css` | `normalize.js`, `liveClock.js`, `strength.js`, `gameDays.js` (no-games note), `goalieSteal.js`; Top performers rows under an expanded final's goals (`app.js`, ranked like the Game page) |
+| "How the night went": comeback (winner trailed by 2+; "of the night" = biggest deficit, then latest) and goalie stole it, on finished Scores cards and one Last Night section | `public/app.js`, `public/lastnight/page.js` | `comeback.js`, `goalieSteal.js` |
 | First NHL goal / point callouts (scores page goals, Game Stats goals; history from the player landing + game log, unmarked if unknown) | `public/firsts.js` | `firsts.js` |
 | Goalie stole it (win, 30+ shots, save % 7+ above expected, team with less momentum and momentum time): goalie line on finished Scores cards, featured section on Last Night | `public/app.js`, `public/lastnight/page.js` | `goalieSteal.js` |
 | Game page (box score, Game Story) | `public/game.html`, `public/game/` (`game.js` shell, `d0`..`d6-*` views, `d4-timeline.js` goals + penalties spine on Game Stats, `goalieMap.js` goalie goal map, `core.js` helpers, `rink.js`) | `gameDetail.js`, `momentum.js`, `sat.js`, `xg.js`, `impact.js`, `penalties.js`, `lineupAlert.js` |

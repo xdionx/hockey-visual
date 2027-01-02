@@ -9,6 +9,7 @@ import { iceKey } from '../game/rink.js';
 import { loadReplay, mountReplay, replayHead, addGoalOverlay, goalLabelHtml } from '../game/replay.js';
 import { playClip, stopClip } from '../game/videoPlayer.js';
 import { buildLastNight } from '../src/lastNight.js';
+import { nightComebacks } from '../src/comeback.js';
 import { nightSteals } from '../src/goalieSteal.js';
 import { firstsFor } from '../firsts.js';
 import { FIRST_LABEL } from '../src/firsts.js';
@@ -88,25 +89,30 @@ function quietSection(rows) {
   return cards ? `<section class="ln-hero ln-steals"><h2>Quiet stars</h2><div class="ln-steal-grid">${cards}</div><p class="ln-steal-note">Skaters in the top 30 by season rating going into the night who rated under 6.</p></section>` : '';
 }
 
-/** The featured spot: every goalie who stole a game (src/goalieSteal.js), the best one large. Hidden on nights with none. */
-function stealSection(games) {
-  const list = nightSteals(games);
-  if (!list.length) return '';
-  const cards = list.map((p, i) => {
-    const game = gameOf(p);
-    const side = teamColors(game, { dark: true })[p.side];
-    const other = p.side === 'away' ? 'home' : 'away';
-    const sog = game.linescore.shots;
-    const shots = sog?.[p.side] != null && sog?.[other] != null ? ` &middot; shots ${sog[p.side]}&ndash;${sog[other]}` : '';
-    return `<a class="ln-steal${i === 0 ? ' top1' : ''}" style="--team:${side}" href="game.html?id=${p.gameId}">
-      ${headshot(p, 'ln-head')}
+/** Comebacks (src/comeback.js) and goalies who stole a game (src/goalieSteal.js). Hidden on nights with neither. */
+function nightStory(games) {
+  const backs = nightComebacks(games), steals = nightSteals(games);
+  if (!backs.length && !steals.length) return '';
+  const byId = (id) => games.find((g) => g.id === id);
+  const back = (c, i) => {
+    const game = byId(c.gameId), col = teamColors(game, { dark: true })[c.side];
+    return `<a class="ln-steal ln-back${i === 0 ? ' best' : ''}" style="--team:${col}" href="game.html?id=${c.gameId}">
+      ${logo(game[c.side], 'ln-back-logo', true)}
+      <div class="ln-info"><div class="ln-name">${esc(game[c.side].name)}</div>
+        <div class="ln-steal-line"><b>${esc(c.head)}</b></div>
+        <div class="ln-line">${esc([c.short, c.winner].filter(Boolean).join(' · '))}</div>
+        <div class="ln-line">${esc(gameLabelOf(game))}</div></div>
+      <em class="ln-steal-tag cbk${i === 0 ? ' best' : ''}">${i === 0 ? 'Comeback of the night' : 'Comeback'}</em></a>`;
+  };
+  const steal = steals.map((p) => {
+    const game = byId(p.gameId), col = teamColors(game, { dark: true })[p.side];
+    return `<a class="ln-steal" style="--team:${col}" href="game.html?id=${p.gameId}">${headshot(p, 'ln-head')}
       <div class="ln-info"><div class="ln-name">${logo(game[p.side], 'ln-ice-logo', true)}${esc(p.fullName ?? p.name)}</div>
-        <div class="ln-steal-line">${p.saves}/${p.shotsAgainst} saves &middot; <b>+${(p.savePctAboveExpected * 100).toFixed(1)}%</b> vs expected &middot; team momentum ${Math.round(p.momentumShare * 100)}%</div>
-        <div class="ln-line">${esc(gameLabelOf(game))}${shots}</div></div>
-      <em class="ln-steal-tag">Stole it</em>
-    </a>`;
+      <div class="ln-steal-line">${p.saves}/${p.shotsAgainst} saves &middot; <b>+${(p.savePctAboveExpected * 100).toFixed(1)}%</b> vs expected</div>
+      <div class="ln-line">${esc(gameLabelOf(game))} &middot; team momentum ${Math.round(p.momentumShare * 100)}%</div></div>
+      <em class="ln-steal-tag">Stole it</em></a>`;
   }).join('');
-  return `<section class="ln-hero ln-steals"><h2>Goalie stole it</h2><div class="ln-steal-grid">${cards}</div><p class="ln-steal-note">A win with 30+ shots against, save % 7+ points above expected, and a team with less momentum (goals left out) and less momentum time. Shots are the goalie's team first.</p></section>`;
+  return `<section class="ln-hero ln-steals"><h2>How the night went</h2><div class="ln-steal-grid">${backs.map(back).join('')}${steal}</div><p class="ln-steal-note">Comeback: won after trailing by 2 or more. Comeback of the night is the biggest deficit; a tie goes to the one that happened latest. Stole it: a goalie win with 30+ shots against, save % 7+ above expected and the team second in momentum.</p></section>`;
 }
 const gameLabelOf = (game) => `${game.away.abbrev} ${game.linescore.totals.away}–${game.linescore.totals.home} ${game.home.abbrev}`;
 
@@ -425,7 +431,7 @@ function render(model) {
   main.innerHTML = `
     <section class="ln-hero"><h2>Top 3 of the night</h2><div class="ln-hero-grid">${hero}</div></section>
     <div id="quietSec" hidden></div>
-    ${stealSection(model.games)}
+    ${nightStory(model.games)}
     <section class="ln-poscols">${cols}</section>
     <section class="grid2">
       <div class="sec"><div class="sec-h"><h2>Ice time leaders &middot; Forwards</h2></div>${ice.F.map(iceRow).join('') || '<p class="ln-empty">No data.</p>'}</div>

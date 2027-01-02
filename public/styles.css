@@ -500,3 +500,7 @@ a.gc:hover .gc-play, a.gc:focus-visible .gc-play { transform: scale(1.08); filte
 .tp-who strong { font: 700 13px/1.3 Inter, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tp-who small { font: 500 11px/1.4 Inter, sans-serif; color: #b6c0d0; }
 .tp-rate { flex: none; padding: 3px 8px; border-radius: 5px; color: #fff; font: 800 15px "Barlow Condensed", sans-serif; text-shadow: 0 1px 2px #0009; }
+
+.steal em.cbk{background:transparent;color:#5eead4;border:1px solid #5eead4}
+.steal em.cbk.best{background:#5eead4;color:#042f2a}
+@media(max-width:520px){.steal{flex-wrap:wrap}.steal em.cbk.best{order:-1;flex-basis:auto;margin-right:100%}}
