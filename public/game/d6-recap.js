@@ -8,8 +8,8 @@ import { wonNumbers } from './d6-won.js';
 
 // The wording helpers live in src/gameStory.js. This file stays free of src imports so Node tests can load it
 // (public/game/ and src/ sit side by side only on the deployed site); d6-story.js hands them in.
-let numWord; let pickOne; let goalsWords; let poss; let goalSentence;
-export function initRecap(words) { ({ numWord, pickOne, goalsWords, poss } = words); if (words.goalSentence) goalSentence = words.goalSentence; }
+let seeded; let numWord; let pickOne; let goalsWords; let poss; let goalSentence;
+export function initRecap(words) { ({ seeded, numWord, pickOne, goalsWords, poss } = words); if (words.goalSentence) goalSentence = words.goalSentence; }
 
 const other = (s) => (s === 'away' ? 'home' : 'away');
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -143,7 +143,10 @@ function buildRecap(game) {
         const gap = Math.round(g.t - (elapsed(x.period, x.time)));
         return `${lastName(x.player)}’s ${String(x.infraction ?? 'penalty').toLowerCase()} call ${inPeriod(x.period)} led to ${lastName(g.scorer.fullName)}’s goal ${gapWords(gap)}`;
       });
-      const head = qs.length === 1 ? `One ${nick(side)} penalty turned directly into a goal` : `${cap(numWord(qs.length))} ${nick(side)} penalties turned directly into goals`;
+      const one = qs.length === 1;
+      const head = pickOne(id, `pens${side}`, one
+        ? [`One ${nick(side)} penalty turned directly into a goal`, `The ${nick(side)} paid for a trip to the box`, `A ${nick(side)} penalty proved costly`, `Discipline hurt the ${nick(side)}`]
+        : [`${cap(numWord(qs.length))} ${nick(side)} penalties turned directly into goals`, `The ${nick(side)} paid repeatedly for penalties`, `Trips to the box cost the ${nick(side)} ${numWord(qs.length)} goals`]);
       let t2 = `${head}: ${list(bits)}.`;
       if (side === W && won && won[W].evGoals > won[L].evGoals) t2 += ` Even so, ${the(W)} scored ${numWord(won[W].evGoals)} goals at even strength to ${won[L].evGoals ? numWord(won[L].evGoals) : 'none'}.`;
       parts.push({ side, qs, text: t2 });
@@ -167,7 +170,13 @@ function buildRecap(game) {
     if (!Number.isFinite(o) || o < 2 || g !== 0) continue;
     const secs = ppTime?.[`${s}Num`];
     const time = secs ? mmss(secs) : null;
-    const text = `${The(s)} had ${time ? `${time} of power-play time` : `${numWord(o)} power plays`} and did not score on ${o === 2 ? 'either chance' : 'any of them'}.`;
+    const chances = o === 2 ? 'either chance' : 'any of them';
+    const text = pickOne(id, `dry${s}`, [
+      `${The(s)} had ${time ? `${time} of power-play time` : `${numWord(o)} power plays`} and did not score on ${chances}.`,
+      `${poss(The(s))} power play went 0 for ${o}.`,
+      `${The(s)} got nothing from ${numWord(o)} tries with the extra skater.`,
+      `${numWord(o).replace(/^./, (c) => c.toUpperCase())} power plays came and went for ${the(s)} without a goal.`,
+    ]);
     add({ kind: 'ppdry', score: 0.35 + 0.06 * o + (s === L ? 0.1 : 0), label: `${nick(s)} power play came up empty`, text: `${time ? `${time} of power-play time` : `${numWord(o)} power plays`}, no goals.`, sentence: text, chips: [`PP 0/${o}`, ...(time ? [`${time} PP time`] : [])], trace: 'team stats: power play, power-play time' });
   }
 
@@ -236,20 +245,29 @@ function buildRecap(game) {
 
   // The article reads in game order: the shape of it, each period, who drove play, then what settled it.
   const score = `${Math.max(sa, sh)}-${Math.min(sa, sh)}`;
-  para([`${The(W)} beat ${the(L)} ${score}${so ? ' in a shootout' : ot ? ' in overtime' : ''}${game.venue ? ` at ${game.venue}` : ''}.`, flowSentence]);
+  const how = so ? ' in a shootout' : ot ? ' in overtime' : '';
+  const where = game.venue ? ` at ${game.venue}` : '';
+  const margin = Math.abs(sa - sh);
+  para([pickOne(id, 'lede', [
+    `${The(W)} beat ${the(L)} ${score}${how}${where}.`,
+    `${The(W)} took this one ${score}${how} over ${the(L)}${where}.`,
+    `It finished ${score}${how} for ${the(W)}${where}.`,
+    margin >= 3 ? `${The(W)} ran away from ${the(L)} for a ${score} win${where}.` : `${The(W)} edged ${the(L)} ${score}${how}${where}.`,
+    `${cap(the(L))} came up short${where}, falling ${score}${how} to ${the(W)}.`,
+  ]), flowSentence]);
   const seen = new Set();
   // Teammates or opponents who share a last name are always named in full.
   const lasts = everyone(game).map((p) => lastName(p.fullName));
   const shared = new Set(lasts.filter((n, i) => lasts.indexOf(n) !== i));
   const say = (pid, name) => { if (seen.has(pid) && !shared.has(lastName(name))) return lastName(name); seen.add(pid); return name; };
-  for (const p of periodStory(game, flow, { The, the, nick, id, say })) para([p]);
+  for (const p of periodStory(game, flow, { The, the, nick, say })) para([p]);
   if (so) {
     const d = game.scoring.find((g) => g.period === 'SO');
     para([`Nobody settled it in overtime, so it went to a shootout${d?.scorer ? `, where ${d.scorer.fullName} scored the winner` : ''}.`]);
   }
   for (const p of driverStory(game, { The, the, W, L, say, nick })) para([p]);
   const dry = by('ppdry');
-  para([by('penalties')[0]?.sentence, dry.length === 2 ? `Neither power play could do anything with its chances.` : dry[0]?.sentence]);
+  para([by('penalties')[0]?.sentence, dry.length === 2 ? pickOne(id, 'dry', ['Neither power play could do anything with its chances.', 'Both power plays came up empty.', 'Special teams settled nothing, with no power-play goals either way.', 'For all the time with the extra skater, neither side cashed in.']) : dry[0]?.sentence]);
   para([by('play')[0]?.sentence, by('goalie')[0]?.sentence]);
   para([by('upset')[0]?.sentence]);
   return { paragraphs, cards };
@@ -259,9 +277,12 @@ const skatersOf = (game, s) => [...(game.players?.[s]?.forwards ?? []), ...(game
 const everyone = (game) => ['away', 'home'].flatMap((s) => [...skatersOf(game, s), ...(game.players?.[s]?.goalies ?? [])]);
 
 /** One paragraph per period: how it went, then the goals as they happened. */
-function periodStory(game, flow, { The, the, nick, id, say }) {
+function periodStory(game, flow, { The, the, nick, say }) {
   const names = new Map(everyone(game).map((p) => [p.id, p.fullName]));
   const nameOf = (i) => names.get(i) ?? null;
+  const pick = (salt, xs) => pickOne(game.id ?? '', salt, xs);
+  // Period lines step through each list, so two periods of one game never open the same way.
+  const turn = (salt, xs, i) => xs[(Math.floor(seeded(game.id ?? '', salt) * xs.length) + i) % xs.length];
   const labels = (game.linescore.periods ?? []).map((p) => p.label).filter((l) => l !== 'SO');
   return labels.map((label, i) => {
     const goals = flow.filter((g) => g.period === label);
@@ -273,20 +294,26 @@ function periodStory(game, flow, { The, the, nick, id, say }) {
       const top = mom.away >= mom.home ? 'away' : 'home';
       const o = other(top);
       const edge = Math.max(mom.away, mom.home);
-      const shots = ps[top].sog >= ps[o].sog ? ` and outshot ${the(o)} ${ps[top].sog}-${ps[o].sog}` : '';
+      const T = The(top); const O = the(o);
+      const sh = `${ps[top].sog}-${ps[o].sog}`;
+      const more = ps[top].sog > ps[o].sog;
       const open = goals.filter((g) => !g.tags?.includes('EN')).length;
+      const k = 'period';
       if (label === '1') {
-        if (edge >= 60) out.push(`${The(top)} came out flying${shots}, spending long stretches in ${poss(the(o))} end.`);
-        else if (edge >= 54) out.push(`${The(top)} had the sharper start${shots}.`);
-        else out.push('The two teams spent the opening period feeling each other out, with neither able to take control.');
-      } else if (open >= 3) out.push(`Then the game broke open in the ${nth}.`);
-      else if (edge >= 60) out.push(`${The(top)} took over in the ${nth}, and ${the(o)} spent much of it chasing.`);
-      else if (edge >= 54) out.push(`${The(top)} tilted the ${nth} their way${shots}.`);
-      else out.push(pickOne(id, `p${label}`, [`The ${nth} went back and forth.`, `Neither side could grab hold of the ${nth}.`]));
-    } else if (!PERIOD[label] && goals.length) out.push('That sent it to overtime.');
+        if (edge >= 60) out.push(turn(k, [`${T} came out flying.`, `${T} jumped on ${O} from the opening faceoff.`, `It was all ${nick(top)} early${more ? `, with shots ${sh}` : ''}.`, `${cap(O)} were on their heels from the start.`], i));
+        else if (edge >= 54) out.push(turn(k, [`${T} had the sharper start.`, `${T} looked a step quicker in the opening twenty minutes.`, `Early on the better of it went to ${the(top)}${more ? ` (${sh} in shots)` : ''}.`, `${T} set the pace in the first.`], i));
+        else out.push(turn(k, ['The opening period was a feeling-out process.', 'Neither team gave much away early.', 'The first was tight, with little to choose between them.', 'Both sides traded rushes through the first.', `${The('away')} and ${the('home')} started on even terms.`], i));
+      } else if (open >= 3) out.push(turn(k, [`Then the game broke open in the ${nth}.`, `The ${nth} was where it got wild.`, `Goals came in a hurry in the ${nth}.`, `Everything happened in the ${nth}.`], i));
+      else if (edge >= 60) out.push(turn(k, [`${T} took over in the ${nth}.`, `The ${nth} belonged to ${the(top)}.`, `${cap(O)} could barely get out of their own end in the ${nth}.`, `${T} poured it on in the ${nth}${more ? `, outshooting ${O} ${sh}` : ''}.`], i));
+      else if (edge >= 54) out.push(turn(k, [`${T} tilted the ${nth} their way.`, `${T} carried a bit more of the ${nth}.`, `The ${nth} leaned toward ${the(top)}.`, `${T} found another gear in the ${nth}.`], i));
+      else out.push(turn(k, [`The ${nth} went back and forth.`, `Neither side could grab hold of the ${nth}.`, `It stayed tight through the ${nth}.`, `The ${nth} could have gone either way.`, ''], i));
+    } else if (!PERIOD[label] && goals.length) out.push(pick('ot', ['That sent it to overtime.', 'Sixty minutes was not enough.', 'They needed overtime to settle it.']));
     if (!goals.length && PERIOD[label]) {
       const g = ['away', 'home'].map((s) => ({ s, k: (game.players?.[s]?.goalies ?? []).find((x) => x.played) })).find((x) => ps && x.k && ps[other(x.s)].sog >= 10);
-      out.push(g ? `It stayed scoreless largely because ${say(g.k.id, g.k.fullName)} kept turning pucks away in the ${nick(g.s)} net.` : 'Nobody could find a goal.');
+      if (g) {
+        const k = say(g.k.id, g.k.fullName);
+        out.push(turn('zero', [`${k} kept it scoreless at the ${nick(g.s)} end.`, `Nothing got by ${k}, busy as the night was.`, `${k} turned everything aside.`, `The score did not move, mostly thanks to ${k}.`], i));
+      } else out.push(turn('zero', ['Nobody found the net.', 'There were no goals to show for it.', 'The scoreboard did not budge.'], i));
     }
     const empties = [];
     let from = flow.length;
@@ -295,23 +322,27 @@ function periodStory(game, flow, { The, the, nick, id, say }) {
     for (const g of goals) {
       const idx = flow.indexOf(g);
       const before = flow[idx - 1]?.lead ?? null;
-      const score = `${Math.max(g.after.away, g.after.home)}-${Math.min(g.after.away, g.after.home)}`;
-      let result = `to make it ${score}`;
-      if (idx === 0) result = `to open the scoring for ${the(g.side)}`;
-      else if (g.lead === null) result = `to tie it ${score}`;
-      else if (before === null) result = `to put ${the(g.side)} ahead ${score}`;
-      else if (g.lead !== g.side) result = `to pull ${the(g.side)} back within ${numWord(Math.abs(g.after.away - g.after.home))}`;
+      const result = { kind: 'extend', score: `${Math.max(g.after.away, g.after.home)}-${Math.min(g.after.away, g.after.home)}`, team: the(g.side) };
+      if (idx === 0) result.kind = 'open';
+      else if (g.lead === null) result.kind = 'tie';
+      else if (before === null) result.kind = 'ahead';
+      else if (g.lead !== g.side) Object.assign(result, { kind: 'cut', by: numWord(Math.abs(g.after.away - g.after.home)) });
       // Two or more empty-netters to finish a game read as one line.
       if (closing.includes(g)) { empties.push(g); continue; }
       if (goalSentence) out.push(goalSentence(game, g, game.goalFrames?.[g.replay], { result, nameOf, say }));
     }
-    if (empties.length) out.push(`${list(empties.map((g) => say(g.scorer.id, g.scorer.fullName)))} added empty-net goals to put it away.`);
-    return out.join(' ');
+    if (empties.length) {
+      const who = list([...new Set(empties.map((g) => say(g.scorer.id, g.scorer.fullName)))]);
+      out.push(pick('en2', [`${who} added empty-net goals to put it away.`, `Empty-netters from ${who} closed the book.`, `${who} scored into the vacated net late.`]));
+    }
+    return out.filter(Boolean).join(' ');
   }).filter(Boolean);
 }
 
 /** The skaters who tilted the ice, described by what they did, and who had a hard night. */
 function driverStory(game, { The, the, W, L, say, nick }) {
+  const id = game.id ?? '';
+  const pick = (salt, xs) => pickOne(id, salt, xs);
   const share = (p) => {
     const o = p.onIce;
     if (!o) return null;
@@ -319,34 +350,72 @@ function driverStory(game, { The, the, W, L, say, nick }) {
     const a = o.ca - (o.pkCa ?? 0) - (o.pullCa ?? 0);
     return f + a >= 8 ? f / (f + a) : null;
   };
-  // What the player did, as a phrase that follows "by" or a name.
-  const did = (p) => {
+  // What the player did, as past-tense phrases that follow the name.
+  const taken = new Set();
+  const did = (p, salt) => {
+    // No two players are described in the same words.
+    const fresh = (key, xs) => {
+      let n = Math.floor(seeded(id, key) * xs.length);
+      for (let t = 0; t < xs.length && taken.has(`${key.replace(/[abc]$/, '')}${n}`); t++) n = (n + 1) % xs.length;
+      taken.add(`${key.replace(/[abc]$/, '')}${n}`);
+      return xs[n];
+    };
     const bits = [];
-    if (p.sog >= 4) bits.push({ ing: `putting ${numWord(p.sog)} shots on goal`, ed: `put ${numWord(p.sog)} shots on goal` });
-    else if (p.attempts >= 5) bits.push({ ing: `firing ${numWord(p.attempts)} shot attempts`, ed: `fired ${numWord(p.attempts)} shot attempts` });
-    if (p.homePlate >= 3) bits.push({ ing: 'getting to the front of the net again and again', ed: 'kept getting to the front of the net' });
-    if (p.penaltiesDrawn) bits.push(p.penaltiesDrawn > 1 ? { ing: `drawing ${numWord(p.penaltiesDrawn)} penalties`, ed: `drew ${numWord(p.penaltiesDrawn)} penalties` } : { ing: 'drawing a penalty', ed: 'drew a penalty' });
+    const n = numWord(p.sog);
+    if (p.sog >= 4) bits.push(fresh(`sog${salt}`, [`put ${n} shots on goal`, `tested the goalie ${n} times`, `fired ${n} pucks on net`, `finished with ${n} shots`, `led the charge with ${n} shots`, `peppered the net ${n} times`, `got ${n} shots through`, `never stopped shooting, getting ${n} on target`]));
+    else if (p.attempts >= 5) bits.push(fresh(`att${salt}`, [`threw ${numWord(p.attempts)} pucks toward the net`, `let fly ${numWord(p.attempts)} times`, `kept shooting all night`]));
+    if (p.homePlate >= 3) bits.push(fresh(`net${salt}`, ['kept getting to the front of the net', 'made a living around the crease', 'found soft ice in the slot', 'kept going to the dirty areas', 'was a nuisance in tight', 'would not leave the goalie alone', 'kept finding room in front', 'did plenty of damage from close range', 'set up shop near the net', 'got the best looks from in close']));
+    if (p.penaltiesDrawn) {
+      const c = p.penaltiesDrawn > 1 ? `${numWord(p.penaltiesDrawn)} penalties` : 'a penalty';
+      bits.push(fresh(`pen${salt}`, [`drew ${c}`, `forced defenders into ${c}`, `earned ${c}`]));
+    }
     return bits.slice(0, 2);
   };
   const out = [];
-  for (const s of [W, L]) {
-    const [a, b] = skatersOf(game, s).filter((p) => p.momentum > 0).sort((x, y) => y.momentum - x.momentum);
-    if (!a) continue;
+  const top = (s) => skatersOf(game, s).filter((p) => p.momentum > 0).sort((x, y) => y.momentum - x.momentum);
+  const [a, b] = top(W);
+  if (a) {
     const name = say(a.id, a.fullName);
-    const d = did(a);
-    const how = d.length ? `, ${list(d.map((x) => x.ing))}` : '';
-    const lines = [s === W
-      ? `${name} was at the heart of ${poss(the(s))} night${how}.`
-      : `${The(s)} had their best moments with ${name}, who kept pushing${how ? ` by ${list(d.map((x) => x.ing))}` : ''}.`];
-    if ((share(a) ?? 0) >= 0.6) lines.push(`Play seemed to move up ice every time ${say(a.id, a.fullName)} came over the boards.`);
-    if (b) {
-      const bd = did(b);
-      const second = say(b.id, b.fullName);
-      lines.push(bd.length ? `${second} was right there too: ${say(b.id, b.fullName)} ${list(bd.map((x) => x.ed))}.` : `${second} gave them a lift as well.`);
+    const d = did(a, 'a');
+    const then = d.length ? ` ${name.split(' ').at(-1)} ${list(d)}.` : '';
+    const T = the(W);
+    const line = pick('lead', [
+      `${name} was the engine for ${T}.${then}`,
+      `So much of what ${T} did well ran through ${name}.${then}`,
+      d.length ? `${name} ${list(d)}, and was the one setting the tone for ${T}.` : `${name} set the tone for ${T}.`,
+      d.length ? `Nobody did more to drive ${T} than ${name}, who ${list(d)}.` : `Nobody did more to drive ${T} than ${name}.`,
+      d.length ? `For ${T}, it was ${name} leading the charge: the winger or centre ${list(d)}.`.replace('the winger or centre ', `${name.split(' ').at(-1)} `) : `For ${T}, ${name} led the charge.`,
+      `${name} had a big say in this one.${then}`,
+    ]);
+    const tilt = (share(a) ?? 0) >= 0.6 ? ` ${pick('tilt', [`The puck was usually heading the right way during those shifts.`, `${cap(T)} did their best work with that line out.`, `Those shifts were mostly played in the other end.`, ''])}` : '';
+    let second = '';
+    if (b && did(b, 'b').length) {
+      const bn = say(b.id, b.fullName);
+      const bd = list(did(b, 'b'));
+      second = ` ${pick('second', [`${bn} helped plenty and ${bd}.`, `There was support from ${bn}, who ${bd}.`, `${bn} ${bd} as well.`, `So did ${bn} make an impression: the numbers show ${bn.split(' ').at(-1)} ${bd}.`.replace(/^So did .*?numbers show /, ''), `Do not overlook ${bn}, who ${bd}.`])}`;
     }
-    out.push(lines.join(' '));
+    out.push(`${line}${tilt}${second}`);
   }
-  const hard = [W, L].flatMap((s) => skatersOf(game, s).map((p) => ({ p, s, v: share(p) }))).filter((x) => x.v != null && x.v <= 0.35).sort((x, y) => x.v - y.v)[0];
-  if (hard && out.length) out.push(`${say(hard.p.id, hard.p.fullName)}, on the other hand, spent most of the night defending as the ${nick(other(hard.s))} kept coming.`);
+  const [c] = top(L);
+  if (c) {
+    const name = say(c.id, c.fullName);
+    const d = did(c, 'c');
+    const who = d.length ? `, who ${list(d)}` : '';
+    out.push(pick('lose', [
+      `${cap(the(L))} got a strong night from ${name}${who}.`,
+      `If ${the(L)} had a bright spot, it was ${name}${who}.`,
+      `${name} did what could be done for ${the(L)}${d.length ? ` and ${list(d)}` : ''}.`,
+      `It was not for lack of effort from ${name}${who}.`,
+      `${name} kept ${the(L)} hanging around${d.length ? `: ${name.split(' ').at(-1)} ${list(d)}` : ''}.`,
+      `On the other bench, ${name} stood out${d.length ? `: ${name.split(' ').at(-1)} ${list(d)}` : ''}.`,
+    ]));
+  }
+  // Only a truly lopsided night is worth a line.
+  const hard = [W, L].flatMap((s) => skatersOf(game, s).map((p) => ({ p, s, v: share(p) }))).filter((x) => x.v != null && x.v <= 0.28).sort((x, y) => x.v - y.v)[0];
+  if (hard && out.length) {
+    const h = say(hard.p.id, hard.p.fullName);
+    const them = the(other(hard.s));
+    out.push(pick('hard', [`${h} had a rough go, pinned back for much of the night.`, `It was a night to forget for ${h}, whose shifts mostly belonged to ${them}.`, `${h} rarely got to play offence.`, `${cap(them)} did a lot of damage to the shifts ${h} was on.`]));
+  }
   return out;
 }
