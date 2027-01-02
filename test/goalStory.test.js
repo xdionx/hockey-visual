@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { shotSpot, readSprite, goalSentence } from '../src/goalStory.js';
+import { spin } from '../src/gameStory.js';
 
 test('shot spots are named from the shooter’s side', () => {
   assert.equal(shotSpot({ team: 'home', x: 70, y: 0 }), 'the slot');
@@ -27,12 +28,12 @@ test('the sprite shows a feed from behind the net and a quick release', () => {
 test('a goal is described without tracking too', () => {
   const g = { period: '1', time: '4:00', team: 'AAA', scorer: { id: 22, fullName: 'Sam Scorer' }, assists: [{ id: 11, fullName: 'Pat Passer' }], tags: [], shotType: 'wrist' };
   const game = { id: 1, shots: [{ team: 'home', kind: 'goal', period: '1', time: '4:00', elapsed: 240, shooterId: 22, x: 70, y: 0, shotType: 'wrist' }] };
-  const t = goalSentence(game, g, null, { result: { kind: 'open', team: 'the Ducks' }, nameOf: () => null });
+  const t = spin(goalSentence(game, g, null, { result: { kind: 'open', team: 'the Ducks' }, nameOf: () => null }), 1);
   assert.match(t, /Sam Scorer/);
-  assert.match(t, /from the slot/);
+  assert.match(t, /slot|prime ice|dead centre|middle of the ice|between the circles/);
   assert.doesNotMatch(t, /wrist shot/);
   assert.match(t, /Passer/);
-  assert.doesNotMatch(t, /undefined|null|NaN/);
+  assert.doesNotMatch(t, /undefined|null|NaN|[{}|]/);
 });
 
 test('goals in one game are not worded the same way', () => {

@@ -17,29 +17,67 @@ const last = (n) => String(n ?? '').trim().split(/\s+/).slice(1).join(' ') || St
 // The wrist shot is most goals, so its lines leave the shot type out.
 const FINISH = {
   wrist: [
-    (k, at) => `beat ${k}${at}`,
-    (k, at) => `picked a spot${at}`,
-    (k, at) => `fired one past ${k}${at}`,
-    (k, at) => `found the net${at}`,
-    (k, at) => `let one go${at} that ${k} could not stop`,
-    (k, at) => `slipped one by ${k}${at}`,
-    (k, at) => `made no mistake${at}`,
-    (k, at) => `scored${at}`,
-  ],
+    (k, at) => `{beat|got the better of|solved|got one past} ${k}${at}`,
+    (k, at) => `{picked a spot|found a gap|found room|found an opening}${at}`,
+    (k, at) => `{fired|sent|drove|zipped} {one|the puck|a shot} past ${k}${at}`,
+    (k, at) => `{found the net|found the twine|lit the lamp|hit the target}${at}`,
+    (k, at) => `{let one go|let fly|unloaded|released a shot}${at} that ${k} {could not stop|had no answer for|never got a handle on|could only wave at}`,
+    (k, at) => `{slipped|squeezed|sneaked|tucked} {one|the puck|a shot} {by|past} ${k}${at}`,
+    (k, at) => `{made no mistake|did not miss|converted|delivered}${at}`,
+    (k, at) => `{scored|struck|connected|cashed in}${at}`,
+    (k, at) => `{put|steered|placed} it {beyond|out of reach of|where it could not be touched by} ${k}${at}`,
+    (k, at) => `{left|had} ${k} {looking back into the net|fishing the puck out|beaten|frozen} after {a shot|a clean look|a strike}${at}`,
+    (k, at) => `{took aim|squared up|looked up}${at} and {did the rest|beat ${k}|found the mesh}`,
+    (k, at) => `{wasted|squandered} {none of|nothing from} the {chance|opportunity|opening}${at}`,
+],
   snap: [
-    (k, at) => `snapped one past ${k}${at}`, (k, at) => `beat ${k} with a quick release${at}`, (k, at) => `snapped it home${at}`,
-    (k, at) => `whipped a snap shot in${at}`, (k, at) => `got it off before ${k} was set${at}`, (k, at) => `ripped one by ${k}${at}`,
-    (k, at) => `had a snap shot sneak past ${k}${at}`, (k, at) => `caught ${k} with a snapper${at}`,
-  ],
-  slap: [(k, at) => `hammered a slap shot in${at}`, (k, at) => `wound up${at} and blasted it past ${k}`],
-  backhand: [(k, at) => `beat ${k} on the backhand${at}`, (k, at) => `lifted in a backhand${at}`],
-  'tip-in': [(k, at) => `tipped one past ${k}${at}`, (k, at) => `got a stick on the puck${at} and steered it in`],
-  deflected: [(k, at) => `deflected one past ${k}${at}`, (k, at) => `redirected the puck in${at}`],
-  'wrap-around': [() => 'came around the net and tucked it in', (k) => `beat ${k} to the post on a wraparound`],
-  poke: [(k, at) => `poked a loose puck home${at}`, (k, at) => `jabbed it past ${k}${at}`],
-  bat: [(k, at) => `batted it out of the air and in${at}`],
-  'between-legs': [(k, at) => `pulled off a between-the-legs finish${at}`],
-  cradle: [(k, at) => `scooped it in lacrosse style${at}`],
+    (k, at) => `{snapped|flicked|whipped} {one|the puck|a shot} {past|by} ${k}${at}`,
+    (k, at) => `{beat|fooled|surprised} ${k} with {a quick release|a fast release|a sudden snap}${at}`,
+    (k, at) => `{snapped|whipped|zipped} it {home|in|into the net}${at}`,
+    (k, at) => `{whipped|snapped|flung} a {snap shot|quick shot|sharp shot} in${at}`,
+    (k, at) => `{got it off|let it go|had it gone} before ${k} {was set|could square up|had moved|could react}${at}`,
+    (k, at) => `{ripped|rifled|zipped} one {by|past|through} ${k}${at}`,
+    (k, at) => `had a {snap shot|quick one|quick release} {sneak|slip|skip} past ${k}${at}`,
+    (k, at) => `{caught ${k} with|stung ${k} with|got ${k} with} {a snapper|a quick flick|a fast one}${at}`,
+],
+  slap: [
+    (k, at) => `{hammered|crushed|pounded|blasted} a {slap shot|slapper|big drive} {in|home}${at}`,
+    (k, at) => `{wound up|leaned into one|loaded up|stepped into it}${at} and {blasted|drilled|thundered} it past ${k}`,
+    (k, at) => `{teed it up|let the big one go|swung hard}${at}, {too heavy|too fast|too much} for ${k}`,
+    (k, at) => `sent a {rocket|missile|bomb} {past|by|through} ${k}${at}`,
+],
+  backhand: [
+    (k, at) => `{beat|fooled|got past} ${k} {on|with} the backhand${at}`,
+    (k, at) => `{lifted|roofed|flipped|scooped} {in a backhand|a backhander home}${at}`,
+    (k, at) => `{went to|switched to|turned to} the backhand and {slid it past|put it by|tucked it behind} ${k}${at}`,
+],
+  'tip-in': [
+    (k, at) => `{tipped|redirected|nudged} {one|the puck|a shot} past ${k}${at}`,
+    (k, at) => `{got a stick on|got a blade on|touched} the puck${at} and {steered|guided|directed} it in`,
+    (k, at) => `{changed its path|altered its course|got just enough of it}${at} to {beat|fool|wrong-foot} ${k}`,
+],
+  deflected: [
+    (k, at) => `{deflected|tipped|redirected} one past ${k}${at}`,
+    (k, at) => `{redirected|steered|bent} the puck {in|home}${at}`,
+    (k, at) => `{had it glance in|got a piece of it|got a touch}${at}, {wrong-footing|leaving no chance for|leaving nothing for} ${k}`,
+],
+  'wrap-around': [
+    () => '{came|swooped|circled|raced} around the net and {tucked|stuffed|jammed} it in',
+    (k) => `{beat|raced} ${k} to the {post|far post|corner of the crease} on a wraparound`,
+],
+  poke: [
+    (k, at) => `{poked|prodded|shovelled|swatted} a loose puck {home|in}${at}`,
+    (k, at) => `{jabbed|poked|nudged|whacked} it past ${k}${at}`,
+],
+  bat: [
+    (k, at) => `{batted|swatted|knocked} it {out of the air|down from mid-air} and {in|past ${k}}${at}`,
+],
+  'between-legs': [
+    (k, at) => `{pulled off|produced|tried and landed} a between-the-legs {finish|move|goal}${at}`,
+],
+  cradle: [
+    (k, at) => `{scooped it in lacrosse style|pulled the lacrosse move|cradled it up and in}${at}`,
+],
 };
 /** "the right circle", "the slot", "the point" from shot-list coordinates (away shoots left, home right). */
 export function shotSpot(shot) {
@@ -156,24 +194,48 @@ function when(game, g, nth, v) {
   const prev = nth > 0 ? game.scoring[nth - 1] : null;
   const t = secondsIn(g.time);
   const gap = prev && prev.period === g.period ? t - secondsIn(prev.time) : null;
-  if (gap != null && gap <= 45) return v([`Just ${gap} seconds later,`, `Only ${gap} seconds after that,`, `${gap} seconds later,`, `The reply, if you can call ${gap} seconds a wait, was quick:`], 'quick');
-  if (gap != null && gap <= 100) return v(['About a minute later,', 'Barely a minute later,', 'Before the crowd had settled,', 'Moments later,', 'It did not take long for more:'], 'soon');
-  if (!/^\d$/.test(String(g.period))) return v([`Just ${g.time} into overtime,`, `${g.time} into the extra session,`, `With ${g.time} gone in overtime,`], 'ot');
-  if (t <= 120) return v(['Right out of the gate,', 'Early in the period,', 'Before the period was two minutes old,', 'Fresh off the faceoff,'], 'early');
-  if (t >= 1140) return v(['In the final minute of the period,', 'Just before the horn,', 'With seconds running out in the period,'], 'last');
-  if (t >= 900) return v(['Late in the period,', 'With the period winding down,', 'Down the stretch of the period,', `At ${g.time},`, ''], 'late');
-  if (t >= 420 && t <= 780) return v(['Midway through,', 'Around the halfway point,', 'Near the middle of the period,', `At ${g.time},`, ''], 'mid');
-  return v([`At ${g.time},`, `${g.time} into the period,`, '', ''], 'other');
+  if (gap != null && gap <= 45) return v([
+`{Just|Only|A mere} ${gap} seconds later,`, `{Only|Just} ${gap} seconds after that,`, `${gap} seconds {later|on|afterwards},`, `{The reply|The answer|The response}, if you can call ${gap} seconds a wait, was {quick|swift|immediate}:`, `With {barely|hardly|scarcely} ${gap} seconds gone since the last one,`, `The {horn|crowd|building} had {barely|hardly|only just} {settled|quieted|calmed}, and {just|only} ${gap} seconds later`
+], 'quick');
+  if (gap != null && gap <= 100) return v([
+'{About|Roughly|Just over} a minute later,', '{Barely|Hardly|Scarcely} a minute {later|on|afterwards},', 'Before the {crowd|building} had {settled|sat back down|caught its breath},', '{Moments|Shortly|Not long} {later|after},', 'It did not take long for {more|another|the next one}:', 'The {next|following} {shift|rush} {brought more|paid off too}:', '{Soon|Quickly} {enough|after that},'
+], 'soon');
+  if (!/^\d$/.test(String(g.period))) return v([
+`{Just|Only} ${g.time} into overtime,`, `${g.time} into the {extra session|extra period|overtime frame},`, `With ${g.time} {gone|played|run off} in overtime,`, `At ${g.time} of {overtime|the extra period|the bonus session},`, `{The extra period|Overtime} had {run|gone} ${g.time},`
+], 'ot');
+  if (t <= 120) return v([
+'{Right out of the gate|Straight from the opening draw|Almost at once},', '{Early|Very early} in the {period|frame},', 'Before the period was two minutes old,', '{Fresh|Straight} off the {faceoff|opening draw},', 'With the {ice still fresh|period barely under way|clock hardly moving},', 'It took {hardly any|very little|no} time:', '{Wasting|Losing} no time,', 'In the {opening|first} {couple of minutes|moments},'
+], 'early');
+  if (t >= 1140) return v([
+'In the {final|last|dying} minute of the period,', '{Just|Right} before the {horn|buzzer},', 'With {seconds|moments} {running out|left|to spare} in the period,', 'As the period {wound down|ran out|drew to a close},', 'With the clock {almost|nearly} {out|at zero},', '{Beating|Racing} the {horn|buzzer},'
+], 'last');
+  if (t >= 900) return v([
+'{Late|Deep} in the {period|frame},', 'With the period {winding down|getting short|running down},', '{Down|Into} the stretch of the period,', `At ${g.time},`, '', '{Late on|Later on},', 'With {under|less than} five minutes left in the period,', '{Approaching|Nearing} the {break|end of the period},', 'As the period {wore on|moved along},'
+], 'late');
+  if (t >= 420 && t <= 780) return v([
+'{Midway|Halfway} through,', '{Around|Near|Right about} the {halfway|midway} {point|mark},', '{Near|Around} the middle of the {period|frame},', `At ${g.time},`, '', 'With the period {half gone|at its midpoint},', '{Smack|Right} in the middle of the period,'
+], 'mid');
+  return v([`At ${g.time},`, `${g.time} into the {period|frame},`, '', '', `With ${g.time} {gone|played|off the clock},`, `At the ${g.time} mark,`], 'other');
 }
 
 /** What the goal did to the score, worded to follow the finish. score: "2-1"; team: "the Wild"; by: goals still behind. */
 function after({ kind, score, team, by }, v) {
   const lists = {
-    open: [' to open the scoring', ` to get ${team} on the board`, ' for the first goal of the night', `, and ${team} had the early edge`, ' to break the ice', ''],
-    tie: [` to tie it ${score}`, ` to pull even at ${score}`, `, and it was ${score}`, ` to level things`, `, knotting it at ${score}`],
-    ahead: [` to put ${team} ahead ${score}`, ` for a ${score} lead`, `, and ${team} were in front`, ` to tip the game ${team}’ way`, `, making it ${score} for ${team}`],
-    extend: [` to make it ${score}`, `, stretching the lead to ${score}`, `, and it was ${score}`, ` for a ${score} cushion`, ''],
-    cut: [` to pull ${team} back within ${by}`, ` to cut the gap to ${by}`, `, giving ${team} some life`, `, and ${team} were only ${by} back`],
+    open: [
+' to {open the scoring|get things started|start the scoring}', ` to {get ${team} on the board|put ${team} in front|give ${team} the first goal}`, ' for the {first goal|opening goal} of the {night|game|contest}', `, and ${team} had the {early edge|first word|early jump}`, ' to {break the ice|break the deadlock|end the stalemate}', '', `, {handing|giving} ${team} a 1-0 lead`, ' to draw first blood'
+],
+    tie: [
+` to {tie it|even it|square it} ${score}`, ` to {pull even|draw level|get back even} at ${score}`, `, and it was {${score}|all square|tied again}`, ` to {level things|even things up|wipe out the deficit}`, `, {knotting|squaring|tying} it at ${score}`, `, {erasing|wiping out} the {deficit|lead}`, `, and {the game|it} was {up for grabs|anyone’s again|back to even}`
+],
+    ahead: [
+` to {put|send|move} ${team} {ahead|in front} ${score}`, ` for a ${score} {lead|edge|advantage}`, `, and ${team} were {in front|ahead|on top}`, ` to {tip|swing|turn} the game ${team}’ way`, `, making it ${score} for ${team}`, `, {handing|giving} ${team} the {lead|advantage|upper hand}`, `, which put ${team} {up|ahead} ${score}`
+],
+    extend: [
+` to {make it|push it to|run it to} ${score}`, `, {stretching|extending|padding} the lead to ${score}`, `, and it was ${score}`, ` for a ${score} {cushion|lead|advantage}`, '', `, {widening|opening up} the {gap|margin}`, `, {adding to|building on} the {lead|advantage}`, `, and the scoreboard read ${score}`
+],
+    cut: [
+` to {pull|bring|drag} ${team} {back within|to within} ${by}`, ` to {cut|trim|slice} the {gap|deficit} to ${by}`, `, giving ${team} {some life|a pulse|fresh hope}`, `, and ${team} were only ${by} back`, `, {keeping|leaving} ${team} {in it|within reach|in the hunt}`, ` to {get one back|stop the slide|answer for ${team}}`
+],
   };
   return kind ? v(lists[kind], `after-${kind}`).replace(`${team}’ way`, `${poss(team)} way`) : '';
 }
@@ -195,49 +257,77 @@ export function goalSentence(game, g, data, { result, nameOf, say = (id, name) =
   const strength = g.tags?.includes('PPG') ? ' on the power play' : g.tags?.includes('SHG') ? ' while shorthanded' : '';
   const end = result ? after(result, v) : '';
 
-  if (inNet(g)) return `${opener} ${who} ${v(['hit the empty net', 'added one into the empty cage', 'scored with the goalie pulled', 'cashed the empty-netter'], 'en')}${strength}${end}.`;
+  if (inNet(g)) return `${opener} ${who} ${v(['{hit|found|filled} the empty {net|cage}', '{added|dropped|slid} one into the {empty cage|vacant net|open net}', 'scored with the {goalie pulled|net empty|other goalie on the bench}', '{cashed|banked|collected} the empty-netter', '{sealed|iced|settled} it with an empty-net goal'], 'en')}${strength}${end}.`;
 
   let spot = shotSpot(shot);
   const angle = /^a sharp angle on the (left|right) side$/.exec(spot ?? '');
-  if (angle) spot = v([spot, `a tight angle on the ${angle[1]}`, `down low on the ${angle[1]} side`, `near the ${angle[1]} goal line`], 'angle');
-  else if (spot === 'the slot') spot = v(['the slot', 'the slot', 'the middle of the ice', 'between the circles'], 'slot');
-  else if (spot === 'the top of the crease') spot = v(['the top of the crease', 'right on the doorstep', 'in tight'], 'crease');
-  const at = !spot ? '' : /^(right on|in tight|down low|near)/.test(spot) ? ` ${spot}` : ` from ${spot}`;
+  if (angle) spot = v([spot, `a {tight|tough|narrow} angle on the ${angle[1]}`, `down low on the ${angle[1]} side`, `near the ${angle[1]} goal line`], 'angle');
+  else if (spot === 'the slot') spot = v(['the slot', '{prime ice|the heart of the slot|dead centre}', 'the middle of the ice', 'between the circles'], 'slot');
+  else if (spot === 'the top of the crease') spot = v(['the top of the crease', 'right on the doorstep', 'in tight', 'in close'], 'crease');
+  const at = !spot ? '' : /^(right on|in tight|in close|down low|near)/.test(spot) ? ` ${spot}` : ` from ${spot}`;
   const type = g.shotType ?? shot?.shotType ?? 'wrist';
   const keeperFull = nameOf(shot?.goalieId);
-  const keeper = '{keeper}';
+  const keeper = '~K~';
   const reb = reboundFrom(game, shot);
   const rebName = reb && reb.shooterId !== g.scorer.id ? nameOf(reb.shooterId) : null;
   const did = rebName
-    ? `pounced on the rebound of ${poss(say(reb.shooterId, rebName))} shot${at}`
+    ? v([`{pounced on|jumped on|snapped up} the rebound of ${poss(say(reb.shooterId, rebName))} shot${at}`,
+      `{cleaned up|finished off|buried} the {loose puck|leftovers} after ${poss(say(reb.shooterId, rebName))} {try|attempt|shot}${at}`,
+      `{followed up|got to the scraps of} ${poss(say(reb.shooterId, rebName))} {shot|drive}${at} and {scored|knocked it in}`], 'reb')
     : v(FINISH[type] ?? FINISH.wrist, type)(keeper, at)
       // Named only when the line uses it, so the full name lands on the first mention.
-      .replace(keeper, () => (keeperFull ? say(shot.goalieId, keeperFull) : 'the goalie'));
+      .replaceAll(keeper, () => (keeperFull ? say(shot.goalieId, keeperFull) : 'the goalie'));
   const screener = s?.screen && nameOf(s.screen) ? say(s.screen, nameOf(s.screen)) : null;
-  const screen = screener ? v([`, with ${screener} screening the goalie`, `, through a ${screener} screen`, `, while ${screener} blocked the view`, `, with ${screener} planted at the crease`], 'screen') : '';
+  const screen = screener ? v([
+`, with ${screener} {screening the goalie|in the goalie’s eyes|taking away the view}`, `, through a ${screener} screen`, `, while ${screener} {blocked|took away} the {view|sightline}`, `, with ${screener} {planted|parked|stationed} {at the crease|in front}`, `, as ${screener} {provided the traffic|got in the way of the goalie’s look}`
+], 'screen') : '';
 
   const pass = helper && {
-    behind: v([`${helper} found ${who} from behind the net`, `${helper} centred it from behind the goal to ${who}`, `${helper} worked it out from behind the net to ${who}`], 'behind'),
-    cross: v([`${helper} threaded a pass across the ice to ${who}`, `${helper} went cross-ice to ${who}`, `${helper} swung it over to ${who}`, `${helper} hit ${who} on the far side`], 'cross'),
-    stretch: v([`${helper} sent a long pass ahead to ${who}`, `${helper} sprang ${who}`, `${helper} hit ${who} in stride up the ice`], 'stretch'),
-    point: v([`${helper} slid the puck down from up high to ${who}`, `${helper} dished from the blue line to ${who}`, `${helper} fed it down low to ${who}`], 'point'),
+    behind: v([
+`${helper} {found|picked out|located} ${who} from behind the net`, `${helper} {centred|fed|sent} it from behind the goal to ${who}`, `${helper} {worked|moved|slipped} it out from behind the net to ${who}`, `from behind the net, ${helper} {set the table for|served one up to|spotted} ${who}`
+], 'behind'),
+    cross: v([
+`${helper} {threaded|zipped|slid} a pass across the ice to ${who}`, `${helper} {went|fired it|looked} cross-ice to ${who}`, `${helper} {swung|switched|shipped} it over to ${who}`, `${helper} {hit|found|picked out} ${who} on the far side`, `${helper} sent it {across the grain|through the middle of the zone} to ${who}`
+], 'cross'),
+    stretch: v([
+`${helper} {sent|launched|fired} a long pass {ahead to|up to} ${who}`, `${helper} {sprang|released|freed} ${who}`, `${helper} {hit|caught|found} ${who} in stride up the ice`, `${helper} {flipped|moved} the puck {a long way|well up the ice} to ${who}`
+], 'stretch'),
+    point: v([
+`${helper} {slid|moved|worked} the puck down from up high to ${who}`, `${helper} {dished|passed} from the blue line to ${who}`, `${helper} {fed|dropped} it down low to ${who}`, `${helper} {spotted|found} ${who} {from|with a pass from} the point`
+], 'point'),
   }[s?.pass];
-  const odd = s?.odd && s.odd !== 'breakaway' ? v([`on a ${s.odd} rush`, `on a ${s.odd} break`, `with numbers, ${s.odd},`, `off a ${s.odd}`], 'odd') : null;
-  const rush = s?.odd === 'breakaway' ? 'on a breakaway' : odd ?? (s?.rush ? v(['off the rush', 'in transition', 'on the counter', 'coming the other way'], 'rush') : null);
+  const odd = s?.odd && s.odd !== 'breakaway' ? v([
+`on a ${s.odd} {rush|break|chance}`, `with numbers, ${s.odd},`, `off a ${s.odd} {rush|break}`, `{skating|attacking} ${s.odd}`
+], 'odd') : null;
+  const rush = s?.odd === 'breakaway' ? 'on a breakaway' : odd ?? (s?.rush ? v([
+'{off|on} the rush', 'in transition', 'on the {counter|counterattack}', 'coming {the other way|back the other way}', 'on a quick {break|turnaround}', 'with {speed through the neutral zone|pace off the transition}'
+], 'rush') : null);
 
   if (pass) {
     const lead = [opener, odd && s.pass !== 'stretch' ? `${odd.replace(/,$/, '')},` : '', pass].filter(Boolean).join(' ');
-    const then = s.quick && nth % 2 === 0 ? v([', who wasted no time and', ', who quickly', ', and in one motion the shooter', ', who did not wait and'], 'then') : v([', who', ', who then', ', and the finisher'], 'then2');
-    return cap(`${lead}${then.replace('the shooter', last(who)).replace('the finisher', last(who))} ${did}${strength}${end}${screen}.`);
+    const then = s.quick && nth % 2 === 0 ? v([
+', who {wasted no time|did not hesitate|needed no second look} and', ', who {quickly|instantly|immediately}', ', and in one motion the shooter', ', who {did not wait|did not dust it off} and'
+], 'then') : v([
+', who', ', who then', ', and the finisher', ', who {promptly|duly}', ', and from there the shooter'
+], 'then2');
+    return cap(`${lead}${then.replace('the shooter', last(who)).replace('the finisher', last(who)).replace('the shooter', last(who))} ${did}${strength}${end}${screen}.`);
   }
   if (rush) {
-    const feed = helper && !(rebName && reb.shooterId === a1.id) ? v([`, set up by ${helper},`, `, with help from ${helper},`, `, taking ${poss(helper)} pass,`], 'rfeed') : '';
+    const feed = helper && !(rebName && reb.shooterId === a1.id) ? v([
+`, {set up|teed up} by ${helper},`, `, with {help|an assist} from ${helper},`, `, {taking|collecting|accepting} ${poss(helper)} {pass|feed},`, `, on a {pass|dish|feed} from ${helper},`, `, after ${helper} {moved it ahead|made the play},`
+], 'rfeed') : '';
     return cap((s.odd === 'breakaway'
-      ? [opener, `${who} ${v(['broke away alone', 'got in all alone', 'slipped behind everyone', 'was gone on a breakaway'], 'away')}${feed} and ${did}${end}.`]
+      ? [opener, `${who} ${v([
+'{broke away alone|broke in all alone}', 'got in all alone', '{slipped|got} behind everyone', 'was {gone|off} on a breakaway', 'found {nothing but open ice|a clear path to the net}'
+], 'away')}${feed} and ${did}${end}.`]
       : [opener, `${who}${feed} ${did}${strength} ${rush.replace(/,$/, '')}${end}${screen}.`]).filter(Boolean).join(' '));
   }
-  const grind = s?.zoneSecs ? v(['after a long shift of pressure,', 'with the defence hemmed in,', 'after the puck would not leave the zone,'], 'grind') : '';
-  const feed = helper && !(rebName && reb.shooterId === a1.id) ? v([`took a pass from ${helper} and `, '', `worked off ${helper} and `, '', `collected ${poss(helper)} feed and `], 'feed') : '';
-  const credit = helper && !feed && !(rebName && reb.shooterId === a1.id) ? v([` ${helper} set it up.`, ` ${helper} made the pass.`, ` The helper went to ${helper}.`, ` It started with ${helper}.`, ` ${helper} did the setup work.`, ''], 'credit') : '';
+  const grind = s?.zoneSecs ? v([
+'after a {long|sustained|heavy} shift of pressure,', 'with the defence {hemmed in|pinned|stuck},', 'after the puck would not leave the zone,', 'after {wearing down|tiring out} the defence,', 'at the end of a long {siege|spell of pressure},'
+], 'grind') : '';
+  const feed = helper && !(rebName && reb.shooterId === a1.id) ? v([`{took|accepted} a pass from ${helper} and `, '', `{worked|played} off ${helper} and `, '', `{collected|gathered|corralled} ${poss(helper)} {feed|pass|dish} and `], 'feed') : '';
+  const credit = helper && !feed && !(rebName && reb.shooterId === a1.id) ? v([
+` ${helper} {set it up|laid it on|provided the pass}.`, ` ${helper} {made|delivered|supplied} the {pass|feed}.`, ` The {helper|assist} went to ${helper}.`, ` It {started|began} with ${helper}.`, ` ${helper} did the {setup|spade} work.`, ` Credit ${helper} with the {setup|assist|playmaking}.`, ` ${helper} {had a hand in|helped build} that one.`, ''
+], 'credit') : '';
   return `${cap([opener, grind, who].filter(Boolean).join(' '))} ${feed}${did}${strength}${end}${screen}.${credit}`;
 }
