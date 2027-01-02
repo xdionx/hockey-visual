@@ -17,7 +17,7 @@ function cardsHtml(title, cards) {
  * "cards" are made here.
  */
 export function storyColumns(story, { articleTitle, cardsTitle, cardsTab = cardsTitle, extra = [] }) {
-  const article = `<section class="b-card gs-art" data-panel-group="gs" data-panel="story"><h2>${esc(articleTitle)}</h2>${story.paragraphs.map((p) => `<p>${esc(p)}</p>`).join('')}</section>`;
+  const article = `<section class="b-card gs-art" data-panel-group="gs" data-panel="story"><h2>${esc(articleTitle)}</h2>${story.paragraphs.map((p) => `<p>${esc(p)}</p>`).join('')}${(story.keys ?? []).map((k) => `<h3>${esc(k.title)}</h3><ul>${k.items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>`).join('')}</section>`;
   const cards = `<aside class="b-card gs-cards" data-panel-group="gs" data-panel="cards" hidden>${cardsHtml(cardsTitle, story.cards)}</aside>`;
   const tabs = [['story', articleTitle], ['cards', cardsTab], ...extra.map((e) => [e.id, e.tab])];
   const panels = extra.map((e) => `<div class="gs-extra" data-panel-group="gs" data-panel="${esc(e.id)}" hidden>${e.html}</div>`).join('');

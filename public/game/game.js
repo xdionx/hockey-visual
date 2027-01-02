@@ -15,7 +15,7 @@ import { tierVsSeason } from '../src/impact.js';
 import { getData, getStatic, LIVE_REFRESH_MS, later, cancelLater } from '../data.js';
 import { predictGame } from '../src/predict.js';
 import { notablePlayers, missingTop } from '../src/lineupAlert.js';
-import { teamTable, lastTable, goalieLine, teamGoalies, teamSkaters, playersToWatch, goalieToWatch, lastResults, seasonSeries } from '../src/matchup.js';
+import { teamTable, lastTable, recentForm, goalieLine, teamGoalies, teamSkaters, playersToWatch, goalieToWatch, lastResults, seasonSeries } from '../src/matchup.js';
 import { formsFor } from '../src/hotHand.js';
 import { noVigAway, BOOK_NAMES } from '../src/odds.js';
 import { lineView } from '../src/spread.js';
@@ -271,6 +271,7 @@ function withPregame(g, info) {
     return {
       m: table.get(ab) ?? null,
       l: last10?.get(ab) ?? null,
+      recent: recentForm(seasonTotal, ab, n),
       watch: forms ? playersToWatch(seasonTotal, seasonRecent, ab, rate, forms) : null,
       goalieWatch: forms && starter ? goalieToWatch(seasonRecent, starter, forms) : null,
       starter: starter && { ...starter, replaced, confirmed: Boolean(confirmedId) },
