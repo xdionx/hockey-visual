@@ -3,7 +3,7 @@
 // second, 12 units a foot, x 0..2400, goal lines at 132 and 2268, puck under key "1"). Only says what
 // the positions clearly show; anything doubtful is left out. Pure (no DOM, no fetching).
 import { lineCrossing } from './shotSpeed.js';
-import { pickOne } from './gameStory.js';
+import { seeded, poss } from './gameStory.js';
 
 const U = 12;
 const MID_Y = 510;
@@ -12,8 +12,31 @@ const BLUE = [900, 1500];
 
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const last = (n) => String(n ?? '').trim().split(/\s+/).slice(1).join(' ') || String(n ?? '');
-const ARTICLE = { wrist: 'a wrist shot', snap: 'a snap shot', slap: 'a slap shot', backhand: 'a backhand', 'tip-in': 'a tip', deflected: 'a deflection', 'wrap-around': 'a wraparound', poke: 'a poke at a loose puck', bat: 'a bat out of the air', 'between-legs': 'a between-the-legs move', cradle: 'a lacrosse-style scoop' };
 
+// Ways to finish a goal, as what the scorer did (they follow the name): (goalie, " from the slot" or "").
+// The wrist shot is most goals, so its lines leave the shot type out.
+const FINISH = {
+  wrist: [
+    (k, at) => `beat ${k}${at}`,
+    (k, at) => `picked a spot${at}`,
+    (k, at) => `fired one past ${k}${at}`,
+    (k, at) => `found the net${at}`,
+    (k, at) => `let one go${at} that ${k} could not stop`,
+    (k, at) => `slipped one by ${k}${at}`,
+    (k, at) => `made no mistake${at}`,
+    (k, at) => `scored${at}`,
+  ],
+  snap: [(k, at) => `snapped one past ${k}${at}`, (k, at) => `beat ${k} with a quick snap shot${at}`, (k, at) => `snapped it home${at}`],
+  slap: [(k, at) => `hammered a slap shot in${at}`, (k, at) => `wound up${at} and blasted it past ${k}`],
+  backhand: [(k, at) => `beat ${k} on the backhand${at}`, (k, at) => `lifted in a backhand${at}`],
+  'tip-in': [(k, at) => `tipped one past ${k}${at}`, (k, at) => `got a stick on the puck${at} and steered it in`],
+  deflected: [(k, at) => `deflected one past ${k}${at}`, (k, at) => `redirected the puck in${at}`],
+  'wrap-around': [() => 'came around the net and tucked it in', (k) => `beat ${k} to the post on a wraparound`],
+  poke: [(k, at) => `poked a loose puck home${at}`, (k, at) => `jabbed it past ${k}${at}`],
+  bat: [(k, at) => `batted it out of the air and in${at}`],
+  'between-legs': [(k, at) => `pulled off a between-the-legs finish${at}`],
+  cradle: [(k, at) => `scooped it in lacrosse style${at}`],
+};
 /** "the right circle", "the slot", "the point" from shot-list coordinates (away shoots left, home right). */
 export function shotSpot(shot) {
   if (!shot || shot.x == null) return null;
@@ -120,54 +143,77 @@ export function readSprite(data, { scorerId, assistId, goalieId } = {}) {
   return out;
 }
 
+const secondsIn = (t) => { const [m, sec] = String(t).split(':').map(Number); return m * 60 + sec; };
+const inNet = (g) => g.tags?.includes('EN');
+
+/** How the moment is placed: soon after the last goal, or where in the period it came. */
+function when(game, g, nth, v) {
+  const prev = nth > 0 ? game.scoring[nth - 1] : null;
+  const t = secondsIn(g.time);
+  const gap = prev && prev.period === g.period ? t - secondsIn(prev.time) : null;
+  if (gap != null && gap <= 45) return `Just ${gap} seconds later,`;
+  if (gap != null && gap <= 100) return v(['About a minute later,', 'Barely a minute later,'], 'soon');
+  if (!/^\d$/.test(String(g.period))) return `Just ${g.time} into overtime,`;
+  if (t <= 120) return v(['Right out of the gate,', 'Early in the period,'], 'early');
+  if (t >= 1140) return 'In the final minute of the period,';
+  if (t >= 900) return v(['Late in the period,', 'With the period winding down,'], 'late');
+  if (t >= 420 && t <= 780) return v(['Midway through,', 'Around the midway mark,'], 'mid');
+  return `At ${g.time},`;
+}
+
 /**
- * One or two sentences about a goal. lead: how it changed the score ("opened the scoring" etc.).
- * nameOf(id) gives a player's full name.
+ * A goal told in one or two sentences. result: what it did to the score, as "to tie it 1-1".
+ * nameOf(id) gives a player's full name; say(id, name) gives the full name the first time and the last name after.
  */
-export function goalSentence(game, g, data, { lead, nameOf }) {
+export function goalSentence(game, g, data, { result, nameOf, say = (id, name) => name }) {
   const shot = goalShot(game, g);
-  const who = g.scorer.fullName;
-  const ln = last(who);
+  // Step through each list by the goal's place in the game, so no wording comes back until the list runs out.
+  const nth = Math.max(0, (game.scoring ?? []).findIndex((x) => x.period === g.period && x.time === g.time && x.scorer?.id === g.scorer?.id));
+  const v = (list, salt = '') => list[(nth + Math.floor(seeded(game.id ?? '', salt) * list.length)) % list.length];
+  const who = say(g.scorer.id, g.scorer.fullName);
   const [a1] = g.assists ?? [];
+  const helper = a1 ? say(a1.id, a1.fullName) : null;
   const s = data ? readSprite(data, { scorerId: g.scorer.id, assistId: a1?.id, goalieId: shot?.goalieId }) : null;
-  const empty = g.tags?.includes('EN');
-  const reb = reboundFrom(game, shot);
+  const opener = when(game, g, nth, v);
+  const strength = g.tags?.includes('PPG') ? ' on the power play' : g.tags?.includes('SHG') ? ' while shorthanded' : '';
+  const end = result ? ` ${result}` : '';
+
+  if (inNet(g)) return `${opener} ${who} ${v(['hit the empty net', 'sealed it into the empty net', 'scored with the goalie pulled'], 'en')}${strength}${end}.`;
+
   const spot = shotSpot(shot);
-  const type = ARTICLE[g.shotType ?? shot?.shotType] ?? 'a shot';
+  const at = spot ? ` from ${spot}` : '';
+  const type = g.shotType ?? shot?.shotType ?? 'wrist';
+  const keeperFull = nameOf(shot?.goalieId);
+  const keeper = '{keeper}';
+  const reb = reboundFrom(game, shot);
+  const rebName = reb && reb.shooterId !== g.scorer.id ? nameOf(reb.shooterId) : null;
+  const did = rebName
+    ? `pounced on the rebound of ${poss(say(reb.shooterId, rebName))} shot${at}`
+    : v(FINISH[type] ?? FINISH.wrist, type)(keeper, at)
+      // Named only when the line uses it, so the full name lands on the first mention.
+      .replace(keeper, () => (keeperFull ? say(shot.goalieId, keeperFull) : 'the goalie'));
+  const screen = s?.screen && nameOf(s.screen) ? `, with ${say(s.screen, nameOf(s.screen))} screening in front` : '';
 
-  const keeper = last(nameOf(shot?.goalieId) ?? '') || 'the goalie';
-  let setup = '';
-  const key = `${g.period}${g.time}`;
-  const v = (list) => pickOne(game.id ?? '', key, list);
-  if (s?.odd === 'breakaway') setup = `${ln} got loose on a breakaway`;
-  else if (s?.odd) setup = v([`It came on a ${s.odd} rush`, `The chance started as a ${s.odd} break`, `They attacked ${s.odd}`]);
-  else if (s?.rush) setup = v(['It came off the rush', 'The play came straight up the ice', 'It was a quick strike in transition']);
-  else if (s?.zoneSecs) setup = `It came after about ${s.zoneSecs} seconds of pressure in the attacking zone`;
-  const feed = a1 && {
-    behind: `${last(a1.fullName)} found ${ln} from behind the net`,
-    cross: `${last(a1.fullName)} sent a pass across the ice to ${ln}`,
-    stretch: `${last(a1.fullName)} sprang ${ln} with a long pass`,
-    point: `${last(a1.fullName)} moved it down from up high to ${ln}`,
+  const pass = helper && {
+    behind: `${helper} found ${who} from behind the net`,
+    cross: `${helper} threaded a pass across the ice to ${who}`,
+    stretch: `${helper} sent a long pass ahead to ${who}`,
+    point: `${helper} slid the puck down from up high to ${who}`,
   }[s?.pass];
+  const rush = s?.odd === 'breakaway' ? 'on a breakaway' : s?.odd ? `on a ${s.odd} rush` : s?.rush ? v(['off the rush', 'in transition', 'on the counterattack'], 'rush') : null;
 
-  const finish = reb && reb.shooterId !== g.scorer.id
-    ? `${ln} was there for the rebound of ${last(nameOf(reb.shooterId) ?? 'a')}’s shot and put it in from ${spot ?? 'in close'}`
-    : /tip|deflect/.test(g.shotType ?? '')
-      ? `${ln} got a stick on it with ${type}${spot ? ` from ${spot}` : ''}`
-      : v([
-        `${ln} beat ${keeper} with ${type}${spot ? ` from ${spot}` : ''}`,
-        `${ln} buried ${type}${spot ? ` from ${spot}` : ''}`,
-        `${ln} found the net with ${type}${spot ? ` from ${spot}` : ''}`,
-        `The finish was ${type}${spot ? ` from ${spot}` : ''}`,
-      ]);
-  const extras = [];
-  if (s?.quick && feed) extras.push('getting it off almost as soon as it arrived');
-  if (s?.screen && nameOf(s.screen)) extras.push(`with ${last(nameOf(s.screen))} parked in front`);
-
-  const strength = g.tags?.includes('PPG') ? ' on the power play' : g.tags?.includes('SHG') ? ' shorthanded' : '';
-  const open = `${who} ${lead}${strength} at ${g.time}.`;
-  if (empty) return `${open} It went into an empty net.`;
-  const build = [setup, feed].filter(Boolean).join(', and ');
-  const credit = !feed && a1 ? v([` ${last(a1.fullName)} set it up.`, ` The pass came from ${last(a1.fullName)}.`, ` ${last(a1.fullName)} had the primary assist.`]) : '';
-  return `${open} ${build ? `${build}. ` : ''}${finish}${extras.length ? `, ${extras.join(', ')}` : ''}.${credit}`;
+  if (pass) {
+    const lead = s.odd && s.pass !== 'stretch' ? `${opener} ${rush}, ${pass}` : `${opener} ${pass}`;
+    return `${lead}, who ${s.quick ? 'wasted no time and ' : ''}${did}${strength}${end}${screen}.`;
+  }
+  if (rush) {
+    const feed = helper ? `, set up by ${helper},` : '';
+    return s.odd === 'breakaway'
+      ? `${opener} ${who} broke away alone${feed} and ${did}${end}.`
+      : `${opener} ${who}${feed} ${did}${strength} ${rush}${end}${screen}.`;
+  }
+  const grind = s?.zoneSecs ? `after a long shift of pressure, ` : '';
+  const feed = helper ? v([`took a pass from ${helper} and `, `took the feed from ${helper} and `, ''], 'feed') : '';
+  const credit = helper && !feed ? ` ${helper} ${v(['set it up', 'made the pass', 'earned the assist'], 'credit')}.` : '';
+  return `${opener} ${grind}${who} ${feed}${did}${strength}${end}${screen}.${credit}`;
 }
