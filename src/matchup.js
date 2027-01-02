@@ -109,6 +109,25 @@ export function lastResults(total, team, n = Infinity, last = 10) {
     });
 }
 
+/** How a team has been doing: record, goals and shot-attempt share over its last `last` games before game number n. */
+export function recentForm(total, team, n = Infinity, last = 10) {
+  const games = (total?.g ?? []).map(gameObj).filter((g) => g.n < n && g.ag != null && g.hg != null && (g.away === team || g.home === team))
+    .sort((a, b) => a.n - b.n).slice(-last);
+  if (games.length < 3) return null;
+  const out = { games: games.length, w: 0, l: 0, otl: 0, gf: 0, ga: 0 };
+  let satF = 0; let satA = 0;
+  const rows = games.map((g) => {
+    const away = g.away === team;
+    const [f, a] = away ? [g.ag, g.hg] : [g.hg, g.ag];
+    const result = f > a ? 'W' : /OT|SO/.test(g.end ?? '') ? 'OTL' : 'L';
+    out[result === 'W' ? 'w' : result === 'L' ? 'l' : 'otl']++;
+    out.gf += f; out.ga += a;
+    satF += (away ? g.as : g.hs) ?? 0; satA += (away ? g.hs : g.as) ?? 0;
+    return { opp: away ? g.home : g.away, home: !away, f, a, result, end: g.end };
+  });
+  return { ...out, satShare: satF + satA ? satF / (satF + satA) : null, last: rows.at(-1) };
+}
+
 /**
  * Earlier meetings this season between these two teams, oldest first: [{ id, away, home, awayScore, homeScore, end }].
  * `season` is the season file's own season number (e.g. 20262027), used to rebuild each game's id from its number.

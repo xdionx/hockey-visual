@@ -164,3 +164,16 @@ test('an upset against our own pick gets a card', () => {
   assert.ok(up);
   assert.match(up.text, /65% before the game/);
 });
+
+test('preview says how each team has been going and gives keys to win', () => {
+  const g = pre();
+  const recent = { games: 10, w: 3, l: 6, otl: 1, gf: 22, ga: 37, satShare: 0.5, last: { opp: 'TOR', home: true, f: 2, a: 5, result: 'L', end: 'REG' } };
+  g.pregame.teams.away.recent = recent;
+  g.pregame.teams.home.recent = recent;
+  const s = previewStory(g);
+  const text = s.paragraphs.join(' ');
+  assert.match(text, /5-2 loss to the Toronto Maple Leafs|lost 5-2 to the Toronto Maple Leafs/);
+  assert.equal(s.keys.length, 2);
+  for (const k of s.keys) { assert.ok(k.items.length >= 1 && k.items.length <= 3, k.title); assert.doesNotMatch(k.items.join(' '), /undefined|NaN|faceoff/); }
+  assert.notDeepEqual(s.keys[0].items, s.keys[1].items);
+});

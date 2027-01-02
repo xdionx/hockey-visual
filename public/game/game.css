@@ -1295,6 +1295,9 @@ main { padding: 0 0 48px; }
 .gs h2 { margin: 0 0 10px; }
 .gs-art p { margin: 0 0 12px; font: 15.5px/1.55 Inter, sans-serif; color: #dbe3ec; max-width: 68ch; }
 .gs-art p:last-child { margin-bottom: 0; }
+.gs-art h3 { margin: 18px 0 8px; font: 700 15px "Barlow Condensed", sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #f1f5f9; }
+.gs-art ul { margin: 0; padding-left: 18px; max-width: 68ch; }
+.gs-art li { margin: 0 0 7px; font: 15px/1.5 Inter, sans-serif; color: #dbe3ec; }
 .gs-card { padding: 10px 0; border-top: 1px solid var(--b-line, #2a3340); }
 .gs-card:first-of-type { border-top: 0; padding-top: 0; }
 .gs-card b { display: block; font: 700 13px "Barlow Condensed", sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--b-mute); margin-bottom: 2px; }

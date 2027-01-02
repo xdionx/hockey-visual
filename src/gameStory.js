@@ -7,6 +7,8 @@
 // Voice rules: plain words (the exact stat stays in the trace), round numbers, at most two per sentence,
 // say what it means, several phrasings per storyline picked by game id so no two games read the same.
 
+import { TEAMS } from './teamNames.js';
+
 const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 export const numWord = (n) => WORDS[n] ?? String(n);
 export const ord = (n) => {
@@ -78,6 +80,8 @@ function buildPreview(game) {
   const add = (c) => cands.push({ ...c, score: +c.score.toFixed(3) });
   const T = (s) => pg.teams?.[s]?.m;
   const used = { away: new Set(), home: new Set() };
+  // Said once per side: the home side steps one along the list, so the two teams are never worded alike.
+  const turn = (s, salt, xs) => xs[(Math.floor(seeded(id, salt) * xs.length) + (s === 'home' ? 1 : 0)) % xs.length];
 
   // 1. Form: a streak, or a hot / cold last ten.
   for (const s of sides) {
@@ -173,7 +177,10 @@ function buildPreview(game) {
     const v = Math.abs(g.gsax);
     const place = g.rank && g.rank >= g.of - 6 ? ', near the bottom of the league' : g.rank && g.rank <= 6 ? ', among the best in the league' : '';
     if (v < 2.5) return `${g.name} has been about average this season`;
-    return g.gsax < 0 ? `${g.name} has let in ${moreGoals(v)} than an average goalie would have on the shots faced${place}` : `${g.name} has saved ${moreGoals(v)} than an average goalie would have${place}`;
+    const s = g === st('home') ? 'home' : 'away';
+    return g.gsax < 0
+      ? turn(s, 'gk', [`${g.name} has let in ${moreGoals(v)} than an average goalie would have on the shots faced${place}`, `It has been a struggle for ${g.name}, beaten ${moreGoals(v)} than expected${place}`])
+      : turn(s, 'gk', [`${g.name} has saved ${moreGoals(v)} than an average goalie would have${place}`, `${g.name} has been stopping pucks that usually go in, ${moreGoals(v)} saved than expected${place}`, `The crease has been a strength with ${g.name}, who has turned away ${moreGoals(v)} than expected${place}`]);
   };
   {
     const a = st('away');
@@ -201,7 +208,9 @@ function buildPreview(game) {
         if (!d) continue;
         const alt = others(s).filter((x) => x.gsax - (g.gsax ?? 0) >= 8).sort((x, y) => y.gsax - x.gsax)[0];
         const more = !g.confirmed && (pg.teams?.[s]?.goalies ?? []).find((x) => x.id !== g.id && x.gs > g.gs);
-        const exp = g.confirmed ? `${g.name} is confirmed to start` : `We expect ${g.name} to start`;
+        const exp = g.confirmed
+          ? turn(s, 'start', [`${g.name} is confirmed to start`, `${g.name} gets the confirmed start`])
+          : turn(s, 'start', [`We expect ${g.name} to start`, `${g.name} looks like the likely starter`, `The guess here is that ${g.name} gets the net`]);
         let t = s === lead ? `${d}.` : `At the other end, ${d}.`;
         if (alt) {
           t += ` Backup ${alt.name} has saved ${moreGoals(alt.gsax)} than average${alt.rank && alt.rank <= 12 ? ` (${ord(alt.rank)} of ${alt.of} goalies)` : ''}. ${exp} for ${the(s)}${g.confirmed ? '' : ', but the starter is only confirmed around warmups'}.`;
@@ -267,18 +276,30 @@ function buildPreview(game) {
       const sk = pg.teams?.[s]?.skaters ?? [];
       if (!sk.length) continue;
       const [top, second] = sk;
-      const hot = (pg.teams[s].watch ?? []).find((p) => p.why === 'hot' && p.id !== top.id && p.id !== second?.id);
       const fin = sk.find((p) => p.gax != null && p.gax >= 3 && p.id !== top.id);
       const cold = [...sk].sort((x, y) => (x.gax ?? 0) - (y.gax ?? 0)).find((p) => p.gax != null && p.gax <= -4);
-      let t = pickOne(id, `drive${s}`, [
-        `For ${the(s)}, a lot of the game runs through ${top.name}, who has done more than anyone on the team to tilt the ice this season`,
-        `${top.name} has been ${poss(The(s))} best driver of play, the one most likely to keep the puck in the other end`,
-        `Watch ${top.name} when ${the(s)} are looking for a push: no one on the roster has moved play forward more this season`,
+      let t = turn(s, 'drive', [
+        `For ${the(s)}, a lot of the game runs through ${top.name}${second ? `, with ${second.name} close behind` : ''}.`,
+        `${top.name}${second ? ` and ${second.name}` : ''} are the ones most likely to keep ${poss(the(s))} play in the other end.`,
+        `Watch ${top.name} when ${the(s)} are looking for a push${second ? `, and ${second.name} right alongside` : ''}.`,
+        `Nobody has moved play forward more for ${the(s)} than ${top.name}${second ? `, though ${second.name} is not far off` : ''}.`,
       ]);
-      t += second ? `, with ${second.name} close behind.` : '.';
-      if (hot) t += ` ${hot.name} comes in on a good run over the last five games.`;
-      if (fin) t += ` When the chances come, ${fin.name} has been turning them into goals, about ${Math.round(fin.gax)} more than an average shooter would have scored.`;
-      if (cold) t += ` ${cold.name} is ${Math.round(Math.abs(cold.gax))} goals below expected, so the chances have been there even if the goals have not.`;
+      if (fin) {
+        const n = Math.round(fin.gax);
+        t += ` ${turn(s, 'fin', [
+          `${fin.name} has been the sharp finisher, about ${n} goals better than an average shooter.`,
+          `Give ${fin.name} a look and it tends to go in: about ${n} goals more than expected so far.`,
+          `${fin.name} has been burying chances, roughly ${n} more than an average shooter would have.`,
+        ])}`;
+      }
+      if (cold) {
+        const n = Math.round(Math.abs(cold.gax));
+        t += ` ${turn(s, 'cold', [
+          `${cold.name} is due, sitting ${n} goals below expected.`,
+          `The puck has not gone in for ${cold.name}, ${n} goals short of what the chances were worth.`,
+          `${cold.name} keeps getting looks without the reward, ${n} goals under expected.`,
+        ])}`;
+      }
       bits.push(t);
       shorts.push(`${top.name}${second ? ` and ${second.name}` : ''} drive play for ${the(s)}.`);
       chips.push(`${top.name.split(' ').slice(-1)[0]} ${top.momPg.toFixed(1)}/gm`);
@@ -333,6 +354,8 @@ function buildPreview(game) {
   if (cands.filter((c) => c.kind !== 'pick').length < 2) addBasics(game, cands, pv, name, The, sides);
   if (!cands.length) return null;
 
+  const keys = keysToWin(game, pg, pv, of);
+
   // Cards: strongest first, at most 6 plus the pick, never two cards of one kind for one side.
   const body = cands.filter((c) => c.kind !== 'pick').sort((x, y) => y.score - x.score);
   const cards = body.slice(0, 6);
@@ -347,9 +370,13 @@ function buildPreview(game) {
     if (text) paragraphs.push(text);
   };
   para('basics', 'record');
-  para('form');
+  if (!sides.some((s) => pg.teams?.[s]?.recent)) para('form');
   for (const s of sides) {
-    const text = styleOf(id, s, pg.teams?.[s], The(s), of);
+    const text = latelyOf(game, s, pg.teams?.[s], pv[s], The(s));
+    if (text) paragraphs.push(text);
+  }
+  for (const s of sides) {
+    const text = styleOf(id, s, pg.teams?.[s], The(s), of, turn);
     if (text) paragraphs.push(text);
   }
   para('process', 'extreme');
@@ -360,18 +387,101 @@ function buildPreview(game) {
   para('lineup');
   para('pick');
 
-  return { headline: previewHeadline(game, body), paragraphs, cards: cardList };
+  return { headline: previewHeadline(game, body), paragraphs, keys, cards: cardList };
+}
+
+/** How a team has been going: last ten, the scoring in that stretch, the latest result and who is hot. */
+function latelyOf(game, s, team, pv, The) {
+  const r = team?.recent;
+  if (!r) return null;
+  const id = game.id ?? '';
+  const say = (salt, xs) => pickOne(id, `${salt}${s}`, xs);
+  // The second team's sentences step one along, so the two paragraphs never match.
+  const turn = (salt, xs) => xs[(Math.floor(seeded(id, salt) * xs.length) + (s === 'home' ? 1 : 0)) % xs.length];
+  const rec = `${r.w}-${r.l}-${r.otl}`;
+  const span = `last ${numWord(r.games)}`;
+  const m = /^([WL])(\d+)$/.exec(pv?.streak ?? '');
+  const run = m && Number(m[2]) >= 3 ? Number(m[2]) : 0;
+  const out = [];
+  if (run) out.push(m[1] === 'W'
+    ? turn('lw', [`${The} are rolling, with ${numWord(run)} straight wins and a ${rec} mark over their ${span}.`, `Things are going well for ${The.replace(/^The/, 'the')}: ${numWord(run)} wins in a row, ${rec} in their ${span}.`])
+    : turn('ll', [`${The} are stuck in a ${numWord(run)}-game losing streak and are ${rec} over their ${span}.`, `It has been rough for ${The.replace(/^The/, 'the')} lately: ${numWord(run)} straight losses, ${rec} in their ${span}.`]));
+  else if (r.w >= r.games * 0.6) out.push(turn('hot', [`${The} have been in good form, going ${rec} over their ${span}.`, `${The} arrive having gone ${rec} in their ${span}.`]));
+  else if (r.w <= r.games * 0.35) out.push(turn('cold', [`Wins have been hard to come by for ${The.replace(/^The/, 'the')}, who are ${rec} over their ${span}.`, `${The} are searching for answers at ${rec} in their ${span}.`]));
+  else out.push(turn('mid', [`${The} have been up and down, ${rec} in their ${span}.`, `It has been a mixed stretch for ${The.replace(/^The/, 'the')} at ${rec} over their ${span}.`]));
+  const gf = r.gf / r.games; const ga = r.ga / r.games;
+  const avg = `${gf.toFixed(1)} goals a game and allowed ${ga.toFixed(1)}`;
+  if (gf >= 3.5 && ga >= 3.5) out.push(turn('g1', [`Their games have been wild in that time: they have scored ${avg}.`, `There has been no shortage of goals, as they have scored ${avg}.`]));
+  else if (gf <= 2.4) out.push(turn('g2', [`Offence has been the problem, as they have scored only ${avg}.`, `Goals have dried up: they have managed ${avg}.`]));
+  else if (ga >= 3.5) out.push(turn('g3', [`Keeping the puck out has been the issue; they have scored ${avg}.`, `The defending has leaked, with the team having scored ${avg}.`]));
+  else if (ga <= 2.4) out.push(turn('g4', [`They have been stingy, having scored ${avg}.`, `Defence has carried them: they have scored ${avg}.`]));
+  else out.push(turn('g5', [`Over that stretch they have scored ${avg}.`, `In those games they have scored ${avg}.`]));
+  const l = r.last;
+  if (l) {
+    const opp = TEAMS.find(([a]) => a === l.opp)?.[1] ?? l.opp;
+    const score = `${Math.max(l.f, l.a)}-${Math.min(l.f, l.a)}`;
+    const how = /SO/.test(l.end ?? '') ? ' in a shootout' : /OT/.test(l.end ?? '') ? ' in overtime' : '';
+    out.push(l.result === 'W'
+      ? turn('lastw', [`Last time out they beat the ${opp} ${score}${how}.`, `They are coming off a ${score} win over the ${opp}${how}.`])
+      : turn('lastl', [`Last time out they lost ${score} to the ${opp}${how}.`, `They are coming off a ${score} loss to the ${opp}${how}.`]));
+  }
+  const season = team.m?.satShare?.v;
+  if (r.satShare != null && season != null && Math.abs(r.satShare - season) >= 0.025) {
+    out.push(r.satShare > season
+      ? turn('up', ['They have also been controlling the puck more than they did earlier in the year.', 'The play itself has been trending their way, too.'])
+      : turn('down', ['They have also been spending more time without the puck than usual.', 'The underlying play has slipped as well.']));
+  }
+  const hot = (team.watch ?? []).filter((p) => p.why === 'hot').slice(0, 2);
+  if (hot.length) {
+    const who = hot.map((p) => p.name).join(' and ');
+    out.push(hot.length > 1 ? turn('h2', [`${who} have been the ones carrying them.`, `Keep an eye on ${who}, who are both playing above their usual level.`]) : turn('h1', [`${who} has been playing some of the best hockey on the roster.`, `${who} in particular has found another gear.`]));
+  }
+  return out.join(' ');
+}
+
+/** Up to three things each team needs to do tonight, from where the two teams' strengths and weak spots meet. */
+export function keysToWin(game, pg, pv = {}, of = 32) {
+  if (!pg?.teams?.away || !pg?.teams?.home) return [];
+  const id = game.id ?? '';
+  return ['away', 'home'].map((s) => {
+    const o = s === 'away' ? 'home' : 'away';
+    const me = pg.teams[s]; const them = pg.teams[o];
+    const m = me.m ?? {}; const t = them.m ?? {};
+    const opp = `the ${game[o].commonName}`;
+    const Opp = `The ${game[o].commonName}`;
+    const turn = (salt, xs) => xs[(Math.floor(seeded(id, salt) * xs.length) + (s === 'home' ? 1 : 0)) % xs.length];
+    const keys = [];
+    const add = (score, text) => keys.push({ score, text });
+    const pp = pv[s]?.ppRank; const pk = pv[o]?.pkRank; const theirPp = pv[o]?.ppRank; const myPk = pv[s]?.pkRank;
+    if (pp && pk && pk > of - 10) add(0.6 + (pk - of + 10) / 40 + (pp <= 10 ? 0.15 : 0), turn('pp', [`Make the power play count. ${poss(Opp)} penalty kill ranks ${ord(pk)}.`, `Draw penalties: ${opp} are ${ord(pk)} at killing them.`]));
+    if (theirPp && theirPp <= 10) add(0.55 + (10 - theirPp) / 40 + (myPk > of - 10 ? 0.2 : 0), turn('box', [`Stay out of the box against a power play that ranks ${ord(theirPp)}.`, `Discipline matters, since ${poss(opp)} power play is ${ord(theirPp)} in the league.`]));
+    const top = them.skaters?.[0];
+    if (top) add(0.5, turn('stop', [`Keep ${top.name} quiet. Nobody does more to move ${opp} up the ice.`, `Get the right matchup on ${top.name}, the engine of ${poss(opp)} attack.`]));
+    if (t.xgaPg?.rank > of - 12) add(0.5 + (t.xgaPg.rank - of + 12) / 40, turn('slot', [`Get to the slot. ${Opp} have been giving up good looks.`, `Attack the middle of the ice, where ${opp} have been easy to get at.`]));
+    if (t.xgPg?.rank <= 10) add(0.48 + (10 - t.xgPg.rank) / 40, turn('front', [`Protect the front of the net against a team that creates plenty of chances.`, `Clear out the slot, because ${opp} get there often.`]));
+    if (t.satShare?.rank <= 10) add(0.46 + (10 - t.satShare.rank) / 40, turn('puck', [`Win the puck back quickly and do not let ${opp} settle in.`, `Match them for possession, or it could be a long night in their own end.`]));
+    else if (m.satShare?.rank <= 10) add(0.46 + (10 - m.satShare.rank) / 40, turn('lean', [`Lean on the puck game and keep ${opp} chasing.`, `Play it in ${poss(opp)} end, which is where this team is at its best.`]));
+    const g = them.starter;
+    if (g?.gsax != null && g.gsax <= -3) add(0.5 + Math.min(-g.gsax, 14) / 40, turn('test', [`Shoot early and often on ${g.name}, who has had a hard season.`, `Test ${g.name} early. The numbers say there are goals to be had.`]));
+    else if (g?.gsax != null && g.gsax >= 5) add(0.47 + Math.min(g.gsax, 14) / 50, turn('beat', [`Make ${g.name} move: traffic, rebounds and passes across the crease.`, `Crowd ${g.name}, who has been hard to beat on clean looks.`]));
+    const mine = me.starter;
+    if (mine?.gsax != null && mine.gsax >= 5) add(0.25 + Math.min(mine.gsax, 14) / 50, turn('own', [`Lean on ${mine.name} to get through the rough patches.`, `Let ${mine.name} see the puck and keep second chances to a minimum.`]));
+    if (m.finish?.rank > of - 8) add(0.47, turn('fin', [`Finish the chances. This team has scored less than its looks deserve.`, `Bury the good ones when they come, something that has not happened enough this season.`]));
+    if (me.recent && me.recent.ga / me.recent.games >= 3.5) add(0.52, turn('tight', [`Tighten up at the back after a stretch of leaking goals.`, `Keep the score down early and rebuild some confidence defensively.`]));
+    return { side: s, title: `Keys for the ${game[s].commonName}`, items: keys.sort((a, b) => b.score - a.score).slice(0, 3).map((k) => k.text) };
+  }).filter((k) => k.items.length);
 }
 
 /** A picture of how a team tends to play: who has the puck, what it creates and gives up, and its last ten games. */
-function styleOf(id, s, team, The, of) {
+function styleOf(id, s, team, The, of, turn) {
   const m = team?.m;
   if (!m?.satShare) return null;
   const out = [];
   const share = m.satShare.v;
-  if (share >= 0.52) out.push(pickOne(id, `sty${s}`, [`${The} like to have the puck and play in the other end`, `Expect ${The.replace(/^The/, 'the')} to carry the play for stretches`]) + ` (${pct(share)} of the shot attempts in their games have been theirs).`);
-  else if (share <= 0.48) out.push(`${The} spend a lot of nights chasing the puck, getting only ${pct(share)} of the shot attempts in their games.`);
-  else out.push(`${The} tend to play even games, trading shot attempts about one for one.`);
+  const theTeam = The.replace(/^The/, 'the');
+  if (share >= 0.52) out.push(turn(s, 'sty', [`${The} like to have the puck and play in the other end, with ${pct(share)} of the shot attempts in their games.`, `Expect ${theTeam} to carry the play for stretches; ${pct(share)} of the shot attempts in their games have been theirs.`]));
+  else if (share <= 0.48) out.push(turn(s, 'sty', [`${The} spend a lot of nights chasing the puck, getting only ${pct(share)} of the shot attempts.`, `Possession has not been a strength for ${theTeam}, at ${pct(share)} of the shot attempts.`]));
+  else out.push(turn(s, 'sty', [`${The} tend to play even games, trading shot attempts about one for one.`, `There is not much tilt to the way ${theTeam} play, who give about as much as they get.`, `${The} usually split the puck with whoever they face.`]));
   if (m.xgPg?.rank <= 10 && m.xgaPg?.rank > of - 10) out.push('Their games open up: plenty of good chances at both ends.');
   else if (m.xgPg?.rank > of - 10 && m.xgaPg?.rank <= 10) out.push('They keep it tight, giving up little and not creating much.');
   else if (m.xgPg?.rank <= 10) out.push('They create dangerous chances more often than most teams.');
