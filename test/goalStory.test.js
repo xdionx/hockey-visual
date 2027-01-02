@@ -27,8 +27,8 @@ test('the sprite shows a feed from behind the net and a quick release', () => {
 test('a goal is described without tracking too', () => {
   const g = { period: '1', time: '4:00', team: 'AAA', scorer: { id: 22, fullName: 'Sam Scorer' }, assists: [{ id: 11, fullName: 'Pat Passer' }], tags: [], shotType: 'wrist' };
   const game = { id: 1, shots: [{ team: 'home', kind: 'goal', period: '1', time: '4:00', elapsed: 240, shooterId: 22, x: 70, y: 0, shotType: 'wrist' }] };
-  const t = goalSentence(game, g, null, { result: 'to open the scoring', nameOf: () => null });
-  assert.match(t, /Sam Scorer .*to open the scoring/);
+  const t = goalSentence(game, g, null, { result: { kind: 'open', team: 'the Ducks' }, nameOf: () => null });
+  assert.match(t, /Sam Scorer/);
   assert.match(t, /from the slot/);
   assert.doesNotMatch(t, /wrist shot/);
   assert.match(t, /Passer/);
@@ -38,6 +38,6 @@ test('a goal is described without tracking too', () => {
 test('goals in one game are not worded the same way', () => {
   const scoring = Array.from({ length: 6 }, (_, i) => ({ period: '1', time: `${i}:00`, scorer: { id: 22, fullName: 'Sam Scorer' }, assists: [], tags: [], shotType: 'wrist' }));
   const game = { id: 7, scoring, shots: [] };
-  const lines = scoring.map((g) => ({ ...g })).map((g) => goalSentence(game, g, null, { result: '', nameOf: () => null }).replace(/^.*?Sam Scorer /, ''));
+  const lines = scoring.map((g) => ({ ...g })).map((g) => goalSentence(game, g, null, { result: null, nameOf: () => null }).replace(/^.*?Sam Scorer /, ''));
   assert.equal(new Set(lines).size, 6);
 });

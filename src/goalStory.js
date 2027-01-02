@@ -26,7 +26,11 @@ const FINISH = {
     (k, at) => `made no mistake${at}`,
     (k, at) => `scored${at}`,
   ],
-  snap: [(k, at) => `snapped one past ${k}${at}`, (k, at) => `beat ${k} with a quick snap shot${at}`, (k, at) => `snapped it home${at}`],
+  snap: [
+    (k, at) => `snapped one past ${k}${at}`, (k, at) => `beat ${k} with a quick release${at}`, (k, at) => `snapped it home${at}`,
+    (k, at) => `whipped a snap shot in${at}`, (k, at) => `got it off before ${k} was set${at}`, (k, at) => `ripped one by ${k}${at}`,
+    (k, at) => `had a snap shot sneak past ${k}${at}`, (k, at) => `caught ${k} with a snapper${at}`,
+  ],
   slap: [(k, at) => `hammered a slap shot in${at}`, (k, at) => `wound up${at} and blasted it past ${k}`],
   backhand: [(k, at) => `beat ${k} on the backhand${at}`, (k, at) => `lifted in a backhand${at}`],
   'tip-in': [(k, at) => `tipped one past ${k}${at}`, (k, at) => `got a stick on the puck${at} and steered it in`],
@@ -143,22 +147,35 @@ export function readSprite(data, { scorerId, assistId, goalieId } = {}) {
   return out;
 }
 
+const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const secondsIn = (t) => { const [m, sec] = String(t).split(':').map(Number); return m * 60 + sec; };
 const inNet = (g) => g.tags?.includes('EN');
 
-/** How the moment is placed: soon after the last goal, or where in the period it came. */
+/** How the moment is placed: soon after the last goal, or where in the period it came. '' leaves it unsaid. */
 function when(game, g, nth, v) {
   const prev = nth > 0 ? game.scoring[nth - 1] : null;
   const t = secondsIn(g.time);
   const gap = prev && prev.period === g.period ? t - secondsIn(prev.time) : null;
-  if (gap != null && gap <= 45) return `Just ${gap} seconds later,`;
-  if (gap != null && gap <= 100) return v(['About a minute later,', 'Barely a minute later,'], 'soon');
-  if (!/^\d$/.test(String(g.period))) return `Just ${g.time} into overtime,`;
-  if (t <= 120) return v(['Right out of the gate,', 'Early in the period,'], 'early');
-  if (t >= 1140) return 'In the final minute of the period,';
-  if (t >= 900) return v(['Late in the period,', 'With the period winding down,'], 'late');
-  if (t >= 420 && t <= 780) return v(['Midway through,', 'Around the midway mark,'], 'mid');
-  return `At ${g.time},`;
+  if (gap != null && gap <= 45) return v([`Just ${gap} seconds later,`, `Only ${gap} seconds after that,`, `${gap} seconds later,`, `The reply, if you can call ${gap} seconds a wait, was quick:`], 'quick');
+  if (gap != null && gap <= 100) return v(['About a minute later,', 'Barely a minute later,', 'Before the crowd had settled,', 'Moments later,', 'It did not take long for more:'], 'soon');
+  if (!/^\d$/.test(String(g.period))) return v([`Just ${g.time} into overtime,`, `${g.time} into the extra session,`, `With ${g.time} gone in overtime,`], 'ot');
+  if (t <= 120) return v(['Right out of the gate,', 'Early in the period,', 'Before the period was two minutes old,', 'Fresh off the faceoff,'], 'early');
+  if (t >= 1140) return v(['In the final minute of the period,', 'Just before the horn,', 'With seconds running out in the period,'], 'last');
+  if (t >= 900) return v(['Late in the period,', 'With the period winding down,', 'Down the stretch of the period,', `At ${g.time},`, ''], 'late');
+  if (t >= 420 && t <= 780) return v(['Midway through,', 'Around the halfway point,', 'Near the middle of the period,', `At ${g.time},`, ''], 'mid');
+  return v([`At ${g.time},`, `${g.time} into the period,`, '', ''], 'other');
+}
+
+/** What the goal did to the score, worded to follow the finish. score: "2-1"; team: "the Wild"; by: goals still behind. */
+function after({ kind, score, team, by }, v) {
+  const lists = {
+    open: [' to open the scoring', ` to get ${team} on the board`, ' for the first goal of the night', `, and ${team} had the early edge`, ' to break the ice', ''],
+    tie: [` to tie it ${score}`, ` to pull even at ${score}`, `, and it was ${score}`, ` to level things`, `, knotting it at ${score}`],
+    ahead: [` to put ${team} ahead ${score}`, ` for a ${score} lead`, `, and ${team} were in front`, ` to tip the game ${team}’ way`, `, making it ${score} for ${team}`],
+    extend: [` to make it ${score}`, `, stretching the lead to ${score}`, `, and it was ${score}`, ` for a ${score} cushion`, ''],
+    cut: [` to pull ${team} back within ${by}`, ` to cut the gap to ${by}`, `, giving ${team} some life`, `, and ${team} were only ${by} back`],
+  };
+  return kind ? v(lists[kind], `after-${kind}`).replace(`${team}’ way`, `${poss(team)} way`) : '';
 }
 
 /**
@@ -176,12 +193,16 @@ export function goalSentence(game, g, data, { result, nameOf, say = (id, name) =
   const s = data ? readSprite(data, { scorerId: g.scorer.id, assistId: a1?.id, goalieId: shot?.goalieId }) : null;
   const opener = when(game, g, nth, v);
   const strength = g.tags?.includes('PPG') ? ' on the power play' : g.tags?.includes('SHG') ? ' while shorthanded' : '';
-  const end = result ? ` ${result}` : '';
+  const end = result ? after(result, v) : '';
 
-  if (inNet(g)) return `${opener} ${who} ${v(['hit the empty net', 'sealed it into the empty net', 'scored with the goalie pulled'], 'en')}${strength}${end}.`;
+  if (inNet(g)) return `${opener} ${who} ${v(['hit the empty net', 'added one into the empty cage', 'scored with the goalie pulled', 'cashed the empty-netter'], 'en')}${strength}${end}.`;
 
-  const spot = shotSpot(shot);
-  const at = spot ? ` from ${spot}` : '';
+  let spot = shotSpot(shot);
+  const angle = /^a sharp angle on the (left|right) side$/.exec(spot ?? '');
+  if (angle) spot = v([spot, `a tight angle on the ${angle[1]}`, `down low on the ${angle[1]} side`, `near the ${angle[1]} goal line`], 'angle');
+  else if (spot === 'the slot') spot = v(['the slot', 'the slot', 'the middle of the ice', 'between the circles'], 'slot');
+  else if (spot === 'the top of the crease') spot = v(['the top of the crease', 'right on the doorstep', 'in tight'], 'crease');
+  const at = !spot ? '' : /^(right on|in tight|down low|near)/.test(spot) ? ` ${spot}` : ` from ${spot}`;
   const type = g.shotType ?? shot?.shotType ?? 'wrist';
   const keeperFull = nameOf(shot?.goalieId);
   const keeper = '{keeper}';
@@ -192,28 +213,31 @@ export function goalSentence(game, g, data, { result, nameOf, say = (id, name) =
     : v(FINISH[type] ?? FINISH.wrist, type)(keeper, at)
       // Named only when the line uses it, so the full name lands on the first mention.
       .replace(keeper, () => (keeperFull ? say(shot.goalieId, keeperFull) : 'the goalie'));
-  const screen = s?.screen && nameOf(s.screen) ? `, with ${say(s.screen, nameOf(s.screen))} screening in front` : '';
+  const screener = s?.screen && nameOf(s.screen) ? say(s.screen, nameOf(s.screen)) : null;
+  const screen = screener ? v([`, with ${screener} screening the goalie`, `, through a ${screener} screen`, `, while ${screener} blocked the view`, `, with ${screener} planted at the crease`], 'screen') : '';
 
   const pass = helper && {
-    behind: `${helper} found ${who} from behind the net`,
-    cross: `${helper} threaded a pass across the ice to ${who}`,
-    stretch: `${helper} sent a long pass ahead to ${who}`,
-    point: `${helper} slid the puck down from up high to ${who}`,
+    behind: v([`${helper} found ${who} from behind the net`, `${helper} centred it from behind the goal to ${who}`, `${helper} worked it out from behind the net to ${who}`], 'behind'),
+    cross: v([`${helper} threaded a pass across the ice to ${who}`, `${helper} went cross-ice to ${who}`, `${helper} swung it over to ${who}`, `${helper} hit ${who} on the far side`], 'cross'),
+    stretch: v([`${helper} sent a long pass ahead to ${who}`, `${helper} sprang ${who}`, `${helper} hit ${who} in stride up the ice`], 'stretch'),
+    point: v([`${helper} slid the puck down from up high to ${who}`, `${helper} dished from the blue line to ${who}`, `${helper} fed it down low to ${who}`], 'point'),
   }[s?.pass];
-  const rush = s?.odd === 'breakaway' ? 'on a breakaway' : s?.odd ? `on a ${s.odd} rush` : s?.rush ? v(['off the rush', 'in transition', 'on the counterattack'], 'rush') : null;
+  const odd = s?.odd && s.odd !== 'breakaway' ? v([`on a ${s.odd} rush`, `on a ${s.odd} break`, `with numbers, ${s.odd},`, `off a ${s.odd}`], 'odd') : null;
+  const rush = s?.odd === 'breakaway' ? 'on a breakaway' : odd ?? (s?.rush ? v(['off the rush', 'in transition', 'on the counter', 'coming the other way'], 'rush') : null);
 
   if (pass) {
-    const lead = s.odd && s.pass !== 'stretch' ? `${opener} ${rush}, ${pass}` : `${opener} ${pass}`;
-    return `${lead}, who ${s.quick ? 'wasted no time and ' : ''}${did}${strength}${end}${screen}.`;
+    const lead = [opener, odd && s.pass !== 'stretch' ? `${odd.replace(/,$/, '')},` : '', pass].filter(Boolean).join(' ');
+    const then = s.quick && nth % 2 === 0 ? v([', who wasted no time and', ', who quickly', ', and in one motion the shooter', ', who did not wait and'], 'then') : v([', who', ', who then', ', and the finisher'], 'then2');
+    return cap(`${lead}${then.replace('the shooter', last(who)).replace('the finisher', last(who))} ${did}${strength}${end}${screen}.`);
   }
   if (rush) {
-    const feed = helper ? `, set up by ${helper},` : '';
-    return s.odd === 'breakaway'
-      ? `${opener} ${who} broke away alone${feed} and ${did}${end}.`
-      : `${opener} ${who}${feed} ${did}${strength} ${rush}${end}${screen}.`;
+    const feed = helper && !(rebName && reb.shooterId === a1.id) ? v([`, set up by ${helper},`, `, with help from ${helper},`, `, taking ${poss(helper)} pass,`], 'rfeed') : '';
+    return cap((s.odd === 'breakaway'
+      ? [opener, `${who} ${v(['broke away alone', 'got in all alone', 'slipped behind everyone', 'was gone on a breakaway'], 'away')}${feed} and ${did}${end}.`]
+      : [opener, `${who}${feed} ${did}${strength} ${rush.replace(/,$/, '')}${end}${screen}.`]).filter(Boolean).join(' '));
   }
-  const grind = s?.zoneSecs ? `after a long shift of pressure, ` : '';
-  const feed = helper ? v([`took a pass from ${helper} and `, `took the feed from ${helper} and `, ''], 'feed') : '';
-  const credit = helper && !feed ? ` ${helper} ${v(['set it up', 'made the pass', 'earned the assist'], 'credit')}.` : '';
-  return `${opener} ${grind}${who} ${feed}${did}${strength}${end}${screen}.${credit}`;
+  const grind = s?.zoneSecs ? v(['after a long shift of pressure,', 'with the defence hemmed in,', 'after the puck would not leave the zone,'], 'grind') : '';
+  const feed = helper && !(rebName && reb.shooterId === a1.id) ? v([`took a pass from ${helper} and `, '', `worked off ${helper} and `, '', `collected ${poss(helper)} feed and `], 'feed') : '';
+  const credit = helper && !feed && !(rebName && reb.shooterId === a1.id) ? v([` ${helper} set it up.`, ` ${helper} made the pass.`, ` The helper went to ${helper}.`, ` It started with ${helper}.`, ` ${helper} did the setup work.`, ''], 'credit') : '';
+  return `${cap([opener, grind, who].filter(Boolean).join(' '))} ${feed}${did}${strength}${end}${screen}.${credit}`;
 }
